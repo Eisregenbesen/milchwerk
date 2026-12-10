@@ -1,0 +1,105 @@
+# Baut bei jeder neuen Fassung die Android-Test-App (milchwerk.apk) und legt sie unter „Releases“ ab.
+# Feste Adresse der neuesten App: https://github.com/<besitzer>/<projekt>/releases/latest/download/milchwerk.apk
+# Signiert wird mit dem Test-Schlüssel aus dem Repository-Geheimnis MW_SCHLUESSEL (erste Zeile Passwort, zweite Zeile
+# die Schlüsseldatei in Base64), damit eine neue App-Datei die alte ohne Neuinstallation ersetzt und der Spielstand bleibt.
+# Fehlt das Geheimnis, wird die App nur zur Probe gebaut (unsigniert) und nicht unter „Releases“ abgelegt.
+name: Android-App bauen
+
+on:
+  push:
+    branches: [main]
+    paths: ['app/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Pakete holen
+        working-directory: app
+        run: npm ci --no-audit --no-fund
+
+      - name: Spiel in die App kopieren
+        working-directory: app
+        run: npx cap sync android
+
+      - name: Test-Schlüssel auspacken
+        id: key
+        env:
+          MW_SCHLUESSEL: ${{ secrets.MW_SCHLUESSEL }}
+        run: |
+          if [ -z "$MW_SCHLUESSEL" ]; then
+            echo "::notice::Geheimnis MW_SCHLUESSEL fehlt: Die App wird nur zur Probe gebaut und nicht veröffentlicht."
+            echo "signiert=nein" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          # Zwei Teile, egal ob durch Zeilenumbruch oder Leerzeichen getrennt: Passwort, dann Schlüsseldatei (Base64)
+          set -- $MW_SCHLUESSEL
+          PW="$1"
+          printf '%s' "$2" | base64 -d > "$RUNNER_TEMP/milchwerk-test.jks"
+          echo "::add-mask::$PW"
+          {
+            echo "MW_KEYSTORE=$RUNNER_TEMP/milchwerk-test.jks"
+            echo "MW_KEYSTORE_PASSWORD=$PW"
+            echo "MW_KEY_PASSWORD=$PW"
+            echo "MW_KEY_ALIAS=milchwerk-test"
+          } >> "$GITHUB_ENV"
+          echo "signiert=ja" >> "$GITHUB_OUTPUT"
+
+      - name: App bauen
+        working-directory: app/android
+        env:
+          MW_TEST_APP: '1'
+          MW_VERSION_CODE: ${{ github.run_number }}
+        run: |
+          export MW_VERSION_NAME="$(cat ../VERSION)"
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --stacktrace
+          rm -f "$RUNNER_TEMP/milchwerk-test.jks"
+
+      - name: App-Datei prüfen
+        run: |
+          ls -la app/android/app/build/outputs/apk/release/
+          APK="$(ls app/android/app/build/outputs/apk/release/*.apk | head -1)"
+          BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          "$BT/aapt2" dump badging "$APK" | head -3
+          "$BT/apksigner" verify --print-certs "$APK" | head -5 || true
+          cp "$APK" milchwerk.apk
+
+      - name: Probe-Bau aufheben
+        if: steps.key.outputs.signiert != 'ja'
+        uses: actions/upload-artifact@v4
+        with:
+          name: milchwerk-unsigniert
+          path: milchwerk.apk
+          retention-days: 3
+
+      - name: Unter Releases ablegen
+        if: steps.key.outputs.signiert == 'ja'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="$(cat app/VERSION)"
+          TAG="v$V-${{ github.run_number }}"
+          gh release create "$TAG" milchwerk.apk --target "$GITHUB_SHA" --latest \
+            --title "Milchwerk $V (App für Android)" \
+            --notes "Testfassung $V für Android-Handys. Auf dem Handy herunterladen, öffnen und installieren. Eine neue Fassung einfach drüber installieren, der Spielstand bleibt."

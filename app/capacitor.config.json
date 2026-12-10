@@ -1,0 +1,30 @@
+{
+  "appId": "de.milchwerk.app",
+  "appName": "Milchwerk",
+  "webDir": "www",
+  "backgroundColor": "#2b3f55",
+  "loggingBehavior": "debug",
+  "android": {
+    "webContentsDebuggingEnabled": false
+  },
+  "ios": {
+    "contentInset": "never",
+    "scrollEnabled": false,
+    "allowsLinkPreview": false
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "native",
+      "initialViewportFitValueHint": "cover",
+      "style": "DARK",
+      "animation": "NONE"
+    },
+    "SplashScreen": {
+      "launchAutoHide": false,
+      "launchShowDuration": 0,
+      "launchFadeOutDuration": 250,
+      "backgroundColor": "#fff6e5",
+      "showSpinner": false
+    }
+  }
+}
