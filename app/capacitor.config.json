@@ -25,6 +25,13 @@
       "launchFadeOutDuration": 250,
       "backgroundColor": "#fff6e5",
       "showSpinner": false
+    },
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_milchwerk",
+      "iconColor": "#d9822b",
+      "presentationOptions": [
+        "list"
+      ]
     }
   }
 }
