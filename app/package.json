@@ -1,6 +1,6 @@
 {
   "name": "milchwerk-app-build",
-  "version": "0.75.0",
+  "version": "0.76.0",
   "private": true,
   "description": "Android-Test-App von Milchwerk (wird von GitHub gebaut, siehe .github/workflows/android.yml)",
   "dependencies": {
