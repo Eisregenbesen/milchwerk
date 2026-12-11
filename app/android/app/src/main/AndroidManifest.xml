@@ -33,7 +33,7 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- Handy-Erinnerungen (seit Spiel 0.XX): Ungenaue Zeiten reichen. Die Erlaubnis für genaue Wecker bringt das Plugin
+    <!-- Handy-Erinnerungen (seit Spiel 0.67): Ungenaue Zeiten reichen. Die Erlaubnis für genaue Wecker bringt das Plugin
          Local Notifications mit, hier wird sie wieder entfernt (Google Play erlaubt sie nur Wecker- und Kalender-Apps). -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" tools:node="remove" />
 </manifest>
