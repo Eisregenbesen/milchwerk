@@ -1,6 +1,6 @@
 {
   "name": "milchwerk-app-build",
-  "version": "0.64.0",
+  "version": "0.65.0",
   "private": true,
   "description": "Android-Test-App von Milchwerk (wird von GitHub gebaut, siehe .github/workflows/android.yml)",
   "dependencies": {
@@ -8,6 +8,7 @@
     "@capacitor/app": "^9.0.2",
     "@capacitor/core": "^9.0.0",
     "@capacitor/preferences": "^9.0.2",
+    "@capacitor/share": "^9.0.2",
     "@capacitor/splash-screen": "^9.0.2"
   },
   "devDependencies": {
