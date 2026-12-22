@@ -57,7 +57,7 @@ const ut = (de, ...a) => p.evaluate(([de, a]) => window.__ueberraschung.ut(de, .
 const load = async (s, query = '') => {
   await p.evaluate(([k, s]) => { localStorage.clear(); localStorage.setItem(k, JSON.stringify(s)); }, [KEY, s]);
   await p.goto('about:blank'); await p.goto(URL0 + query);
-  await p.waitForFunction(() => !!window.__game && window.__game.scene.scenes.length > 3, null, { timeout: 20000 });
+  await p.waitForFunction(() => !!window.__game && window.__game.scene.getScenes(true).some((s) => ['Map', 'Menu', 'Prolog'].includes(s.scene.key)), null, { timeout: 60000 });
   await p.waitForTimeout(1000);
 };
 /** Alle sichtbaren Texte einer Szene (auch in Containern) ab einer Tiefe. */

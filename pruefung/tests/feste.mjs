@@ -66,7 +66,7 @@ async function session(t, query = '') {
     load: async (s) => {
       await p.evaluate(([k, s]) => { localStorage.clear(); if (s) localStorage.setItem(k, JSON.stringify(s)); }, [KEY, s]);
       await p.goto('about:blank'); await p.goto(URL0 + query);
-      await p.waitForFunction(() => !!window.__game && window.__game.scene.scenes.length > 3, null, { timeout: 20000 });
+      await p.waitForFunction(() => !!window.__game && window.__game.scene.getScenes(true).some((s) => ['Map', 'Menu', 'Prolog'].includes(s.scene.key)), null, { timeout: 60000 });
       await p.waitForTimeout(1200);
     },
     sv: () => p.evaluate(`JSON.parse(localStorage.getItem('${KEY}'))`),

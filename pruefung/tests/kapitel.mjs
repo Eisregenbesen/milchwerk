@@ -118,6 +118,8 @@ for (let i = 1; i < ORDER.length; i++) {
   await waitFor(async () => (await active()).includes('Shop'), 8000);
 await nachFeier(p);
   await waitFor(async () => (await bubbles()).length > 0, 3000);
+  // Seit 0.98 geht es durch die Ladentür: Tippen kann man erst, wenn sie offen ist.
+  await waitFor(async () => !(await p.evaluate(() => !!document.getElementById('fahrt'))), 5000);
   const runs0 = (await chapter()).runs;
   let bs = await bubbles();
   const ch = await chapter();

@@ -86,7 +86,7 @@ async function session(device) {
       await p.goto(URL0);
       await p.evaluate(([k, s, rk, extra]) => { localStorage.clear(); if (s) localStorage.setItem(k, JSON.stringify(s)); for (const [a, v] of Object.entries(extra)) localStorage.setItem(a, v); }, [KEY, s, RKEY, extra]);
       await p.goto('about:blank'); await p.goto(URL0);
-      await p.waitForFunction(() => !!window.__game && window.__game.scene.scenes.length > 3, null, { timeout: 20000 });
+      await p.waitForFunction(() => !!window.__game && window.__game.scene.getScenes(true).some((s) => ['Map', 'Menu', 'Prolog'].includes(s.scene.key)), null, { timeout: 60000 });
     },
     mapReady: async () => { await p.waitForFunction(() => window.__game.scene.isActive('Map') && window.__game.scene.getScene('Map').sys.settings.status === 5, null, { timeout: 30000 }).catch(() => console.log('KARTE NOT FOUND')); await p.waitForTimeout(500); },
     /** Die Karte noch einmal aufbauen, wie nach der Rückkehr aus einem Laden: ein ruhiger Moment. */

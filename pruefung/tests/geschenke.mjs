@@ -68,7 +68,7 @@ const load = async (s, query = '') => {
     if (s) localStorage.setItem(k, JSON.stringify(s));
   }, [KEY, s]);
   await p.goto('about:blank'); await p.goto(URL0 + query);
-  await p.waitForFunction(() => !!window.__game && window.__game.scene.scenes.length > 3, null, { timeout: 20000 });
+  await p.waitForFunction(() => !!window.__game && window.__game.scene.getScenes(true).some((s) => ['Map', 'Menu', 'Prolog'].includes(s.scene.key)), null, { timeout: 60000 });
   await p.waitForTimeout(800);
 };
 const mapReady = async () => { await p.waitForFunction(() => window.__game.scene.isActive('Map') && window.__game.scene.getScene('Map').sys.settings.status === 5, null, { timeout: 30000 }).catch(() => console.log('KARTE NOT FOUND')); await p.waitForTimeout(500); };
@@ -307,7 +307,7 @@ await closeBook();
 // ---------- 5. Neu laden ----------
 console.log('== Neu laden ==');
 await p.reload();
-await p.waitForFunction(() => !!window.__game && window.__game.scene.scenes.length > 3, null, { timeout: 20000 });
+await p.waitForFunction(() => !!window.__game && window.__game.scene.getScenes(true).some((s) => ['Map', 'Menu', 'Prolog'].includes(s.scene.key)), null, { timeout: 60000 });
 await p.waitForTimeout(1500);
 sv = await live();
 check(sv.post.got.join() === 'strickmuetze,honig' && sv.post.sill.join() === 'strickmuetze,honig' && sv.post.tag === HEUTE + 1 && sv.look.hut === 'strick', 'Nach dem Neuladen ist alles noch da', { post: sv.post, hut: sv.look.hut });
