@@ -1,0 +1,44 @@
+# Prüft das fertige Spiel mit allen Browser-Tests, aufgeteilt auf 18 Rechner gleichzeitig. Kostenlos, weil dieses Projekt öffentlich ist.
+# Läuft, wenn ein Arbeitszweig (claude/…) hochgeladen wird, also vor dem Veröffentlichen. Webseite und App (Zweig main) bleiben dabei unberührt.
+# Die Tests ohne Browser (Regeln) und die der Karte allein brauchen den Bauplan und laufen vorher bei Claude.
+name: Spiel prüfen
+
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['docs/index.html', 'pruefung/**', '.github/workflows/pruefung.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pruefung-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  teil:
+    name: Teil ${{ matrix.teil }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        teil: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - name: Spiel und Tests bereitlegen
+        run: |
+          # Die Tests erwarten das Spiel unter /home/user/milchwerk und Chrome unter /usr/bin/google-chrome
+          sudo mkdir -p /home/user && sudo ln -s "$GITHUB_WORKSPACE/pruefung" /home/user/milchwerk
+          google-chrome --version
+          cd pruefung && npm ci --no-audit --no-fund
+          node spiel-aus-docs.mjs ../docs/index.html dist-single/index.html
+
+      - name: Prüfen
+        run: node pruefung/lauf.mjs --alles --ohne-quelle --teil ${{ matrix.teil }}/18 --p 3
