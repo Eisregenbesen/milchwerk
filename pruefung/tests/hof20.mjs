@@ -1,8 +1,8 @@
 // Hofladen mit 20 Sternen (0.55): Der Hofladen ist mit 20 statt 30 Sternen geschafft, die anderen Märkte bleiben bei 30.
-// 1. Kurz vor dem Ziel: Endspurt-Zeile zwei Stufen vorher, „★ 18 / 20“, letzter Tag, Glückwunsch mit 20 Sternen,
+// 1. Kurz vor dem Ziel: „Endspurt!“ hinter den Sternen auf den letzten vier Sternen (seit 0.99.4, vorher eine eigene Zeile), „★ 18 / 20“, letzter Tag, Glückwunsch mit 20 Sternen,
 //    Meilenstein und Sahne-Punkte, Erfolg „Vom Hof in die Welt“, Karte mit erschlossenem Hofviertel und Abschluss-Lieferung.
 // 2. Alter Stand mit 24 Sternen im Hofladen: gilt beim Laden als geschafft, Sahne-Punkte genau einmal (auch nach erneutem Laden).
-// 3. Weiterspielen im Hofladen bis Stufe 15: Neues der Stufen 11 bis 14 kommt dort, kein Endspurt mehr, Sterne ohne „/ 20“.
+// 3. Weiterspielen im Hofladen bis Stufe 15: Neues der Stufen 11 bis 14 kommt dort, eins je Tag, kein Endspurt mehr, Sterne ohne „/ 20“.
 // 4. Mit `?titel` steht der Endspurt des Hofladens als Seite auf der alten Morgentafel.
 //   node tests/hof20.mjs <port|land> <de|en|es|ru>     Bilder nach /tmp/t (H20<p|l>_<sprache>_*.png). Endet mit „ALLES OK“.
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
@@ -30,6 +30,7 @@ const T = {
   shift: { de: '^Schicht starten$', en: '^Start shift$', es: '^Empezar turno$', ru: '^Начать смену$' }[L],
   next: { de: '^Nächster Tag$', en: '^Next day$', es: '^Día siguiente$', ru: '^Следующий день$' }[L],
   weiter: { de: '^Weiter$', en: '^Continue$', es: '^Continuar$', ru: '^Дальше$' }[L],
+  spurt: { de: 'Endspurt!', en: 'Final sprint!', es: '¡Recta final!', ru: 'Финишная прямая!' }[L],
   quarter: { de: 'Viertel-Ziel', en: 'quarter goal', es: 'meta del barrio', ru: 'цель квартала' }[L],
 };
 const page = (o) => p.evaluate((o) => { const r = window.__game.canvas.getBoundingClientRect(); const k = r.width / window.__game.scale.width; return { x: r.left + o.x * k, y: r.top + o.y * k }; }, o);
@@ -59,6 +60,12 @@ const startGame = async () => {
   await waitFor(() => p.evaluate(() => window.__game.scene.isActive('Game') && !!window.__game.scene.getScene('Game').startOpen), 6000);
   await p.waitForTimeout(500);
 };
+/** Durch alle Seiten der Morgentafel und los. */
+const losGehts = async () => {
+  for (let k = 0; k < 4; k++) { const w = await btn('Game', T.weiter); if (!w) break; await tap(w, 450); }
+  await press('Game', T.shift);
+  await p.waitForTimeout(400);
+};
 const startNew = () => p.evaluate(() => window.__game.scene.getScene('Game').startNew);
 /** Beendet den Tag sofort. served/missed setzen die Sterne fest. */
 const finish = async (served = 8) => {
@@ -80,7 +87,7 @@ check((await active()).includes('Menu'), 'Vor dem Ziel ist das Titelbild das Hau
 const stars0 = (await texts('Menu')).find((t) => t.includes('★'));
 check(!!stars0 && stars0.includes('★ 15 / 20'), 'Titelbild zeigt „★ 15 / 20“', stars0);
 await startGame();
-check(!(await startNew()).some((t) => /20/.test(t)), 'Bei Stufe 8 noch kein Endspurt', await startNew());
+check(!(await texts('Game', 4000)).some((t) => t.includes(T.spurt)), 'Mit 15 Sternen noch kein Endspurt', await texts('Game', 4000));
 await press('Game', T.shift);
 await p.waitForTimeout(400);
 await finish();
@@ -96,10 +103,10 @@ await press('Shop', T.next);
 await waitFor(() => p.evaluate(() => !!window.__game.scene.getScene('Game').startOpen), 5000);
 await p.waitForTimeout(500);
 const fresh = await startNew();
-check(fresh.some((t) => t.includes('20')), 'Morgentafel: Endspurt mit 20 Sternen, zwei Stufen vor dem Ziel', fresh);
-check(fresh.length >= 2, 'Dazu „Heute neu“ für Kühlkette und Mittagsansturm', fresh);
+// Zwei neue Stufen auf einmal (Kühlkette und Mittagsansturm): Es kommt nur eine dran, die andere morgen (seit 0.99.4).
+check(fresh.length === 1, 'Morgentafel: nur eine Neuigkeit, obwohl zwei warten', fresh);
 const panel = await texts('Game', 4000);
-check(panel.some((t) => t.includes('★ 18 / 20')), 'Morgentafel zeigt „★ 18 / 20“', panel.filter((t) => t.includes('★')));
+check(panel.some((t) => t.includes('★ 18 / 20') && t.includes(T.spurt)), 'Morgentafel zeigt „★ 18 / 20 · Endspurt!“', panel.filter((t) => t.includes('★')));
 await shot('2_endspurt');
 await press('Game', T.shift);
 await p.waitForTimeout(400);
@@ -164,12 +171,23 @@ await press('Shop', T.next);
 await waitFor(() => p.evaluate(() => !!window.__game.scene.getScene('Game').startOpen), 5000);
 await p.waitForTimeout(500);
 f = await startNew();
-check(f.length === 3 && !f.some((t) => /\d/.test(t)), 'Stufe 15 im Hofladen: Vorbestellungen, Kontrolle, Doppeltage, aber kein Endspurt', f);
+check(f.length === 1 && !(await texts('Game', 4000)).some((t) => t.includes(T.spurt)), 'Stufe 15 im Hofladen: eine Neuigkeit, aber kein Endspurt', f);
 await shot('6_stufe15');
 await press('Game', T.shift);
 await p.waitForTimeout(400);
 s = await sv();
 check(s.news === 15 && s.know === 15, 'Alles bis Stufe 15 gilt als bekannt', { news: s.news, know: s.know });
+// Drei Neuigkeiten warteten (Vorbestellungen, Kontrolle, Doppeltage): Die anderen beiden kommen an den nächsten Tagen, danach nichts mehr.
+const reihe = [f[0]];
+for (let k = 0; k < 3; k++) {
+  await finish();
+  await press('Shop', T.next);
+  await waitFor(() => p.evaluate(() => !!window.__game.scene.getScene('Game').startOpen), 5000);
+  await p.waitForTimeout(500);
+  reihe.push((await startNew())[0] ?? '');
+  await losGehts();
+}
+check(new Set(reihe).size === 4 && reihe[3] === '' && (await sv()).lern.da.slice(-3).join() === 'vor,kontrolle,doppel', 'Jeden Morgen genau eine, dann ist alles gelernt', reihe);
 
 // ---------- 4. Alte Morgentafel mit ?titel ----------
 await seed(v3({ stars: 16, know: 9, news: 9, seen: 8, day: 10, story: undefined }), `${URL0}?titel`);

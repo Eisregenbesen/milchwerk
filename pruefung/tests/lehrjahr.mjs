@@ -2,7 +2,7 @@
 // spricht), drei Sterne, Jacki jubelt, erster Kauf mit Finger, kurze Morgentafel. Danach alle Jacki-Momente im Spieltag mit
 // erzwungenem Auslöser: Blase genau einmal, Text höchstens zwei Zeilen je Seite, Uhr steht, Überspringen geht, Karte im
 // Notizbuch, beim zweiten Mal keine Blase. Kontrolle mit Inspektor Pingel. Graf Schimmel lugt ins Fenster. Drehen mitten in
-// einer Blase. Erster Helfer und erster Sortierer im Laden. Mit `?titel` bleibt die alte Morgentafel und Jacki schweigt.
+// einer Blase. Erster Helfer und erster Sortierer im Laden, seit 0.99.4 an zwei Abenden: Am Abend erklärt Jacki höchstens eins. Mit `?titel` bleibt die alte Morgentafel und Jacki schweigt.
 //   node tests/lehrjahr.mjs <port|land> <de|en|es|ru>     Bilder nach /tmp/t (Lj<p|l>_<sprache>_*.png). Endet mit „ALLES OK“.
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
 import { laden } from './_laden.mjs';
@@ -185,7 +185,7 @@ await p.evaluate(() => window.__game.scene.getScenes(true).find((s) => s.scene.k
 await p.waitForTimeout(1500);
 await press('Game', T.shift);
 await p.waitForTimeout(400);
-const ALL = ['khelfer', 'ereignis', 'doppel', 'angebot', 'eil', 'gross', 'noergler', 'schnapper', 'stamm', 'vor', 'pfand', 'kuehl', 'mittag', 'kontrolle', 'ordnung', 'joghurt', 'sortierer-greift'];
+const ALL = ['khelfer', 'ereignis', 'doppel', 'angebot', 'eil', 'gross', 'noergler', 'schnapper', 'stamm', 'vor', 'pfand', 'kuehl', 'mittag', 'kontrolle', 'ordnung', 'joghurt'];
 const got = [];
 const force = (id) => p.evaluate((id) => {
   const s = window.__game.scene.getScene('Game');
@@ -290,6 +290,23 @@ for (const id of ['eil', 'mittag', 'pfand']) {
   check(!g.talk && !g.b && g.running, `${id}: beim zweiten Mal keine Blase`, { talk: g.talk });
 }
 
+// Wie ein Sortierer arbeitet, sagt Jacki einmal: abends beim Kauf oder, wenn das ausfiel, wenn er zum ersten Mal zugreift (seit 0.99.4).
+await p.waitForTimeout(400);
+await force('sortierer-greift');
+await p.waitForTimeout(5000);
+check(!(await story()).moments.includes('sortierer-greift'), 'Am Abend erklärt: kein zweites Mal im Spieltag', (await story()).moments);
+await seed(v3({ day, stars: 26, seen: 14, know: 14, news: 14, level: 6, xp: 1900, taler: 500, upgrades: { s_milch: 1 }, eventDay: day, eventId: 'schule', story: { ...STORY(['tag1', 'kauf', 'helfer', ...ALL]), handover: 99 } }));
+await p.evaluate(() => window.__game.scene.getScenes(true).find((s) => s.scene.key !== 'Cursor').scene.start('Game'));
+await p.waitForTimeout(1500);
+await press('Game', T.shift);
+await p.waitForTimeout(400);
+await force('sortierer-greift');
+await waitFor(async () => (await G()).talk, 6000);
+g = await G();
+check(g.talk === 'sortierer-greift' && !!g.b && g.b.who === 'jacki' && inside(g.b.target, g) && !(await bubbleOutside()).length, 'Ohne die Erklärung am Abend: Der Sortierer greift zu, Jacki erklärt ihn', { talk: g.talk, b: g.b && g.b.text });
+await shot('6_moment_sortierer-greift');
+for (let k = 0; k < 4 && (await G()).talk; k++) { const q = await G(); if (q.b) await tap(q.b.center, 350); }
+
 // ---------- 3. Jacki im Fenster, Graf Schimmel, Drehen mitten in einer Blase ----------
 await seed(v3({ day: 6, stars: 4, seen: 3, know: 3, news: 3, level: 1, xp: 200, story: STORY(['tag1', 'kauf', 'helfer', 'sortierer', 'ordnung', 'khelfer']) }));
 await p.evaluate(() => window.__game.scene.getScene('Menu').scene.start('Game'));
@@ -340,12 +357,15 @@ const shopState = () => p.evaluate(() => { const s = window.__game.scene.getScen
 await seed(v3({ day: 6, stars: 4, seen: 3, know: 3, news: 3, level: 1, xp: 200, taler: 2000, story: STORY(['tag1', 'kauf', 'khelfer']) }));
 await p.evaluate(() => window.__game.scene.getScene('Menu').scene.start('Game'));
 await p.waitForTimeout(1500);
-await press('Game', T.shift);
-await p.waitForTimeout(300);
-await p.evaluate(() => { const s = window.__game.scene.getScene('Game'); s.timeLeft = 0.3; });
-await waitFor(async () => (await active()).includes('Shop'), 6000);
-await nachFeier(p);
-await p.waitForTimeout(800);
+const bisAbend = async () => {
+  await press('Game', T.shift);
+  await p.waitForTimeout(300);
+  await p.evaluate(() => { const s = window.__game.scene.getScene('Game'); s.timeLeft = 0.3; });
+  await waitFor(async () => (await active()).includes('Shop'), 6000);
+  await nachFeier(p);
+  await p.waitForTimeout(800);
+};
+await bisAbend();
 let q = await shopState();
 check(q.coach === 'helfer' && q.b && q.b.target && Math.abs(q.b.target.x - q.spots['tab:helfer'].x) < 2, 'Ab 4 Sternen: Jacki zeigt auf den Reiter „Helfer“', q);
 await shot('9_helfer_reiter');
@@ -356,7 +376,14 @@ await shot('10_helfer_kasse');
 if (q.b && q.b.target) await tap(q.b.target, 900);
 q = await shopState();
 check((await p.evaluate(() => window.__save().upgrades.h_kasse || 0)) === 1, 'Kassenkraft eingestellt');
-check(q.coach === 'sortierer' && q.b && q.b.target && Math.abs(q.b.target.x - q.spots['tab:sortierer'].x) < 2, 'Kasse reicht: Jacki zeigt auf den Reiter „Sortierer“', q);
+check(!q.coach && !q.b, 'Mehr erklärt Jacki an diesem Abend nicht, auch wenn die Kasse für einen Sortierer reicht', q);
+// Am nächsten Abend ist der Sortierer dran.
+await press('Shop', T.next);
+await waitFor(() => p.evaluate(() => window.__game.scene.isActive('Game') && !!window.__game.scene.getScene('Game').startOpen), 6000);
+await p.waitForTimeout(500);
+await bisAbend();
+q = await shopState();
+check(q.coach === 'sortierer' && q.b && q.b.target && Math.abs(q.b.target.x - q.spots['tab:sortierer'].x) < 2, 'Am nächsten Abend zeigt Jacki auf den Reiter „Sortierer“', q);
 if (q.b && q.b.target) await tap(q.b.target, 900);
 q = await shopState();
 check(q.tab === 'sortierer' && q.b && q.b.target && q.spots['s:milch'] && Math.abs(q.b.target.y - q.spots['s:milch'].y) < 10, 'Dann zeigt sie auf den Sortierer', q);
