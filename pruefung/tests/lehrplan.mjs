@@ -171,7 +171,7 @@ if (teil.includes('a')) {
   const alle = await p.evaluate(() => {
     const s = window.__game.scene.getScene('Game'), W = s.scale.width, pw = Math.min(800, W - 24), out = [];
     for (const l of window.__lernen.LEKTIONEN) {
-      const teile = s.neuZeile(l, 400, pw);
+      const teile = s.neuZeile(l, 400, pw, W / 2);
       const [kopf, name, bild] = teile;
       const img = bild.list.find((o) => o.type === 'Image');
       const links = W / 2 - pw / 2 + 20, rechts = W / 2 + pw / 2 - 20;

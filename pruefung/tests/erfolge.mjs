@@ -1,6 +1,7 @@
 // Erfolge (seit 0.32): Tafel mit Reitern in beiden Formaten, Gutschrift für ältere Spielstände, fehlende Übersetzungen.
 // Aufruf: node tests/erfolge.mjs <port|land> <de|en|es|ru>
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
+import { bereit } from './_laden.mjs';
 const [fmt = 'land', lang = 'de'] = process.argv.slice(2);
 const vp = fmt === 'port' ? { width: 450, height: 800 } : { width: 1280, height: 720 };
 const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
@@ -19,7 +20,7 @@ const save = {
   city: { built: { bauernhaus: 2, baum: 6, sitzbank: 5, schreinerei: 1, brunnen: 1 }, yard: { stapler: 1 }, lots: ['bauernhaus', 'bauernhaus', 'schreinerei', 'brunnen'] },
 };
 await p.evaluate((s) => localStorage.setItem('milchwerk-save-v2', JSON.stringify(s)), save);
-await p.reload(); await p.waitForTimeout(1500);
+await p.reload(); await bereit(p, 1500);
 const read = () => p.evaluate(`JSON.parse(localStorage.getItem('milchwerk-save-v2'))`);
 let j = await read();
 const want = ['tag1', 'sterne3', 'umzug', 'filiale3', 'freunde', 'hof30', 'markt15', 'sortierer', 'helfer', 'leitung', 'sahne10', 'bau1', 'bauhelfer', 'deko10', 'partner', 'wahrzeichen', 'rang1', 'sterne100', 'stufe4', 'sorten'];
@@ -61,7 +62,8 @@ if (fmt === 'land') {
   const dorf = { ...j, ...j.shops.dorf, mode: 'dorf', stars: 12, seen: 6, shops: { ...j.shops, markt: { ...shop(30, { upgrades: up, level: 9 }) } }, zahl: { serie: 4, bedient: 490 } };
   delete dorf.shops.dorf;
   await p.evaluate((s) => localStorage.setItem('milchwerk-save-v2', JSON.stringify(s)), dorf);
-  await p.reload(); await p.waitForTimeout(1200);
+  // Erst wenn das Titelbild läuft: Bis dahin malt das Spiel noch seine Bilder, und ein Laden, der dazwischen startet, zeigt welche, die gleich ersetzt werden.
+  await p.reload(); await bereit(p, 1200);
   await p.evaluate(`window.__game.scene.getScene('Menu').scene.start('Game')`); await p.waitForTimeout(1200);
   const G = `window.__game.scene.getScene('Game')`;
   const btn = await p.evaluate(`(() => { const s = ${G}; const c = s.children.list.find(o => o.type === 'Container' && o.depth === 4002 && o.input); return c ? { x: c.x, y: c.y } : null; })()`);
