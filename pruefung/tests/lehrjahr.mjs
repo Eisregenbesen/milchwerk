@@ -178,7 +178,7 @@ const day = 20;
 await seed(v3({
   // Seit 0.55 ist der Hofladen mit 20 Sternen geschafft: Das Spiel beginnt dann auf der Karte, die Übergabe (0.56) ist längst vorbei.
   // Der Hofladen wird von der Karte aus gespielt, deshalb startet der Tag aus der laufenden Szene.
-  day, stars: 26, seen: 14, know: 14, news: 14, level: 6, xp: 1900, taler: 500, upgrades: { s_milch: 1 }, eventDay: day, eventId: 'hitze',
+  day, stars: 26, seen: 14, know: 14, news: 14, level: 6, xp: 1900, taler: 500, upgrades: { s_milch: 1 }, eventDay: day, eventId: 'hitze+schule',   // seit 0.99.5: die Doppelkarte von heute, schon gewählt
   story: { ...STORY(['tag1', 'kauf', 'helfer', 'sortierer']), handover: 99 },
 }));
 await p.evaluate(() => window.__game.scene.getScenes(true).find((s) => s.scene.key !== 'Cursor').scene.start('Game'));

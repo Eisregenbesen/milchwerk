@@ -106,9 +106,11 @@ const finish = async () => {
 // Tage finden: je bunter Tag einer ohne Besuch, dazu Tage mit Oma Hanne, Frau Ilse und Graf Schimmel ohne bunten Tag.
 const days = await p.evaluate(() => {
   const U = window.__ueberraschung;
+  // Seit 0.99.5: Liegt die Hitzewelle als Karte auf dem Tisch, gibt es weder Regen noch Sonne.
+  const hitzeAm = (d) => window.__karten.tisch('hof', d, false).some((k) => k.ereignisse.includes('hitze'));
   const out = {};
   for (let d = 2; d < 400; d++) {
-    const pl = U.ueberraschung({ mode: 'hof', day: d, know: 8, hitze: false, snow: false, sondertag: '', story: true, tut: false, hosts: ['ilse'] });
+    const pl = U.ueberraschung({ mode: 'hof', day: d, know: 8, hitze: hitzeAm(d), snow: false, sondertag: '', story: true, tut: false, hosts: ['ilse'] });
     if (pl.bunt && !pl.visit && !out[pl.bunt]) out[pl.bunt] = d;
     if (pl.visit && !pl.bunt && !out[`v_${pl.visit.who}`]) out[`v_${pl.visit.who}`] = d;
     if (pl.visit && pl.bunt && !out.beides) out.beides = d;
@@ -273,7 +275,8 @@ await load(save(days.beides));
 await p.evaluate(() => window.__meister.sondertag.startPruefung('frisch'));
 await startDay();
 let sd = await state();
-const planned = await p.evaluate((d) => window.__ueberraschung.ueberraschung({ mode: 'hof', day: d, know: 8, hitze: false, snow: false, sondertag: '', story: true, tut: false, hosts: ['ilse'] }), days.beides);
+// In der Prüfung liegen keine Karten auf dem Tisch, dort steht das Ereignis fest.
+const planned = await p.evaluate((d) => window.__ueberraschung.ueberraschung({ mode: 'hof', day: d, know: 8, hitze: window.__game.scene.getScene('Game').has('hitze'), snow: false, sondertag: '', story: true, tut: false, hosts: ['ilse'] }), days.beides);
 check(sd.who === '' && sd.bunt === planned.bunt && !!sd.bunt, 'Meisterprüfung: bunter Tag ja, Besuch nein', { sd: [sd.bunt, sd.who], planned });
 await p.evaluate(() => window.__meister.sondertag.endSondertag());
 await load(save(days.beides));

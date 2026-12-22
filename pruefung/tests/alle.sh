@@ -232,6 +232,10 @@ for t in b c; do run zettel_port_de_$t node tests/zettel.mjs port de $t; run zet
 for l in de en es ru; do for t in a b; do run lehrplan_port_${l}_$t node tests/lehrplan.mjs port $l $t; done; done
 run lehrplan_land_en_a node tests/lehrplan.mjs land en a; run lehrplan_land_de_b node tests/lehrplan.mjs land de b; run lehrplan_handy_ru_a node tests/lehrplan.mjs handy ru a; run lehrplan_handy_es_b node tests/lehrplan.mjs handy es b
 run regeln_lehrplan bash -c 'npx esbuild tests/lehrplan.ts --bundle --platform=node --outfile=/tmp/lehrplan.cjs --log-level=error && node /tmp/lehrplan.cjs'
+# Tageskarten (seit 0.99.5): drei Karten vor der Schicht, eine kommt mit in den Tag
+for l in de en es ru; do for t in a b; do run karten_port_${l}_$t node tests/karten.mjs port $l $t; run karten_land_${l}_$t node tests/karten.mjs land $l $t; done; done
+for l in de ru; do for t in a b; do run karten_handy_${l}_$t node tests/karten.mjs handy $l $t; done; done
+run regeln_karten bash -c 'npx esbuild tests/karten.ts --bundle --platform=node --outfile=/tmp/karten.cjs --log-level=error && node /tmp/karten.cjs'
 # Knöpfe, die gerade neu gebaut wurden, nehmen den Tipp sofort an (0.99.3)
 run tippen_port node tests/tippen.mjs port de; run tippen_land node tests/tippen.mjs land en
 run regeln_sammeln bash -c 'npx esbuild tests/sammeln.ts --bundle --platform=node --outfile=/tmp/sammeln.cjs --log-level=error && TZ=Europe/Berlin node /tmp/sammeln.cjs'
