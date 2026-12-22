@@ -51,7 +51,7 @@ for (const g of GERAETE) {
     return { W, H, oben: r.top, unten: innerHeight - r.bottom, n: kn.length, raus, doppelt, tief: Math.max(0, ...kn.map((k) => k.y1)) / H };
   }, key);
   const soll = Math.min(1600, Math.max(1280, Math.round((720 * VH) / VW / 2) * 2));
-  const szenen = [['Map', { quiet: true }], ['Shop', TAG], ['Shop', { ...TAG, visit: true, stars: 0 }, 'Laden von der Karte'], ['Bauhof', { back: 'Map' }], ['Battle'], ['Menu'], ['Sahne'], ['Tages'], ['Prolog', {}]];
+  const szenen = [['Map', { quiet: true }], ['Shop', TAG], ['Shop', { ...TAG, visit: true, stars: 0 }, 'Laden von der Karte'], ['Bauhof', { back: 'Map' }], ['Battle'], ['Menu'], ['Sahne'], ['Raetsel', {}, 'Aufräum-Rätsel Übersicht'], ['Raetsel', { nr: 1 }, 'Aufräum-Rätsel'], ['Tages'], ['Prolog', {}]];
   for (const [key, data, name = key] of szenen) {
     await go(key, data);
     if (key === 'Battle') await p.evaluate(() => window.__game.scene.getScene('Battle').closeSheet?.());

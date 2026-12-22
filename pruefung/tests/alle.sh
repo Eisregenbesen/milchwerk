@@ -222,4 +222,7 @@ run regeln_story bash -c 'npx esbuild tests/story.ts --bundle --platform=node --
 run regeln_layout bash -c 'npx esbuild tests/layout.ts --bundle --platform=node --outfile=/tmp/layout.cjs --log-level=error && node /tmp/layout.cjs'
 run regeln_kreis bash -c 'npx esbuild tests/kreis.ts --bundle --platform=node --outfile=/tmp/kreis.cjs --log-level=error && node /tmp/kreis.cjs'
 run regeln_kampf bash -c 'npx esbuild tests/kampf.ts --bundle --platform=node --outfile=/tmp/kampf.cjs --log-level=error && node /tmp/kampf.cjs'
+# Aufräum-Rätsel ohne Uhr (Idee 10 nach 0.91)
+for f in port land; do for l in de en es ru; do run raetsel_${f}_$l node tests/raetsel.mjs $f $l; done; done
+run regeln_raetsel bash -c 'npx esbuild tests/raetsel.ts --bundle --platform=node --outfile=/tmp/raetsel.cjs --log-level=error && node /tmp/raetsel.cjs'
 echo ALLDONE
