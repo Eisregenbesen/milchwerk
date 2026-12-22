@@ -212,9 +212,18 @@ run teile node tests/teile.mjs
 run tempo_port node tests/tempo.mjs port
 run tempo_land node tests/tempo.mjs land
 run tempo_handy node tests/tempo.mjs port handy
+# Logikfehler aus der Durchsicht (seit 0.99): XP-Reste, Kassenkraft, Ware in der Hand, volle Fächer, fester Tag, Laden im Minus, Doppeltipps
+for f in port land; do for l in de en es ru; do run logik_${f}_$l node tests/logik.mjs $f $l; done; done
+# Zufallstipper (seit 0.99): Tausende Tipps kreuz und quer, ohne zu zeichnen
+run zufall_bauhof node tests/zufall.mjs port de 1 stadt 30 Bauhof
+run zufall_laden node tests/zufall.mjs land en 2 hof 30 Game
+run zufall_karte node tests/zufall.mjs port ru 3 gross 30 Map
 # Belohnungen (seit 0.93): Münzen fliegen in die Kasse, dann zählt sie hoch
 run belohnung_port node tests/belohnung.mjs port
 run belohnung_land node tests/belohnung.mjs land
+# Sammeln: Tagesgeschenk, Puzzle mit Jackis Fotos, Lohn für volle Album-Blätter; „handy“ ist ein schmales Handy mit 360 × 780
+for l in de en es ru; do for f in port land handy; do for t in a b; do run sammeln_${f}_${l}_$t node tests/sammeln.mjs $f $l $t; done; done; done
+run regeln_sammeln bash -c 'npx esbuild tests/sammeln.ts --bundle --platform=node --outfile=/tmp/sammeln.cjs --log-level=error && TZ=Europe/Berlin node /tmp/sammeln.cjs'
 run ganz node tests/ganz.mjs
 # Startbild und Fahrt in den Laden (seit 0.98)
 run start_port node tests/start.mjs port de

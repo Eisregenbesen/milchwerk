@@ -183,7 +183,8 @@ if (what === 'pleite') {
   await finish(1, 0); await shot('pleite');
   let s = await sv(); console.log('taler', s.taler, 'stadt', s.stadt, 'stars', s.stars);
   if (await click('Stadtkasse gleicht|Town funds cover|caja de la ciudad lo|Городская касса покроет', 'Shop')) { s = await sv(); console.log('gerettet: taler', s.taler, 'stadt', s.stadt); await shot('gerettet'); }
-  else { await click('neu aufbauen|Rebuild|Reconstruir|Отстроить', 'Shop'); await p.waitForTimeout(700); s = await sv(); console.log('neu: taler', s.taler, 'stars', s.stars, 'mode', s.mode, await active()); await shot('neu'); }
+  // Neu aufbauen fragt seit der Durchsicht nach 0.91 immer erst nach.
+  else { await click('neu aufbauen|Rebuild|Reconstruir|Отстроить', 'Shop'); await click('Sicher|Sure|Seguro|Точно|уверен', 'Shop'); await p.waitForTimeout(700); s = await sv(); console.log('neu: taler', s.taler, 'stars', s.stars, 'mode', s.mode, await active()); await shot('neu'); }
 }
 if (what === 'ende') {
   // Supermarkt, Biomarkt, Großmarkt und Feinkost sind nicht mehr die letzten Märkte: Das Ende kommt erst im Bahnhofsmarkt.
