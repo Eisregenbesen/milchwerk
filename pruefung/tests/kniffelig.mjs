@@ -121,7 +121,7 @@ await startGame();
 const m1 = await gameM();
 check(near(m1.patience, 1.35 * 0.7) && near(m1.pace, 1.15 / 1.35) && m1.life[0] === 3 && m1.life[1] === 7, 'Laden: Geduld 70 %, 35 % mehr Bestellungen, Ware 3 bis 7 Stunden', m1);
 check(m1.pep, 'Peperoni hinter dem Namen des Markts');
-await p.evaluate(() => { const s = window.__game.scene.getScene('Game'); const c = s.children.list.find((o) => o.type === 'Container' && o.depth === 4002); if (c) c.emit('pointerdown'); });
+await p.evaluate(() => { const s = window.__game.scene.getScene('Game'); const c = s.children.list.find((o) => o.type === 'Container' && o.depth === 4002 && o.input); if (c) c.emit('pointerdown'); });
 await p.waitForTimeout(600);
 await shot('4_laden');
 

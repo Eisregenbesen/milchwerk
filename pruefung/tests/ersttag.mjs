@@ -40,7 +40,7 @@ await p.evaluate(() => {
     const day = g.scene.getScene('Game');
     if (!calm) day.calm = false;
     // Die Tafel am Morgen schließen, dann spielt der Testspieler.
-    day.children.list.find((o) => o.type === 'Container' && o.depth === 4002).emit('pointerdown');
+    day.children.list.find((o) => o.type === 'Container' && o.depth === 4002 && o.input).emit('pointerdown');
     for (let k = 0; k < 6000 && !g.scene.isActive('Shop'); k++) { schritt(1); if (k % 200 === 0) await atem(); }
     if (!g.scene.isActive('Shop')) return null;
     const st = g.scene.getScene('Shop').stats;

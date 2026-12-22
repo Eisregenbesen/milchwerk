@@ -283,7 +283,7 @@ check(plan && plan.list.length === 0, 'Ausgeschaltet: Weglegen plant nichts');
 console.log('== Pause ==');
 await p.evaluate(() => window.__game.scene.getScene('Map').scene.start('Game'));
 for (let k = 0; k < 30; k++) {
-  const state = await p.evaluate(() => { const g = window.__game.scene.getScene('Game'); if (!g || !g.scene.isActive()) return 'warten'; if (g.running) return 'läuft'; const c = g.children.list.find(o => o.type === 'Container' && o.depth === 4002); return c ? { x: c.x, y: c.y } : 'warten'; });
+  const state = await p.evaluate(() => { const g = window.__game.scene.getScene('Game'); if (!g || !g.scene.isActive()) return 'warten'; if (g.running) return 'läuft'; const c = g.children.list.find(o => o.type === 'Container' && o.depth === 4002 && o.input); return c ? { x: c.x, y: c.y } : 'warten'; });
   if (state === 'läuft') break;
   if (typeof state === 'object') await s.tap(state);
   await p.waitForTimeout(400);

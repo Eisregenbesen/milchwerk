@@ -103,7 +103,7 @@ async function dayTools(s) {
       await p.evaluate(() => { const g = window.__game; g.scene.getScenes(true).forEach(s => { if (s.scene.key !== 'Cursor') g.scene.stop(s); }); g.scene.start('Game'); });
       await p.waitForTimeout(1200);
       for (let k = 0; k < 6; k++) {
-        const st = await p.evaluate(`(() => { const s = ${S}; const c = s.children.list.find(o => o.type === 'Container' && o.depth === 4002); return c ? { x: c.x, y: c.y } : null; })()`);
+        const st = await p.evaluate(`(() => { const s = ${S}; const c = s.children.list.find(o => o.type === 'Container' && o.depth === 4002 && o.input); return c ? { x: c.x, y: c.y } : null; })()`);
         if (!st) break;
         await s.tap(st); await p.waitForTimeout(400);
       }

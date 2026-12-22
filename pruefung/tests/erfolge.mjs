@@ -64,7 +64,7 @@ if (fmt === 'land') {
   await p.reload(); await p.waitForTimeout(1200);
   await p.evaluate(`window.__game.scene.getScene('Menu').scene.start('Game')`); await p.waitForTimeout(1200);
   const G = `window.__game.scene.getScene('Game')`;
-  const btn = await p.evaluate(`(() => { const s = ${G}; const c = s.children.list.find(o => o.type === 'Container' && o.depth === 4002); return c ? { x: c.x, y: c.y } : null; })()`);
+  const btn = await p.evaluate(`(() => { const s = ${G}; const c = s.children.list.find(o => o.type === 'Container' && o.depth === 4002 && o.input); return c ? { x: c.x, y: c.y } : null; })()`);
   if (btn) await click(btn.x, btn.y);
   await p.waitForTimeout(1200);
   await p.evaluate(`(() => { const s = ${G}; Object.assign(s.stats, { served: 14, bonusSales: 14, bestCombo: 31, pfand: 10, homemadeSold: 5, inspect: 1, wishes: s.stats.wishTotal, missed: 0, soured: 0 }); s.orders = [null, null, null]; s.timeLeft = 0.2; })()`);

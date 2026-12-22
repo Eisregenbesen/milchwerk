@@ -12,7 +12,7 @@ await p.evaluate((s) => localStorage.setItem('milchwerk-save-v2', JSON.stringify
 await p.reload(); await p.waitForTimeout(2500);
 const menu = await p.evaluate(() => window.__game.loop.actualFps.toFixed(1));
 await p.mouse.click(640, 540); await p.waitForTimeout(700);
-const btn = await p.evaluate(`(() => { const s = window.__game.scene.getScene('Game'); const c = s.children.list.find(o => o.type === 'Container' && o.depth === 4002); return { x: c.x, y: c.y }; })()`);
+const btn = await p.evaluate(`(() => { const s = window.__game.scene.getScene('Game'); const c = s.children.list.find(o => o.type === 'Container' && o.depth === 4002 && o.input); return { x: c.x, y: c.y }; })()`);
 await p.mouse.click(btn.x, btn.y);
 await p.waitForTimeout(6000);
 console.log(process.env.URL ? 'old' : 'new', process.env.NOPAD ? 'nopad' : '', process.env.MUSIC ? 'musik' : '', 'menu fps', menu, 'game fps', await p.evaluate(() => window.__game.loop.actualFps.toFixed(1)), 'fade', await p.evaluate(() => { const c = window.__game.scene.getScene('Game').cameras.main; return [c.fadeEffect.isRunning, c.fadeEffect.alpha]; }));

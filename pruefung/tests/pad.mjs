@@ -48,7 +48,7 @@ await p.screenshot({ path: '/tmp/t/c_hover.png' });
 await press(0); await p.waitForTimeout(900);
 console.log('after A on Hofladen ->', await active());
 const S = `window.__game.scene.getScene('Game')`;
-const btn = await p.evaluate(`(() => { const s = ${S}; const c = s.children.list.find(o => o.type === 'Container' && o.depth === 4002); return { x: c.x, y: c.y }; })()`);
+const btn = await p.evaluate(`(() => { const s = ${S}; const c = s.children.list.find(o => o.type === 'Container' && o.depth === 4002 && o.input); return { x: c.x, y: c.y }; })()`);
 await p.evaluate(([x, y]) => window.__steer(x, y), [btn.x, btn.y]);
 await press(0); await p.waitForTimeout(1500);
 console.log('running', await p.evaluate(`${S}.running`));

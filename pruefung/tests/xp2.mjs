@@ -10,7 +10,7 @@ const L = process.argv[2] || 'de';
 const seed = (s) => laden(p, 'milchwerk-save-v2', { music: 0, sound: 0, lang: L, tutDone: true, started: true, mode: 'hof', day: 4, taler: 300, stock: { vollmilch: [3, 5, 7] }, ...s }, { ms: 1000 });
 const sv = () => p.evaluate(`JSON.parse(localStorage.getItem('milchwerk-save-v2'))`);
 const S = `window.__game.scene.getScene('Game')`;
-const start = async () => { await p.mouse.click(640, 545); await p.waitForTimeout(900); const btn = await p.evaluate(`(() => { const s = ${S}; const c = s.children.list.find(o => o.type === 'Container' && o.depth === 4002); return { x: c.x, y: c.y }; })()`); await p.mouse.click(btn.x, btn.y); await p.waitForTimeout(600); };
+const start = async () => { await p.mouse.click(640, 545); await p.waitForTimeout(900); const btn = await p.evaluate(`(() => { const s = ${S}; const c = s.children.list.find(o => o.type === 'Container' && o.depth === 4002 && o.input); return { x: c.x, y: c.y }; })()`); await p.mouse.click(btn.x, btn.y); await p.waitForTimeout(600); };
 // 1 alter Spielstand mit gekauften Sorten
 await seed({ upgrades: { regal: 1, produkt: 4 } });
 let j = await sv(); 

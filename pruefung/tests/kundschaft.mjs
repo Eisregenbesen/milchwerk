@@ -66,7 +66,7 @@ const startDay = async () => {
   await p.waitForFunction(() => window.__game.scene.isActive('Game'), null, { timeout: 15000 });
   await p.waitForTimeout(700);
   for (let k = 0; k < 6; k++) {
-    const st = await g(`const c = s.children.list.find(o => o.type === 'Container' && o.depth === 4002); return c ? { x: c.x, y: c.y } : null;`);
+    const st = await g(`const c = s.children.list.find(o => o.type === 'Container' && o.depth === 4002 && o.input); return c ? { x: c.x, y: c.y } : null;`);
     if (!st) break;
     await tap(st, 400);
   }

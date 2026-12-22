@@ -23,7 +23,7 @@ const shot = (n) => p.screenshot({ path: `/tmp/t/R2_${n}.png` });
 await p.evaluate(() => window.__game.scene.getScene('Menu').scene.start('Game')); await p.waitForTimeout(900);
 console.log('start panel', (await state()).startOpen, (await state()).size);
 await rot(process.env.START !== 'tall'); console.log('start panel after turn', (await state()).startOpen, (await state()).size); await rot(process.env.START === 'tall');
-const sb = await p.evaluate(`(() => { const s = ${S}; const c = s.children.list.find(o => o.type === 'Container' && o.depth === 4002); return { x: c.x, y: c.y }; })()`);
+const sb = await p.evaluate(`(() => { const s = ${S}; const c = s.children.list.find(o => o.type === 'Container' && o.depth === 4002 && o.input); return { x: c.x, y: c.y }; })()`);
 let q = await pt(sb.x, sb.y); await p.mouse.click(q.x, q.y); await p.waitForTimeout(9000);
 // eine Ware einräumen, eine Maschine starten wenn möglich
 await p.evaluate(`(() => { const s = ${S}; s.inspectAt = 90 - s.timeLeft + 2; })()`); await p.waitForTimeout(2600);

@@ -30,7 +30,7 @@ await p.evaluate((s) => { localStorage.clear(); localStorage.setItem('milchwerk-
 await p.reload(); await p.waitForTimeout(1300);
 console.log('upgrades after load', await p.evaluate(`JSON.stringify(JSON.parse(localStorage.getItem('milchwerk-save-v2') || '{}').upgrades)`));
 await p.evaluate(() => { window.__game.scene.getScene('Menu').scene.start('Game'); }); await p.waitForTimeout(1000);
-const btn = await p.evaluate(`(() => { const s = ${S}; const c = s.children.list.find(o => o.type === 'Container' && o.depth === 4002); return c ? { x: c.x, y: c.y } : null; })()`);
+const btn = await p.evaluate(`(() => { const s = ${S}; const c = s.children.list.find(o => o.type === 'Container' && o.depth === 4002 && o.input); return c ? { x: c.x, y: c.y } : null; })()`);
 await tap(btn);
 const secs = +(process.env.SECS || 30);
 const serve = process.env.SERVE !== '0';

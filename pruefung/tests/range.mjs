@@ -19,7 +19,7 @@ await p.screenshot({ path: `/tmp/t/R_${M}_${fmt}_${L}_menu.png` });
 const S = `window.__game.scene.getScene('Game')`;
 await p.evaluate(() => window.__game.scene.getScene('Menu').scene.start('Game')); await p.waitForTimeout(900);
 await p.screenshot({ path: `/tmp/t/R_${M}_${fmt}_${L}_morgen.png` });
-for (let k = 0; k < 5; k++) { const c = await p.evaluate(`(() => { const s = ${S}; const c = s.children.list.find(o => o.type === 'Container' && o.depth === 4002); if (!c) return null; const r = window.__game.canvas.getBoundingClientRect(); const k = r.width / window.__game.scale.width; return { x: r.left + c.x * k, y: r.top + c.y * k }; })()`); if (!c) break; await p.mouse.click(c.x, c.y); await p.waitForTimeout(400); }
+for (let k = 0; k < 5; k++) { const c = await p.evaluate(`(() => { const s = ${S}; const c = s.children.list.find(o => o.type === 'Container' && o.depth === 4002 && o.input); if (!c) return null; const r = window.__game.canvas.getBoundingClientRect(); const k = r.width / window.__game.scale.width; return { x: r.left + c.x * k, y: r.top + c.y * k }; })()`); if (!c) break; await p.mouse.click(c.x, c.y); await p.waitForTimeout(400); }
 await p.waitForTimeout(6000);
 await p.screenshot({ path: `/tmp/t/R_${M}_${fmt}_${L}_tag.png` });
 console.log(JSON.stringify(await p.evaluate(`(() => { const s = ${S}; return { shelves: s.shelves.map(x => x.product.id + ':' + x.items.map(i => i.life + (i.homemade ? 'h' : '') + (i.bio ? 'b' : '')).join(',')), stations: s.stations.map(x => x.def.id + '>' + x.product.id + ' ' + x.img.texture.key), items: s.items.map(i => i.product.id + ':' + i.life + (i.bio ? 'b' : '')).join(' '), orders: s.orders.filter(Boolean).map(o => o.kind + ' ' + o.needs.map(n => n.product.id + 'x' + n.n).join('+')) }; })()`)));

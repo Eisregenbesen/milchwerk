@@ -37,7 +37,7 @@ await p.waitForTimeout(500);
 await p.evaluate(() => window.__game.scene.getScene('Menu').scene.start('Game'));
 await waitFor(() => p.evaluate(() => window.__game.scene.isActive('Game') && !!window.__game.scene.getScene('Game').m), 6000);
 await p.waitForTimeout(700);
-await p.evaluate(() => { const s = window.__game.scene.getScene('Game'); const c = s.children.list.find((o) => o.type === 'Container' && o.depth === 4002); if (c) c.emit('pointerdown'); });
+await p.evaluate(() => { const s = window.__game.scene.getScene('Game'); const c = s.children.list.find((o) => o.type === 'Container' && o.depth === 4002 && o.input); if (c) c.emit('pointerdown'); });
 await p.waitForTimeout(600);
 
 // Laden anhalten, das Milchfach leeren, neue Ware mit bekannten Stunden liefern.

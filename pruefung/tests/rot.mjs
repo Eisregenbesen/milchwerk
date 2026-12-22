@@ -21,7 +21,7 @@ await rot(false); console.log('sahne wide', JSON.stringify(await info()));
 await p.evaluate(() => window.__game.scene.getScene('Sahne').scene.start('Game')); await p.waitForTimeout(900);
 await rot(true); console.log('start tall', JSON.stringify(await info())); await shot('start_tall');
 // Schicht beginnen, hochkant
-const btn = await p.evaluate(`(() => { const s = ${S}; const c = s.children.list.find(o => o.type === 'Container' && o.depth === 4002); const r = window.__game.canvas.getBoundingClientRect(); const k = r.width / window.__game.scale.width; return { x: r.left + c.x * k, y: r.top + c.y * k }; })()`);
+const btn = await p.evaluate(`(() => { const s = ${S}; const c = s.children.list.find(o => o.type === 'Container' && o.depth === 4002 && o.input); const r = window.__game.canvas.getBoundingClientRect(); const k = r.width / window.__game.scale.width; return { x: r.left + c.x * k, y: r.top + c.y * k }; })()`);
 await p.mouse.click(btn.x, btn.y); await p.waitForTimeout(6000);
 // Bei Lieferverzug kommt der Wagen erst nach 15 Sekunden (bis 0.30: 18). Für den Test, ob Ziehen nach dem Drehen geht, kommt er sofort.
 if (!(await p.evaluate(`${S}.items.length`))) { await p.evaluate(`${S}.deliveryIn = 0.1`); await p.waitForTimeout(1500); }

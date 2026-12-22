@@ -228,6 +228,10 @@ for l in de en es ru; do for f in port land handy; do for t in a b; do run samme
 # Der Zettel „Heute“ (seit 0.99.2): Aussehen und Texte überall (a), Wege und Belohnungen einmal je Sprache (b, c)
 for l in de en es ru; do for f in port land handy; do run zettel_${f}_${l}_a node tests/zettel.mjs $f $l a; done; done
 for t in b c; do run zettel_port_de_$t node tests/zettel.mjs port de $t; run zettel_land_en_$t node tests/zettel.mjs land en $t; run zettel_handy_es_$t node tests/zettel.mjs handy es $t; run zettel_land_ru_$t node tests/zettel.mjs land ru $t; done
+# Neues kommt einzeln (seit 0.99.4): je Morgen eine neue Sache, je Abend eine Erklärung, ruhiges Titelbild am Anfang
+for l in de en es ru; do for t in a b; do run lehrplan_port_${l}_$t node tests/lehrplan.mjs port $l $t; done; done
+run lehrplan_land_en_a node tests/lehrplan.mjs land en a; run lehrplan_land_de_b node tests/lehrplan.mjs land de b; run lehrplan_handy_ru_a node tests/lehrplan.mjs handy ru a; run lehrplan_handy_es_b node tests/lehrplan.mjs handy es b
+run regeln_lehrplan bash -c 'npx esbuild tests/lehrplan.ts --bundle --platform=node --outfile=/tmp/lehrplan.cjs --log-level=error && node /tmp/lehrplan.cjs'
 # Knöpfe, die gerade neu gebaut wurden, nehmen den Tipp sofort an (0.99.3)
 run tippen_port node tests/tippen.mjs port de; run tippen_land node tests/tippen.mjs land en
 run regeln_sammeln bash -c 'npx esbuild tests/sammeln.ts --bundle --platform=node --outfile=/tmp/sammeln.cjs --log-level=error && TZ=Europe/Berlin node /tmp/sammeln.cjs'

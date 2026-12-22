@@ -30,7 +30,7 @@ const startGame = async () => {
 const begin = async () => {
   for (let k = 0; k < 8; k++) {
     if (await p.evaluate(`${S}.running`)) break;
-    const btn = await p.evaluate(`(() => { const s = ${S}; const c = s.children.list.find(o => o.type === 'Container' && o.depth === 4002); return c ? { x: c.x, y: c.y } : null; })()`);
+    const btn = await p.evaluate(`(() => { const s = ${S}; const c = s.children.list.find(o => o.type === 'Container' && o.depth === 4002 && o.input); return c ? { x: c.x, y: c.y } : null; })()`);
     if (btn) await tap(btn);
     await p.waitForTimeout(350);
   }
