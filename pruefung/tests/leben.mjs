@@ -297,7 +297,7 @@ await waitFor(() => p.evaluate(() => window.__game.scene.isActive('Game') && win
 await p.waitForTimeout(1500);
 // Tafel vor der Schicht wegtippen (sie kann mehrere Seiten haben), dann warten, bis die Schicht läuft
 for (let k = 0; k < 6; k++) {
-  const c = await p.evaluate(`(() => { const c = ${G}.children.list.find((o) => o.type === 'Container' && o.depth === 4002); return c ? { x: c.x, y: c.y } : null; })()`);
+  const c = await p.evaluate(`(() => { const c = ${G}.children.list.find((o) => o.type === 'Container' && o.depth === 4002 && o.input); return c ? { x: c.x, y: c.y } : null; })()`);
   if (!c) break;
   await tap(c, 500);
 }

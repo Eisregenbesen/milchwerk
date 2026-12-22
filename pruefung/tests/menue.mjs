@@ -51,7 +51,7 @@ const seen = () => p.evaluate(() => (window.__seen || []).join(','));
 const forget = () => p.evaluate(() => { window.__seen = []; window.__splash = null; });
 // Der Tag beginnt mit Ansagen: Erst wenn sie weggetippt sind, läuft die Schicht.
 const beginDay = async () => {
-  for (let k = 0; k < 8; k++) { const st = await p.evaluate(() => { const s = window.__game.scene.getScene('Game'); const c = s.children.list.find(o => o.type === 'Container' && o.depth === 4002); return c ? { x: c.x, y: c.y } : null; }); if (!st) break; await tap(st); }
+  for (let k = 0; k < 8; k++) { const st = await p.evaluate(() => { const s = window.__game.scene.getScene('Game'); const c = s.children.list.find(o => o.type === 'Container' && o.depth === 4002 && o.input); return c ? { x: c.x, y: c.y } : null; }); if (!st) break; await tap(st); }
   await p.waitForFunction(() => window.__game.scene.getScene('Game').running === true, null, { timeout: 15000 }).catch(() => console.log('SCHICHT NOT FOUND'));
 };
 const load = async (s, url = URL0) => {

@@ -260,7 +260,7 @@ await p.evaluate(`${M}.closeCard(false)`);
 const begin = async () => {
   const pages = [];
   for (let k = 0; k < 6; k++) {
-    const st = await p.evaluate(`(() => { const s = ${G}; const c = s.children.list.find(o => o.type === 'Container' && o.depth === 4002); const t = s.children.list.filter(o => o.type === 'Text' && o.depth === 4002).map(o => o.text); return c ? { x: c.x, y: c.y, t } : null; })()`);
+    const st = await p.evaluate(`(() => { const s = ${G}; const c = s.children.list.find(o => o.type === 'Container' && o.depth === 4002 && o.input); const t = s.children.list.filter(o => o.type === 'Text' && o.depth === 4002).map(o => o.text); return c ? { x: c.x, y: c.y, t } : null; })()`);
     if (!st) break;
     pages.push(st.t.join(' | '));
     if (k === 0) await shot('6tafel');

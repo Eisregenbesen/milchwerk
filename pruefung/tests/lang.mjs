@@ -35,7 +35,7 @@ await p.mouse.click(1280 - 300, 40); await p.waitForTimeout(400); await shot('er
 await p.mouse.click(1280 - 700, 40); await p.waitForTimeout(600); await shot('sahne');
 { const f = await fertig(1280 - 130, 668); await p.mouse.click(f.x, f.y); } await p.waitForTimeout(600);
 await p.mouse.click(640, 545); await p.waitForTimeout(900); await shot('start');
-const btn = await p.evaluate(`(() => { const s = ${S}; const c = s.children.list.find(o => o.type === 'Container' && o.depth === 4002); return { x: c.x, y: c.y }; })()`);
+const btn = await p.evaluate(`(() => { const s = ${S}; const c = s.children.list.find(o => o.type === 'Container' && o.depth === 4002 && o.input); return { x: c.x, y: c.y }; })()`);
 await p.mouse.click(btn.x, btn.y); await p.waitForTimeout(13000); await shot('game');
 await p.keyboard.press('Escape'); await p.waitForTimeout(400); await shot('pause');
 await p.mouse.click(640, 360 + 287 - 48); await p.waitForTimeout(300);
@@ -45,7 +45,7 @@ await p.waitForTimeout(1500); await shot('shop');
 await p.evaluate(`(() => { const j = JSON.parse(localStorage.getItem('milchwerk-save-v2')); j.day = 15; j.taler = 3000; localStorage.setItem('milchwerk-save-v2', JSON.stringify(j)); })()`);
 await p.reload(); await p.waitForTimeout(900);
 await p.mouse.click(640, 545); await p.waitForTimeout(900);
-const btn2 = await p.evaluate(`(() => { const s = ${S}; const c = s.children.list.find(o => o.type === 'Container' && o.depth === 4002); return { x: c.x, y: c.y }; })()`);
+const btn2 = await p.evaluate(`(() => { const s = ${S}; const c = s.children.list.find(o => o.type === 'Container' && o.depth === 4002 && o.input); return { x: c.x, y: c.y }; })()`);
 await p.mouse.click(btn2.x, btn2.y); await p.waitForTimeout(800);
 await p.evaluate(`(() => { const s = ${S}; s.timeLeft = 0.2; })()`);
 await p.waitForTimeout(1600); await shot('ending');

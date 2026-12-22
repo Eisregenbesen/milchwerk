@@ -26,7 +26,7 @@ await tippFertig(1280 - 130, 668); await p.waitForTimeout(600);
 await p.mouse.click(640, 545); await p.waitForTimeout(900);
 await p.screenshot({ path: '/tmp/t/m_day15_start.png' });
 const S = `window.__game.scene.getScene('Game')`;
-const btn = await p.evaluate(`(() => { const s = ${S}; const c = s.children.list.find(o => o.type === 'Container' && o.depth === 4002); return { x: c.x, y: c.y }; })()`);
+const btn = await p.evaluate(`(() => { const s = ${S}; const c = s.children.list.find(o => o.type === 'Container' && o.depth === 4002 && o.input); return { x: c.x, y: c.y }; })()`);
 await p.mouse.click(btn.x, btn.y); await p.waitForTimeout(1500);
 console.log('fächer', await p.evaluate(`${S}.shelves.map(s => s.product.id)`), 'hearts', await p.evaluate(`${S}.hearts`), 'goal', await p.evaluate(`${S}.stats.goal`));
 await p.screenshot({ path: '/tmp/t/m_day15.png' });

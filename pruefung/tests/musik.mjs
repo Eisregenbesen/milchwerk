@@ -157,7 +157,7 @@ await on('Game');
 await p.keyboard.press('q');
 // Der Tag beginnt mit Ansagen: Erst wenn sie weggetippt sind, läuft die Schicht, und erst dann gibt es die Pause.
 for (let k = 0; k < 8; k++) {
-  const st = await p.evaluate(() => { const s = window.__game.scene.getScene('Game'); const c = s.children.list.find((o) => o.type === 'Container' && o.depth === 4002); return c ? { x: c.x, y: c.y } : null; });
+  const st = await p.evaluate(() => { const s = window.__game.scene.getScene('Game'); const c = s.children.list.find((o) => o.type === 'Container' && o.depth === 4002 && o.input); return c ? { x: c.x, y: c.y } : null; });
   if (!st) break;
   await tap(st);
 }

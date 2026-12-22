@@ -14,7 +14,7 @@ async function run(eventId, mode, day) {
   await p.screenshot({ path: `/tmp/t/f_${eventId}_start.png` });
   // Alle Ansagen am Morgen wegklicken (im Dorfladen sind es mehrere).
   for (let k = 0; k < 5; k++) {
-    const btn = await p.evaluate(`(() => { ${S} const c = s.children.list.find(o => o.type === 'Container' && o.depth === 4002); return c ? { x: c.x, y: c.y } : null; })()`);
+    const btn = await p.evaluate(`(() => { ${S} const c = s.children.list.find(o => o.type === 'Container' && o.depth === 4002 && o.input); return c ? { x: c.x, y: c.y } : null; })()`);
     if (!btn) break;
     await p.mouse.click(btn.x, btn.y); await p.waitForTimeout(700);
   }

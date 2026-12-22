@@ -53,7 +53,7 @@ for (let k = 0; k < 30; k++) {
 }
 await p.waitForTimeout(800);
 await p.screenshot({ path: `/tmp/t/t_${mode}_7.png` });
-if (mode === 'markt') { const btn = await p.evaluate(`(() => { const s = ${S}; const c = s.children.list.find(o => o.type === 'Container' && o.depth === 4002); return { x: c.x, y: c.y }; })()`); await p.mouse.click(btn.x, btn.y); }
+if (mode === 'markt') { const btn = await p.evaluate(`(() => { const s = ${S}; const c = s.children.list.find(o => o.type === 'Container' && o.depth === 4002 && o.input); return { x: c.x, y: c.y }; })()`); await p.mouse.click(btn.x, btn.y); }
 await p.waitForTimeout(3000);
 s = await st(); const done = JSON.parse(await p.evaluate(`localStorage.getItem('milchwerk-save-v2')`)).tutDone; console.log('after', s.tut, s.running, 'time', s.time, done);
 if (!done || s.tut) console.log('FEHLER Der Einstieg wurde nicht zu Ende gespielt');

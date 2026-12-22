@@ -86,7 +86,7 @@ const startDay = async () => {
   await p.waitForTimeout(1100);
   const panel = [];
   for (let k = 0; k < 6; k++) {
-    const st = await g(`const c = s.children.list.find(o => o.type === 'Container' && o.depth === 4002); return c ? { x: c.x, y: c.y } : null;`);
+    const st = await g(`const c = s.children.list.find(o => o.type === 'Container' && o.depth === 4002 && o.input); return c ? { x: c.x, y: c.y } : null;`);
     if (!st) break;
     panel.push(...(await texts('Game', 4000)));
     await tap(st, 450);

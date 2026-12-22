@@ -122,7 +122,7 @@ const playToShop = async () => {
   await p.evaluate(() => window.__game.scene.getScenes(true).find((s) => s.scene.key !== 'Cursor').scene.start('Game'));
   await waitFor(() => p.evaluate(() => window.__game.scene.isActive('Game') && window.__game.scene.getScene('Game').sys.settings.status === 5), 15000);
   await p.waitForTimeout(1500);
-  await p.evaluate(() => { const s = window.__game.scene.getScene('Game'); const c = s.children.list.find((o) => o.type === 'Container' && o.depth === 4002); if (c) c.emit('pointerdown'); });
+  await p.evaluate(() => { const s = window.__game.scene.getScene('Game'); const c = s.children.list.find((o) => o.type === 'Container' && o.depth === 4002 && o.input); if (c) c.emit('pointerdown'); });
   await p.waitForTimeout(400);
   await p.evaluate(() => { window.__game.scene.getScene('Game').timeLeft = 0.01; });
   await shopReady();
@@ -182,7 +182,7 @@ await shot('6_gewaehlt');
 await tap(await btn('Shop', await tr('Nächster Tag')), 300);
 await waitFor(() => p.evaluate(() => window.__game.scene.isActive('Game') && window.__game.scene.getScene('Game').sys.settings.status === 5), 15000);
 await p.waitForTimeout(1500);
-await p.evaluate(() => { const s = window.__game.scene.getScene('Game'); const c = s.children.list.find((o) => o.type === 'Container' && o.depth === 4002); if (c) c.emit('pointerdown'); });
+await p.evaluate(() => { const s = window.__game.scene.getScene('Game'); const c = s.children.list.find((o) => o.type === 'Container' && o.depth === 4002 && o.input); if (c) c.emit('pointerdown'); });
 await p.waitForTimeout(600);
 let g = await p.evaluate(`(() => { const g = ${G}; return { wall: g.fur.wall.pattern, floor: g.fur.floor.pattern, plants: g.children.list.filter((o) => o.name === 'pflanze').map((o) => o.texture.key), th: g.th.wall }; })()`);
 check(g.wall === 'karo' && g.floor === 'dielen' && g.plants.join() === 'lp_geranie,lp_kraeuter,lp_geranie', 'Spieltag: Karo-Wand, Dielen, Geranien und Kräuter am Fenster', g);

@@ -31,7 +31,7 @@ const clickBtn = async (re, sceneKey) => {
   await p.mouse.click(sc.l + pos.x * sc.k, sc.t + pos.y * sc.k); return true;
 };
 const pg = (o) => p.evaluate((o) => { const r = window.__game.canvas.getBoundingClientRect(); const k = r.width / window.__game.scale.width; return { x: r.left + o.x * k, y: r.top + o.y * k }; }, o);
-const startBtn = async () => { const btn = await p.evaluate(`(() => { const s = ${S}; const c = s.children.list.find(o => o.type === 'Container' && o.depth === 4002); return c ? { x: c.x, y: c.y } : null; })()`); if (btn) { const q = await pg(btn); await p.mouse.click(q.x, q.y); } return !!btn; };
+const startBtn = async () => { const btn = await p.evaluate(`(() => { const s = ${S}; const c = s.children.list.find(o => o.type === 'Container' && o.depth === 4002 && o.input); return c ? { x: c.x, y: c.y } : null; })()`); if (btn) { const q = await pg(btn); await p.mouse.click(q.x, q.y); } return !!btn; };
 const size = await p.evaluate(() => [window.__game.scale.width, window.__game.scale.height]);
 console.log('game size', size);
 

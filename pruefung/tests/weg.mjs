@@ -214,7 +214,7 @@ await s.press('Map', { de: '^Fertig$', en: '^Done$', es: '^Listo$', ru: '^Гот
 console.log('== Zähler nach einem Spieltag ==');
 await p.evaluate(() => window.__game.scene.getScene('Map').scene.start('Game'));
 for (let k = 0; k < 10; k++) {
-  const stp = await p.evaluate(() => { const g = window.__game.scene.getScene('Game'); if (!g || g.sys.settings.status !== 5) return null; const c = g.children.list.find(o => o.type === 'Container' && o.depth === 4002); return c ? { x: c.x, y: c.y } : (g.running ? 'run' : null); });
+  const stp = await p.evaluate(() => { const g = window.__game.scene.getScene('Game'); if (!g || g.sys.settings.status !== 5) return null; const c = g.children.list.find(o => o.type === 'Container' && o.depth === 4002 && o.input); return c ? { x: c.x, y: c.y } : (g.running ? 'run' : null); });
   if (stp === 'run') break;
   if (stp) await s.tap(stp);
   await p.waitForTimeout(500);

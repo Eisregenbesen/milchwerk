@@ -36,7 +36,7 @@ const click = async (re, key) => {
 const begin = async (name) => {
   const pages = [];
   for (let k = 0; k < 6; k++) {
-    const st = await g(`const c = s.children.list.find(o => o.type === 'Container' && o.depth === 4002); const t = s.children.list.filter(o => o.type === 'Text' && o.depth === 4002).map(o => o.text); return c ? { x: c.x, y: c.y, t } : null;`);
+    const st = await g(`const c = s.children.list.find(o => o.type === 'Container' && o.depth === 4002 && o.input); const t = s.children.list.filter(o => o.type === 'Text' && o.depth === 4002).map(o => o.text); return c ? { x: c.x, y: c.y, t } : null;`);
     if (!st) break;
     pages.push(st.t.join(' | ').replace(/\n/g, ' / '));
     if (name) await shot(`${name}_p${k}`);

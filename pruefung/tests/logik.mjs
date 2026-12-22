@@ -58,7 +58,7 @@ const start = async (key, data) => {
 const begin = async () => {
   for (let k = 0; k < 10; k++) {
     if (await g(`return s.running;`)) return;
-    const at = await g(`const c = s.children.list.find(o => o.type === 'Container' && o.depth === 4002); return c ? { x: c.x, y: c.y } : null;`);
+    const at = await g(`const c = s.children.list.find(o => o.type === 'Container' && o.depth === 4002 && o.input); return c ? { x: c.x, y: c.y } : null;`);
     if (at) { const q = await page(at); await p.mouse.click(q.x, q.y); }
     await p.waitForTimeout(350);
   }

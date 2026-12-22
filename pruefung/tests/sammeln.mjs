@@ -322,7 +322,7 @@ await load(town({ sammeln: sm({ tag: HEUTE, bild: 'schneekuh', block: 1, teile: 
 await p.evaluate(() => { const g = window.__game; g.scene.getScenes(true).forEach((s) => { if (s.scene.key !== 'Cursor') g.scene.stop(s); }); g.scene.start('Game'); });
 await p.waitForTimeout(1500);
 for (let i = 0; i < 6; i++) {
-  const at = await p.evaluate(() => { const c = window.__game.scene.getScene('Game').children.list.find((o) => o.type === 'Container' && o.depth === 4002); return c ? { x: c.x, y: c.y } : null; });
+  const at = await p.evaluate(() => { const c = window.__game.scene.getScene('Game').children.list.find((o) => o.type === 'Container' && o.depth === 4002 && o.input); return c ? { x: c.x, y: c.y } : null; });
   if (!at) break;
   await tap(at, 400);
 }
