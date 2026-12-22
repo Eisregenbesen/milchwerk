@@ -95,9 +95,10 @@ if (offen.some((l) => !regeln(l)) && BAU === '-') { console.error('dist-single/i
 
 // 5. Laufen lassen
 const pruefe = (log, code) => {
-  if (code !== 0) return code === null ? 'Zeit abgelaufen' : 'exit ' + code;
-  const schlecht = log.split('\n').find((z) => /NOT FOUND|PAGEERROR|FEHLER/.test(z) || (/missing \[/.test(z) && !/missing \[\]/.test(z)) || (/errors \[/.test(z) && !/errors \[\]/.test(z)));
-  return schlecht ? schlecht.trim().slice(0, 200) : '';
+  const schlecht = (log.split('\n').find((z) => /NOT FOUND|PAGEERROR|FEHLER/.test(z) || (/missing \[/.test(z) && !/missing \[\]/.test(z)) || (/errors \[/.test(z) && !/errors \[\]/.test(z))) || '').trim().slice(0, 200);
+  // Mit der ersten schlechten Zeile: Auf GitHub ist das Protokoll danach weg, und wackelige Läufe lassen sich sonst nicht aufklären.
+  if (code !== 0) return (code === null ? 'Zeit abgelaufen' : 'exit ' + code) + (schlecht ? ': ' + schlecht : '');
+  return schlecht;
 };
 const kinder = new Set();
 const einer = (l) => new Promise((fertig) => {

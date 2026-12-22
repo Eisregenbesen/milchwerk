@@ -4,6 +4,7 @@
 // Der Kalender ist festgelegt: Die Seite sieht eine verschobene Uhr (Europe/Berlin). Die Regeln prüft tests/feste.ts ohne Browser.
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
 import { nachFeier, ganzerBon } from './_feier.mjs';
+import { zettel } from './_zettel.mjs';
 const [fmt = 'port', L = 'de'] = process.argv.slice(2);
 const VW = fmt === 'port' ? 720 : 1280, VH = fmt === 'port' ? 1280 : 720;
 const tag = `F${fmt[0]}_${L}`;
@@ -84,6 +85,8 @@ async function session(t, query = '') {
     panelInside: (scene) => p.evaluate((scene) => { const sc = window.__game.scene.getScene(scene); const W = sc.scale.width, H = sc.scale.height; const bad = []; sc.children.list.forEach(o => { if (o.depth >= 5000 && o.type === 'Text') { const r = o.getBounds(); if (r.left < -1 || r.right > W + 1 || r.top < -1 || r.bottom > H + 1) bad.push(o.text); } if (o.depth >= 5000 && o.type === 'Container') o.list.forEach(c => { if (c.type === 'Text') { const r = c.getBounds(); if (r.left < -1 || r.right > W + 1 || r.bottom > H + 1) bad.push(c.text); } }); }); return bad; }, scene),
     fest: () => p.evaluate(() => { const f = window.__fest.festNow(); return f ? { key: f.key, left: f.left, id: f.def.id } : null; }),
     btn: () => p.evaluate(() => ({ ...window.__fest.button })),
+    // Seit 0.99.2 führt der Zettel „Heute“ zur Tafel des Fests.
+    z: zettel(p),
     panel: () => p.evaluate(() => JSON.parse(JSON.stringify(window.__fest.panel))),
     missing: () => p.evaluate(() => [...window.__i18n.missing, ...window.__i18n.checkTable()]),
     close: () => ctx.close(),
@@ -126,10 +129,10 @@ let { p } = s;
 console.log('Grafik:', await p.evaluate(() => window.__game.renderer.type === 2 ? 'webgl' : 'canvas'));
 await s.load(v3({}));
 check((await s.fest()) === null, 'Am 15.11. ist kein Fest');
-check((await s.btn()).scene === '' && (await s.count('Menu', 'fest_bulb')) === 0 && !(await p.evaluate(() => window.__game.textures.exists('fest_bulb'))), 'Titelbild ohne Knopf und ohne Schmuck');
+check((await s.z.zeile('fest')) === null && (await s.count('Menu', 'fest_bulb')) === 0 && !(await p.evaluate(() => window.__game.textures.exists('fest_bulb'))), 'Titelbild ohne Schmuck, auf dem Zettel „Heute“ steht kein Fest');
 await s.load(town());
 await s.mapReady();
-check((await p.evaluate(`${M}.festAt`)) === null && (await s.count('Map', 'fest_bulb')) === 0 && (await s.count('Map', 'fest_flake')) === 0, 'Karte ohne Knopf, Lichter und Flocken');
+check((await s.z.zeile('fest')) === null && !!(await s.z.knopf()) && (await s.count('Map', 'fest_bulb')) === 0 && (await s.count('Map', 'fest_flake')) === 0, 'Karte: Zettel ohne Fest, keine Lichter und Flocken');
 let live = await s.live();
 check(live.fest && live.fest.key === '' && Array.isArray(live.fest.got), 'Ein Spielstand ohne Feste bekommt einen leeren Fest-Stand', JSON.stringify(live.fest));
 await s.close();
@@ -143,15 +146,14 @@ let f = await s.fest();
 check(f && f.id === 'advent' && f.key === 'advent-2026' && f.left === 16, 'Am 11.12. ist Advent, noch 16 Tage (bis 26.12.)', JSON.stringify(f));
 live = await s.live();
 check(live.fest && live.fest.key === 'advent-2026' && Object.keys(live.fest.n).length === 0 && live.fest.got.length === 0, 'Alter Spielstand: Der Fest-Stand ist da und leer', JSON.stringify(live.fest));
-let bt = await s.btn();
-check(bt.scene === 'Menu' && bt.x > 0 && bt.x < VW && bt.y > 0 && bt.y < VH, 'Titelbild: Der Knopf des Fests ist da und liegt im Bild', JSON.stringify(bt));
+let bt = await s.z.knopf();
+check(bt && bt.scene === 'Menu' && bt.x > 0 && bt.x < VW && bt.y > 0 && bt.y < VH, 'Titelbild: Der Knopf zum Zettel ist da und liegt im Bild', JSON.stringify(bt));
 check((await s.count('Menu', 'fest_bulb')) >= 15 && (await s.count('Menu', 'fest_flake')) >= 8, 'Titelbild: Lichterketten am Brett und Schnee am Himmel', `${await s.count('Menu', 'fest_bulb')} Lichter, ${await s.count('Menu', 'fest_flake')} Flocken`);
 let tx = await s.texts('Menu');
-check(tx.includes('0/4') && tx.includes('!'), 'Am Knopf: 0/4 und ein roter Punkt für Neues');
-// Das Päckchen vom Sammeln hat hier auch einen roten Punkt: Es zählt, dass nach dem Anschauen einer weniger da ist.
-const rot = tx.filter((x) => x === '!').length;
+let ze = await s.z.zeile('fest');
+check(ze && !ze.fertig && /\b0\b.*\b4\b/.test(ze.unter) && ze.unter.includes('16') && tx.includes(String(bt.zahl)), 'Auf dem Zettel steht das Fest: 0 von 4 Aufgaben, noch 16 Tage; der Knopf zählt es mit', JSON.stringify([ze, bt]));
 await s.shot('1_titel');
-await s.tap(bt); await p.waitForTimeout(700);
+await s.z.los('fest');
 let pn = await s.panel();
 check(pn.open && pn.texts.includes(T.advent) && pn.texts.includes(T.days(16)), 'Ein Tipp öffnet die Tafel: Advent, noch 16 Tage', JSON.stringify(pn.texts.slice(0, 3)));
 check(pn.rows.length === 4 && pn.rows.map(r => r.need).join() === '15,100,24,8' && pn.rows.every(r => r.have === 0 && !r.done), 'Vier Aufgaben, alle noch offen', JSON.stringify(pn.rows));
@@ -164,14 +166,15 @@ await p.keyboard.press('Escape'); await p.waitForTimeout(500);
 pn = await s.panel();
 let sv = await s.sv();
 check(!pn.open && sv.fest && sv.fest.seen === 'advent-2026', 'Escape schließt die Tafel, der rote Punkt ist gesehen (gespeichert)', JSON.stringify(sv.fest));
-tx = await s.texts('Menu');
-check(tx.includes('0/4') && tx.filter((x) => x === '!').length === rot - 1 && (await s.active()) === 'Menu', 'Danach: Knopf ohne roten Punkt, das Titelbild bleibt', await s.active());
+check((await s.z.stand()).open && (await s.active()) === 'Menu', 'Danach ist man wieder auf dem Zettel, das Titelbild bleibt', await s.active());
+await s.z.zu();
+check(!(await s.z.stand()).open, 'Der Zettel geht zu');
 // Drehen: Knopf und Tafel auch im anderen Format
 await p.setViewportSize({ width: VH, height: VW }); await p.waitForTimeout(1600);
-bt = await s.btn();
+bt = await s.z.knopf();
 const W2 = await p.evaluate(() => window.__game.scale.width), H2 = await p.evaluate(() => window.__game.scale.height);
-check(bt.scene === 'Menu' && bt.x > 0 && bt.x < W2 && bt.y > 0 && bt.y < H2 && (await s.count('Menu', 'fest_bulb')) >= 15, 'Gedreht: Knopf und Lichter sind wieder da', JSON.stringify([bt, W2, H2]));
-await s.tap(bt); await p.waitForTimeout(700);
+check(bt && bt.scene === 'Menu' && bt.x > 0 && bt.x < W2 && bt.y > 0 && bt.y < H2 && (await s.count('Menu', 'fest_bulb')) >= 15, 'Gedreht: Knopf und Lichter sind wieder da', JSON.stringify([bt, W2, H2]));
+await s.z.los('fest');
 out = await s.panelInside('Menu');
 check((await s.panel()).open && out.length === 0, 'Gedreht: Die Tafel passt ins Bild', JSON.stringify(out));
 await s.shot('2_tafel_gedreht');
@@ -242,7 +245,7 @@ check(sv.city.built.weihnachtsbaum === 1 && sv.fest.got.filter(k => k === 'adven
 // Auf der Karte: Hinweis, Bau-Modus, aufstellen. Die Chronik zählt ihn nicht (nur zu Festen erreichbar).
 await p.evaluate(() => window.__game.scene.getScene('Shop').scene.start('Map'));
 await s.mapReady();
-check((await p.evaluate(`${M}.festAt`)) !== null && (await s.count('Map', 'fest_bulb')) >= 6 && (await s.count('Map', 'fest_flake')) >= 10, 'Karte: Knopf, Lichter an den Märkten und Schneeflocken', `${await s.count('Map', 'fest_bulb')} Lichter`);
+check(!!(await s.z.zeile('fest')) && !!(await s.z.knopf()) && (await s.count('Map', 'fest_bulb')) >= 6 && (await s.count('Map', 'fest_flake')) >= 10, 'Karte: Zettel mit dem Fest, Lichter an den Märkten und Schneeflocken', `${await s.count('Map', 'fest_bulb')} Lichter`);
 const ban = await p.evaluate(`(() => { const out = []; const walk = (o) => { if (o.type === 'Text') out.push(o.text); if (o.list) o.list.forEach(walk); }; const b = ${M}.banner; if (b) walk(b); return out; })()`);
 check(has(ban, T.waits), 'Die Karte meldet: Etwas wartet auf einen Bauplatz', JSON.stringify(ban));
 await p.evaluate(`${M}.enterBuild()`); await p.waitForTimeout(600);
@@ -265,8 +268,9 @@ check(live.city.town.placed.some(x => x.id === 'weihnachtsbaum') && !chron.tree,
 await p.evaluate(`${M}.exitBuild()`); await p.waitForTimeout(600);
 await s.shot('6_baum');
 // Tafel auf der Karte: alles geschafft
-const fa = await p.evaluate(`${M}.festAt`);
-if (fa) { await s.tap(fa); await p.waitForTimeout(700); }
+ze = await s.z.zeile('fest');
+check(ze && ze.fertig, 'Auf dem Zettel hat das Fest einen Haken', JSON.stringify(ze));
+await s.z.los('fest');
 pn = await s.panel();
 check(pn.open && pn.rows.every(r => r.done) && has(pn.texts, T.tree), 'Tafel auf der Karte: alle Aufgaben mit Haken, das Geschenk ist da', JSON.stringify(pn.rows));
 out = await s.panelInside('Map');
@@ -288,11 +292,11 @@ live = await s.live();
 check(live.fest.key === 'silvester-2026' && Object.keys(live.fest.n).length === 0 && live.fest.got.includes('advent-2026'), 'Neues Fest: Die Zähler beginnen von vorn, das Geschenk vom Advent bleibt', JSON.stringify(live.fest));
 check((await s.count('Menu', 'fest_wimpel')) >= 12 && (await s.emitters('Menu')) === 1 && (await s.count('Menu', 'fest_bulb')) === 0, 'Titelbild: Wimpel und Feuerwerk statt Lichter', `${await s.count('Menu', 'fest_wimpel')} Wimpel`);
 tx = await s.texts('Menu');
-check(tx.includes('0/4') && tx.includes('!'), 'Der Knopf zeigt das neue Fest mit rotem Punkt');
+ze = await s.z.zeile('fest');
+check(ze && !ze.fertig && ze.bild === 'silvester' && /\b0\b.*\b4\b/.test(ze.unter), 'Auf dem Zettel steht das neue Fest: 0 von 4', JSON.stringify(ze));
 await p.waitForTimeout(1200);
 await s.shot('8_silvester');
-bt = await s.btn();
-await s.tap(bt); await p.waitForTimeout(700);
+await s.z.los('fest');
 pn = await s.panel();
 check(pn.open && pn.texts.includes(T.silvester) && pn.texts.includes(T.days(7)) && has(pn.texts, T.lucky) && has(pn.texts, T.pig), 'Tafel: Silvester, Glücksmilch, Glücksschwein', JSON.stringify(pn.texts.slice(0, 4)));
 check(pn.rows.map(r => r.id).join() === 'ware,kunden,kombo,sterne' && pn.rows.find(r => r.id === 'kombo').need === 10, 'Silvester hat eine Kombo-Aufgabe (10)', JSON.stringify(pn.rows));
@@ -325,7 +329,7 @@ check(f && f.key === 'silvester-2026' && f.left === 5, 'Am 2.1.2027 ist noch Sil
 await s.close();
 s = await session(at(2027, 1, 7)); p = s.p;
 await s.load(v3({ fest: { key: 'silvester-2026', n: { ware: 3 }, got: ['advent-2026'], seen: 'silvester-2026' } }));
-check((await s.fest()) === null && (await s.btn()).scene === '' && (await s.count('Menu', 'fest_wimpel')) === 0, 'Am 7.1. ist alles vorbei: kein Knopf, kein Schmuck');
+check((await s.fest()) === null && (await s.z.zeile('fest')) === null && (await s.count('Menu', 'fest_wimpel')) === 0, 'Am 7.1. ist alles vorbei: nichts auf dem Zettel, kein Schmuck');
 live = await s.live();
 check(live.fest.got.includes('advent-2026'), 'Der Stand bleibt im Spielstand');
 await s.close();
@@ -333,7 +337,7 @@ await s.close();
 // ---------- 7. Mit ?titel (ältere Prüfläufe) gibt es keine Feste ----------
 s = await session(at(2026, 12, 11), '?titel'); p = s.p;
 await s.load(v3({}));
-check((await s.fest()) === null && (await s.btn()).scene === '' && (await s.count('Menu', 'fest_bulb')) === 0, 'Mit ?titel bleibt der Advent aus');
+check((await s.fest()) === null && (await s.z.knopf()) === null && (await s.count('Menu', 'fest_bulb')) === 0, 'Mit ?titel bleiben der Advent und der Zettel aus');
 await s.close();
 
 await b.close();

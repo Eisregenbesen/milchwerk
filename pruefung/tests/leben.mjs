@@ -149,10 +149,10 @@ if (L === 'de') {
 }
 await shot('1_wunsch');
 // Am Auftragsbrett: die eigene Figur
-await p.evaluate(`(() => { const m = ${M}; m.leben.sayBox.until = 0; m.openHub('heute', false); })()`);
+await p.evaluate(`(() => { const m = ${M}; m.leben.sayBox.until = 0; m.openHub('wuensche', false); })()`);
 await p.waitForTimeout(500);
 const rows = await p.evaluate(`${M}.children.list.flatMap((o) => o.list ? o.list : [o]).flatMap((o) => o.list ? o.list : [o]).filter((o) => o.type === 'Image' && /^town_(kunde|ped|gast)/.test(o.texture.key)).map((o) => o.texture.key)`);
-check(named.every((k) => rows.includes(`town_kunde${k.face}_0`)), 'Auftragsbrett „Heute“: Wünsche mit Namen zeigen die eigene Figur', rows);
+check(named.every((k) => rows.includes(`town_kunde${k.face}_0`)), 'Auftragsbrett „Wünsche“: Wünsche mit Namen zeigen die eigene Figur', rows);
 await shot('2_brett');
 await p.evaluate(`${M}.closeCard?.(false)`);
 await p.waitForTimeout(300);

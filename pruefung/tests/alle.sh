@@ -225,6 +225,9 @@ run belohnung_port node tests/belohnung.mjs port
 run belohnung_land node tests/belohnung.mjs land
 # Sammeln: Tagesgeschenk, Puzzle mit Jackis Fotos, Lohn für volle Album-Blätter; „handy“ ist ein schmales Handy mit 360 × 780
 for l in de en es ru; do for f in port land handy; do for t in a b; do run sammeln_${f}_${l}_$t node tests/sammeln.mjs $f $l $t; done; done; done
+# Der Zettel „Heute“ (seit 0.99.2): Aussehen und Texte überall (a), Wege und Belohnungen einmal je Sprache (b, c)
+for l in de en es ru; do for f in port land handy; do run zettel_${f}_${l}_a node tests/zettel.mjs $f $l a; done; done
+for t in b c; do run zettel_port_de_$t node tests/zettel.mjs port de $t; run zettel_land_en_$t node tests/zettel.mjs land en $t; run zettel_handy_es_$t node tests/zettel.mjs handy es $t; run zettel_land_ru_$t node tests/zettel.mjs land ru $t; done
 run regeln_sammeln bash -c 'npx esbuild tests/sammeln.ts --bundle --platform=node --outfile=/tmp/sammeln.cjs --log-level=error && TZ=Europe/Berlin node /tmp/sammeln.cjs'
 run ganz node tests/ganz.mjs
 # Startbild und Fahrt in den Laden (seit 0.98)

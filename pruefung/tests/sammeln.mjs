@@ -1,16 +1,18 @@
 // Sammeln (seit 0.99): Tagesgeschenk, Puzzle mit Jackis Fotos, Lohn für volle Album-Blätter.
 // 1. Mit `?titel` gibt es nichts davon. Am ersten Tag im Laden auch nicht.
-// 2. Vor der Stadt: Knopf im Titelbild, Tafel mit sieben Kärtchen und Puzzle, Taler statt Kisten.
+// 2. Vor der Stadt: Über den Zettel im Titelbild zur Tafel mit sieben Kärtchen, Taler statt Kisten.
 // 3. Alter Stand mit vollen Alben: auf der Karte genau eine Tafel für alle, der Lohn ist da schon im Spielstand.
-// 4. Karte: Knopf mit Punkt, Kärtchen aufmachen (sofort gespeichert, die Kasse zählt nach), am selben Tag kein zweites, am nächsten
+// 4. Karte: über den Zettel „Heute“ ein Kärtchen aufmachen (sofort gespeichert, die Kasse zählt nach), am selben Tag kein zweites, am nächsten
 //    Tag und nach einer Pause das nächste, am siebten eine Deko.
 // 5. Puzzle: Teile liegen sofort im Spielstand, fliegen dann, ein Tipp überspringt, Foto fertig mit Deko, Goldrahmen mit Talern.
-// 6. Wochenkarte und Post hinter demselben Knopf. 7. Ein Ladentag bringt ein Teil (Zeile auf dem Bon).
-// 8. Notizbuch: Seite „Fotos“ mit rotem Punkt, Wand und Detail. 9. „Weniger Bewegung“, Drehen, Neuladen.
+// 6. Notizbuch: Seite „Fotos“ mit rotem Punkt, Wand und Detail. 7. Die Post der Kundschaft auf dem Zettel.
+// 8. Ein Ladentag bringt ein Teil (Zeile auf dem Bon). 9. „Weniger Bewegung“, Drehen, Neuladen.
+// Den Zettel selbst (Zeilen, Haken, Knopf) prüft `tests/zettel.mjs`.
 // Alle Texte passen in ihre Tafel und sind groß genug. Die Uhr steht auf Montag, 11.01.2027, 10 Uhr in Berlin (kein Fest).
 //   node tests/sammeln.mjs <port|land|handy> <de|en|es|ru> [a|b]     a: Teile 1 bis 5, b: Teile 6 bis 9, ohne Angabe beides.
 // Bilder nach /tmp/t (Pz<p|l|h>_<sprache>_*.png). Endet mit „ALLES OK“.
 import { nachFeier, ganzerBon } from './_feier.mjs';
+import { zettel } from './_zettel.mjs';
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
 const [fmt = 'port', L = 'de', teil = 'ab'] = process.argv.slice(2);
 const [VW, VH] = { port: [720, 1280], land: [1280, 720], handy: [360, 780] }[fmt];
@@ -70,14 +72,7 @@ const hub = () => zustand('hub'), puz = () => zustand('puzzle'), bl = () => zust
 const hit = async (w, id) => (await zustand(w)).hits.find((h) => h.id === id);
 const sat = (de, ...a) => p.evaluate(([de, a]) => window.__sammeln.sat(de, ...a), [de, a]);
 const karte = () => p.evaluate(() => { const m = window.__game.scene.getScene('Map'); return m.card ? m.card.id : null; });
-/** Der runde Knopf in der Bau-Leiste. */
-const knopf = () => p.evaluate(() => {
-  const m = window.__game.scene.getScene('Map');
-  let out = null;
-  const walk = (o, x, y) => { if (o.name === 'sammeln') out = { x: x + o.x, y: y + o.y }; if (o.list) o.list.forEach((c) => walk(c, x + o.x, y + o.y)); };
-  m.children.list.forEach((o) => walk(o, 0, 0));
-  return out;
-});
+const Z = zettel(p);
 /** Texte der offenen Tafel, die über ihren Rand ragen, und solche, die kleiner als `min` Spielpunkte sind. */
 const lage = (w, min = tall ? 17 : 14) => p.evaluate(([w, min]) => {
   const r = window.__sammeln[w].rahmen;
@@ -96,38 +91,45 @@ const lage = (w, min = tall ? 17 : 14) => p.evaluate(([w, min]) => {
   return { out, klein };
 }, [w, min]);
 const passt = async (w, was) => { const l = await lage(w); check(l.out.length === 0 && l.klein.length === 0, `Texte passen und sind groß genug: ${was}`, l); };
+/** Über den Zettel zum Tagesgeschenk. */
 const oeffne = async () => {
-  await tap(await knopf(), 900);
-  if (!(await waitFor(async () => (await hub()).open, 2500))) check(false, 'Der Knopf öffnet die Tafel', await p.evaluate(() => { const m = window.__game.scene.getScene('Map'); return { card: m.card && m.card.id, busy: m.busy, building: !!m.building, blasen: window.__story.bubbles().length, szenen: window.__game.scene.getScenes(true).map((s) => s.scene.key) }; }));
+  await Z.los('geschenk');
+  if (!(await waitFor(async () => (await hub()).open, 2500))) check(false, 'Der Zettel führt zum Tagesgeschenk', await p.evaluate(() => { const m = window.__game.scene.getScene('Map'); return { card: m.card && m.card.id, busy: m.busy, building: !!m.building, blasen: window.__story.bubbles().length, szenen: window.__game.scene.getScenes(true).map((s) => s.scene.key) }; }));
 };
-const zu = async () => { await tap(await hit('hub', 'fertig'), 700); };
+const zurueck = async () => { await tap(await hit('hub', 'fertig'), 700); };
+/** Tagesgeschenk zu, dahinter liegt wieder der Zettel: auch der. */
+const zu = async () => { await zurueck(); await Z.zu(); };
 
 let h, k, a, z, q, v0, v1;
 if (teil.includes('a')) {
 // ---------- 1. Ohne Geschichte und am ersten Tag ----------
 console.log('== Aus ==');
 await load(town(), '?titel');
-check((await p.evaluate(() => window.__sammeln.sammelBadge())) === null && !(await knopf()), 'Mit ?titel gibt es keinen Knopf');
+check((await Z.knopf()) === null && !(await p.evaluate(() => window.__sammeln.sammelDa())), 'Mit ?titel gibt es keinen Knopf und kein Tagesgeschenk');
 await load(v3({ day: 1, stars: 0, zahl: { tage: 0 }, tutDone: false, started: false }));
-check((await p.evaluate(() => window.__sammeln.sammelBadge())) === null, 'Vor dem ersten Ladentag auch nicht');
+check((await Z.knopf()) === null && !(await p.evaluate(() => window.__sammeln.sammelDa())), 'Vor dem ersten Ladentag auch nicht');
 
 // ---------- 2. Vor der Stadt ----------
 console.log('== Titelbild ==');
 await load(v3({ day: 5, stars: 9, zahl: { tage: 4 } }));
-k = await p.evaluate(() => window.__sammeln.knopf);
-check(k.scene === 'Menu' && k.punkt, 'Knopf im Titelbild, mit Punkt', k);
+k = await Z.knopf();
+check(!!k && k.scene === 'Menu' && k.zahl > 0, 'Knopf im Titelbild, mit Zahl', k);
 await shot('01_titelbild');
-await tap(k, 900);
+h = await Z.auf();
+check(h.open && h.hits.some((x) => x.id === 'los:geschenk') && h.hits.some((x) => x.id === 'puzzle') && !h.hits.some((x) => x.id === 'woche'), 'Auf dem Zettel stehen Tagesgeschenk und Puzzle, noch ohne Wochenkarte', h.hits);
+await oeffne();
 h = await hub();
-check(h.open && h.hits.some((x) => x.id === 'karte') && h.hits.some((x) => x.id === 'puzzle') && !h.hits.some((x) => x.id === 'woche'), 'Tafel „Für dich“ mit Kärtchen und Puzzle, noch ohne Wochenkarte', h);
+check(h.open && h.hits.some((x) => x.id === 'karte') && !h.hits.some((x) => x.id === 'puzzle'), 'Die Tafel hat ein freies Kärtchen', h);
 await passt('hub', 'Tafel im Titelbild');
 v0 = await live();
 await tap(await hit('hub', 'karte'), 100);
 v1 = await live();
 check(v1.stadt === v0.stadt + 60 && v1.sammeln.karte === 1 && v1.sammeln.tag === HEUTE, 'Erstes Kärtchen: 60 Taler sofort in der Kasse', { stadt: v1.stadt, s: v1.sammeln });
 await p.waitForTimeout(1400);
-await zu();
-check(!(await hub()).open, 'Tafel zu');
+await zurueck();
+check(!(await hub()).open && (await Z.stand()).open && !(await Z.hit('los:geschenk')), 'Zurück auf dem Zettel, das Tagesgeschenk ist abgehakt');
+await Z.zu();
+check(!(await Z.stand()).open, 'Zettel zu');
 
 // ---------- 3. Volle Blätter nachträglich ----------
 console.log('== Volle Blätter ==');
@@ -163,14 +165,15 @@ await tap(await hit('blaetter', 'fertig'), 700);
 // ---------- 4. Tagesgeschenk auf der Karte ----------
 console.log('== Tagesgeschenk ==');
 await load(town({ sammeln: sm() }));
-check(!(await bl()).open && !!(await knopf()), 'Karte: keine Tafel von selbst, der Knopf ist da');
+check(!(await bl()).open && !(await Z.stand()).open && !!(await Z.knopf()), 'Karte: keine Tafel von selbst, der Knopf ist da');
 await shot('04_karte');
+h = await Z.auf();
+check(['los:geschenk', 'puzzle', 'woche'].every((x) => h.hits.some((y) => y.id === x)), 'Tagesgeschenk, Puzzle und Wochenkarte hinter einem Knopf', h.hits);
 await oeffne();
-h = await hub();
-check(h.open && ['karte', 'puzzle', 'woche'].every((x) => h.hits.some((y) => y.id === x)), 'Kärtchen, Puzzle und Wochenkarte hinter einem Knopf', h.hits);
 await passt('hub', 'Tafel auf der Karte');
-await shot('05_fuer_dich');
-const oeffneKarte = async () => { const a = await live(); await tap(await hit('hub', 'karte'), 100); const z = await stored(); await p.waitForTimeout(1300); return [a, z]; };
+await shot('05_tagesgeschenk');
+// Zweimal schnell hintereinander getippt: Es geht trotzdem nur ein Kärtchen auf.
+const oeffneKarte = async () => { const a = await live(); const o = await hit('hub', 'karte'); await tap(o, 60); await tap(o, 40); const z = await stored(); await p.waitForTimeout(1300); return [a, z]; };
 [a, z] = await oeffneKarte();
 const taler1 = z.stadt - a.stadt;
 check(taler1 >= 60 && taler1 % 60 === 0 && z.sammeln.karte === 1, 'Kärtchen 1: Taler sofort im gespeicherten Stand', { taler1, s: z.sammeln });
@@ -206,8 +209,9 @@ check(await p.evaluate(() => window.__save().city.town.stock.some((x) => x.id ==
 // ---------- 5. Puzzle ----------
 console.log('== Puzzle ==');
 await load(town({ sammeln: sm({ tag: HEUTE, karte: 3, bild: 'schneekuh', block: 1, teile: { schneekuh: 9 }, gelegt: { schneekuh: 4 } }) }));
-await oeffne();
-await tap(await hit('hub', 'puzzle'), 500);
+h = await Z.auf();
+check(h.hits.some((x) => x.id === 'los:puzzle'), 'Auf dem Zettel warten neue Teile', h.hits);
+await Z.los('puzzle', 500);
 q = await puz();
 check(q.open && q.id === 'schneekuh' && q.laeuft, 'Puzzle offen, neue Teile fliegen', q);
 check((await stored()).sammeln.gelegt.schneekuh === 9, 'Gelegt ist schon gespeichert');
@@ -219,17 +223,18 @@ check(q.open && !q.laeuft && q.liegt === 9 && !q.fertig, 'Ein Tipp überspringt 
 await passt('puzzle', 'Puzzle');
 await shot('09_puzzle');
 await tap(await hit('puzzle', 'fertig'), 900);
-check(!(await puz()).open && (await hub()).open, 'Zurück bei „Für dich“');
-await zu();
+h = await Z.stand();
+check(!(await puz()).open && h.open && !h.hits.some((x) => x.id === 'los:puzzle') && h.texts.includes('9 / 16'), 'Zurück auf dem Zettel, dort liegen 9 von 16', h.texts);
+await Z.zu();
 check((await karte()) === null, 'Karte frei');
 // Ansehen, ohne dass etwas Neues da ist
-await oeffne(); await tap(await hit('hub', 'puzzle'), 900);
+await Z.los('puzzle');
 q = await puz();
 check(q.open && !q.laeuft && q.liegt === 9, 'Ohne neue Teile zeigt die Tafel nur den Stand');
-await tap(await hit('puzzle', 'fertig'), 700); await zu();
+await tap(await hit('puzzle', 'fertig'), 700); await Z.zu();
 // Fertig: Foto und Deko, dahinter noch ein altes Foto mit Goldrahmen
 await load(town({ sammeln: sm({ tag: HEUTE, karte: 3, bild: 'schneekuh', block: 1, teile: { schneekuh: 16, picknick: 32 }, gelegt: { schneekuh: 13, picknick: 30 }, gold: ['picknick'], gesehen: ['picknick'] }) }));
-await oeffne(); await tap(await hit('hub', 'puzzle'), 300);
+await Z.los('puzzle', 300);
 v1 = await stored();
 check(v1.city.built.schneekuh === 1 && v1.sammeln.gelegt.schneekuh === 16, 'Foto fertig: Deko ist sofort im Spielstand', v1.city.built);
 await waitFor(async () => (await puz()).fertig);
@@ -250,7 +255,7 @@ check((await puz()).texts.includes(await sat('Goldener Rahmen!')), 'Goldener Rah
 await passt('puzzle', 'Goldrahmen');
 await shot('11_goldrahmen');
 await tap(await hit('puzzle', 'fertig'), 900);
-await zu();
+await Z.zu();
 }
 
 if (teil.includes('b')) {
@@ -293,26 +298,23 @@ check((await outsideBook()).length === 0, 'Kein Text ragt heraus (Kundschaft mit
 await shot('14_kundschaft');
 await tap(await nbHit('fertig'), 700);
 
-// ---------- 7. Wochenkarte und Post ----------
-console.log('== Wochenkarte und Post ==');
+// ---------- 7. Post der Kundschaft ----------
+console.log('== Post ==');
 await load(town({ sammeln: sm({ tag: HEUTE, karte: 3 }), album: { n: [0, 4, 0, 0, 0, 0, 0, 12, 0, 0, 0, 45], seen: [0, 1, 0, 0, 0, 0, 0, 2, 0, 0, 0, 3] } }));
-// Jacki sagt die Post an: Hier „Später“, danach liegt sie hinter dem Knopf.
+// Jacki sagt die Post an: Hier „Später“, danach liegt sie auf dem Zettel.
 const blase = await waitFor(() => p.evaluate(() => { const x = window.__story.bubbles()[0]; return x ? x.buttonAt(1) : null; }), 5000);
 check(!!blase, 'Jacki sagt die Post an wie bisher');
 if (blase) await tap(blase, 800);
-await oeffne();
-h = await hub();
-check(h.hits.some((x) => x.id === 'post'), 'Die Post wartet auch bei „Für dich“', h.hits);
-await passt('hub', 'Tafel mit Post');
+h = await Z.auf();
+check(h.hits.some((x) => x.id === 'los:post'), 'Die Post wartet auch auf dem Zettel', h.hits);
 await shot('15_mit_post');
-await tap(await hit('hub', 'post'), 1500);
-check((await p.evaluate(() => window.__post.state.letter)) !== '' && !(await hub()).open, 'Der Brief ist offen');
+await Z.los('post', 1500);
+check((await p.evaluate(() => window.__post.state.letter)) !== '' && !(await Z.stand()).open, 'Der Brief ist offen');
 await shot('16_brief');
 await tap(await p.evaluate(() => window.__post.hits.find((x) => x.id === 'schoen')), 900);
-check((await hub()).open && !(await hit('hub', 'post')), 'Danach wieder „Für dich“, ohne Post');
-await tap(await hit('hub', 'woche'), 1400);
-check(!(await hub()).open && (await karte()) !== 'jacki', 'Wochenkarte: Das Auftragsbrett geht auf', await karte());
-await shot('16b_wochenkarte');
+h = await Z.stand();
+check(h.open && !h.hits.some((x) => x.id === 'los:post'), 'Danach wieder der Zettel, ohne Post', h.hits);
+await Z.zu();
 
 // ---------- 8. Ein Ladentag ----------
 console.log('== Ladentag ==');
@@ -342,7 +344,8 @@ await load(town({ calm: true, sammeln: sm({ bild: 'schneekuh', block: 1, teile: 
 await oeffne();
 await tap(await hit('hub', 'karte'), 500);
 check((await hub()).open && !(await hit('hub', 'karte')) && (await live()).sammeln.karte === 1, 'Ruhig: Kärtchen ist sofort offen');
-await tap(await hit('hub', 'puzzle'), 600);
+await zurueck();
+await Z.los('puzzle', 600);
 await waitFor(async () => (await puz()).fertig);
 q = await puz();
 check(q.open && q.fertig && !q.laeuft && q.liegt === 16, 'Ruhig: Das Foto ist ohne Flug fertig', q);
@@ -350,10 +353,10 @@ await shot('19_ruhig');
 await p.setViewportSize({ width: VH, height: VW }); await p.waitForTimeout(1800);
 check(errs.length === 0, 'Gedreht mit offener Tafel: kein Fehler', errs.slice(0, 2));
 if ((await puz()).open) await tap(await hit('puzzle', 'fertig'), 800);
-if ((await hub()).open) await zu();
+await Z.zu();
 check((await karte()) === null, 'Nach dem Drehen ist die Karte frei', await karte());
 await oeffne();
-check((await hub()).open, 'Gedreht: Der Knopf öffnet die Tafel');
+check((await hub()).open, 'Gedreht: Der Zettel führt zum Tagesgeschenk');
 { const l = await lage('hub', 14); check(l.out.length === 0 && l.klein.length === 0, 'Gedreht: Texte passen', l); }
 await zu();
 await p.setViewportSize({ width: VW, height: VH }); await p.waitForTimeout(1500);
