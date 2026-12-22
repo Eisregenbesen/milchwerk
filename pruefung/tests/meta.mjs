@@ -9,9 +9,12 @@ const base = { day: 15, taler: 900, upgrades: { regal: 1, produkt: 4, glocke: 2 
 await p.evaluate((s) => localStorage.setItem('milchwerk-save-v2', JSON.stringify(s)), base);
 await p.reload(); await p.waitForTimeout(900);
 await p.screenshot({ path: '/tmp/t/m_menu.png' });
+// „Fertig“ über seine Schrift suchen: Die Tafeln haben seit 0.60 und 0.63 andere Höhen, feste Stellen gingen daneben.
+const fertig = (fx, fy) => p.evaluate(([fx, fy]) => { const s = window.__game.scene.getScene('Menu'); const t = window.__sichern.tr('Fertig'); let best = null; const walk = (o, ox, oy) => { if (o.type === 'Container' && o.input && o.input.enabled && o.visible && o.list.some((x) => x.type === 'Text' && x.text === t) && (!best || (o.depth ?? 0) >= best.d)) best = { x: ox + o.x, y: oy + o.y, d: o.depth ?? 0 }; if (o.type === 'Container') o.list.forEach((c) => walk(c, ox + o.x, oy + o.y)); }; s.children.list.forEach((o) => walk(o, 0, 0)); return best ?? { x: fx, y: fy }; }, [fx, fy]);
+const tippFertig = async (x, y) => { const f = await fertig(x, y); await p.mouse.click(f.x, f.y); };
 await p.mouse.click(1280 - 300, 40); await p.waitForTimeout(400);
 await p.screenshot({ path: '/tmp/t/m_erfolge.png' });
-await p.mouse.click(640, 646); await p.waitForTimeout(300);
+await tippFertig(640, 646); await p.waitForTimeout(300);
 await p.mouse.click(1280 - 700, 40); await p.waitForTimeout(600);
 await p.screenshot({ path: '/tmp/t/m_sahne1.png' });
 await p.mouse.click(960, 134 + 41); await p.waitForTimeout(400);           // Startkapital
@@ -19,7 +22,7 @@ await p.mouse.click(960, 134 + 94 * 3 + 41); await p.waitForTimeout(400);  // So
 await p.mouse.click(960, 134 + 94 * 4 + 41); await p.waitForTimeout(400);  // Herz (zu teuer: 5-1-2=2 < 3)
 await p.screenshot({ path: '/tmp/t/m_sahne2.png' });
 console.log('after perks', await p.evaluate(`(() => { const j = JSON.parse(localStorage.getItem('milchwerk-save-v2')); return [j.taler, j.sahne, j.sahneSpent, j.perks]; })()`));
-await p.mouse.click(1280 - 130, 668); await p.waitForTimeout(600);
+await tippFertig(1280 - 130, 668); await p.waitForTimeout(600);
 await p.mouse.click(640, 545); await p.waitForTimeout(900);
 await p.screenshot({ path: '/tmp/t/m_day15_start.png' });
 const S = `window.__game.scene.getScene('Game')`;
@@ -37,7 +40,7 @@ await p.screenshot({ path: '/tmp/t/m_shop.png' });
 await p.mouse.click(250, 574); await p.waitForTimeout(300); await p.mouse.click(250, 574); await p.waitForTimeout(900);
 await p.screenshot({ path: '/tmp/t/m_sahne3.png' });
 console.log('after move', await p.evaluate(`(() => { const j = JSON.parse(localStorage.getItem('milchwerk-save-v2')); return { taler: j.taler, sahne: j.sahne, spent: j.sahneSpent, perks: j.perks, branch: j.branch, day: j.day, won: j.won, erfolge: j.erfolge }; })()`));
-await p.mouse.click(1280 - 130, 668); await p.waitForTimeout(600);
+await tippFertig(1280 - 130, 668); await p.waitForTimeout(600);
 await p.screenshot({ path: '/tmp/t/m_menu2.png' });
 await p.mouse.click(640, 545); await p.waitForTimeout(900);
 await p.screenshot({ path: '/tmp/t/m_f2_start.png' });
