@@ -6,10 +6,11 @@
 //    Fehlen unterwegs Taler, wartet Jacki, und der Wegweiser sagt, dass es im Hofladen weitergeht (der Test legt dann Taler nach).
 // 2. „Überspringen“ beendet die ganze Übergabe. Der Wegweiser spricht danach mit Jackis Stimme.
 // 3. Alte Stände: Wer schon gebaut hat, bekommt keine Übergabe, nur den Wegweiser mit Jacki. Mit `?titel` gibt es keine.
-//   node tests/uebergabe.mjs <port|land> <de|en|es|ru>     Bilder nach /tmp/t (U<p|l>_<sprache>_*.png). Endet mit „ALLES OK“.
+// Mit „geschenk“ als drittem Wort wartet dabei schon ein Weihnachtsbaum aus dem Advent im Bauhof (die Übergabe kommt trotzdem).
+//   node tests/uebergabe.mjs <port|land> <de|en|es|ru> [geschenk]     Bilder nach /tmp/t (U<p|l>_<sprache>_*.png). Endet mit „ALLES OK“.
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
 import { nachFeier } from './_feier.mjs';
-const [fmt = 'port', L = 'de'] = process.argv.slice(2);
+const [fmt = 'port', L = 'de', geschenk = ''] = process.argv.slice(2);
 const VP = fmt === 'port' ? { width: 720, height: 1280 } : { width: 1280, height: 720 };
 const tag = `U${fmt[0]}_${L}`;
 const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -91,7 +92,9 @@ const v3 = (o) => ({ v: 3, mode: 'hof', shops: {}, stadt: 0, know: 1, news: 1, m
 
 // ---------- 1. Vom letzten Tag im Hofladen durch die ganze Übergabe ----------
 // Die Stadtkasse reicht für die Kuhweide (200), aber nicht gleich auch fürs Wachhaus (250): So kommt Jacki einmal ins Warten.
-await seed(v3({ stars: 18, know: 10, news: 10, seen: 10, day: 11, taler: 2000, level: 6, xp: 1800, stadt: 280 }));
+// Mit „geschenk“ wartet schon der Weihnachtsbaum aus dem Advent auf seinen Platz: Bis 0.99 fiel die Übergabe dann ganz aus.
+const BAUM = geschenk ? { city: { built: { weihnachtsbaum: 1 }, town: { placed: [], stock: [{ id: 'weihnachtsbaum', level: 1 }], uid: 1 } } } : {};
+await seed(v3({ stars: 18, know: 10, news: 10, seen: 10, day: 11, taler: 2000, level: 6, xp: 1800, stadt: 280, ...BAUM }));
 await p.evaluate(() => { const g = window.__game; g.scene.getScenes(true).find((s) => s.scene.key !== 'Cursor').scene.start('Game'); });
 await waitFor(() => p.evaluate(() => window.__game.scene.isActive('Game') && !!window.__game.scene.getScene('Game').startOpen), 6000);
 await p.waitForTimeout(500);

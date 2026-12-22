@@ -134,7 +134,8 @@ await waitFor(async () => (await G()).tut === 6, 2000);
 g = await stepCheck(6);
 await shot('3_tag1_ende');
 check(!!g.b.b0, 'Schritt 6: Knopf zum Starten der Schicht');
-if (g.b.b0) await tap(g.b.b0, 600);
+// Rechts unten auf den Knopf: Bis 0.99 reagierte nur sein linkes oberes Viertel.
+if (g.b.b0) await tap({ x: g.b.b0.x + 60, y: g.b.b0.y + 14 }, 600);
 g = await G();
 check(g.running && g.tut === 0 && !g.b, 'Nach dem Einstieg läuft die Schicht', { running: g.running, tut: g.tut });
 check(g.calm === true, 'Erster Tag ist ruhiger (CALM_DAY)');

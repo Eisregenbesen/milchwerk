@@ -124,6 +124,8 @@ blk 4
 for f in port land; do for l in de en es ru; do TMO=600 run lehrjahr_${f}_$l node tests/lehrjahr.mjs $f $l; done; done
 for f in port land; do for l in de en es ru; do TMO=600 run hof20_${f}_$l node tests/hof20.mjs $f $l; done; done
 for f in port land; do for l in de en es ru; do TMO=600 run uebergabe_${f}_$l node tests/uebergabe.mjs $f $l; done; done
+# Dieselbe Übergabe, wenn vorher schon ein Geschenk in die Stadt kam (Weihnachtsbaum aus dem Advent)
+for f in port land; do TMO=600 run uebergabe_geschenk_$f node tests/uebergabe.mjs $f de geschenk; done
 for f in port land; do for l in de en es ru; do TMO=600 run kapitel_${f}_$l node tests/kapitel.mjs $f $l; done; done
 TMO=1200 run ersttag node tests/ersttag.mjs
 for f in port land klein; do run ladenbild_$f node tests/ladenbild.mjs $f alle; done

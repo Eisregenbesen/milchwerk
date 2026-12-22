@@ -3,6 +3,7 @@
 // 1. Das Startbild steht in der Seite, bevor das Spiel geladen ist, sein Milchglas wird nur voller, und es geht erst weg, wenn die Karte steht.
 // 2. In den Laden, den Bauhof und die Milchwache fährt die Karte hinein: Die neue Szene beginnt erst, wenn die Tür das ganze Bild zudeckt.
 //    Auf der Tür steht der Name. Danach ist die Tür weg, zurück steht die Karte wieder am selben Ort.
+//    Beim Eintreten bleibt die Zeichenfläche an ihrem Platz, auch wenn Phaser gerade dann nachmisst.
 // 3. Doppelte Tipps, Drehen mitten in der Fahrt, der Lieferwagen zu einem anderen Markt. „Weniger Bewegung“ und `?titel` kennen keine Fahrt.
 // 4. Nach dem Wechsel der Sprache kommt das Startbild mit leerem Glas zurück. Endet mit „ALLES OK“.
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
@@ -134,6 +135,24 @@ const sobald = (k, tun) => p.evaluate(([k, tun]) => new Promise((fertig) => {
   }, 5);
   setTimeout(() => { clearInterval(uhr); fertig(false); }, 15000);
 }), [k, tun]);
+// Der Laden rückt beim Eintreten ein Stück heran. Phaser misst alle 500 ms nach, wo die Zeichenfläche liegt; hier in jedem Bild, damit es den
+// Zoom sicher trifft. Bis 0.99 verrutschte das Bild dann bis zum nächsten Nachmessen, und ein Tipp landete daneben.
+const platz = await p.evaluate(() => new Promise((ok) => {
+  const g = window.__game, c = g.canvas, raender = new Set();
+  const lage = () => { const r = c.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map((v) => Math.round(v * 10) / 10).join(' '); };
+  const vor = lage(); let tuer = false, weg = 0, ohneTuer = '';
+  const takt = () => {
+    if (document.getElementById('fahrt')) tuer = true;
+    else if (tuer && !weg) { weg = performance.now(); ohneTuer = lage(); }
+    raender.add(`${c.style.marginLeft} ${c.style.marginTop}`);
+    if (weg && performance.now() - weg > 700) { ok({ vor, ohneTuer, nach: lage(), raender: [...raender], takt: g.scale.resizeInterval }); return; }
+    g.scale._lastCheck = 1e6;
+    requestAnimationFrame(takt);
+  };
+  g.scene.getScene('Map').enter('hof'); takt();
+}));
+check(platz.raender.length === 1 && platz.ohneTuer === platz.vor && platz.nach === platz.vor && platz.takt < 1000, 'beim Eintreten bleibt das Bild an seinem Platz', platz);
+await tippText('Shop', await tr('Zur Karte')); await da('Map'); await p.waitForTimeout(500);
 const alt = await blick(); await leer();
 await p.evaluate(`${M}.enter('hof')`);
 const f1 = await sobald('Shop', ['zurKarte']);
