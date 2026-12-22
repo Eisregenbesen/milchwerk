@@ -81,7 +81,7 @@ const underButtons = () => p.evaluate(() => {
 });
 
 // ---------- Spielstand mit Fortschritt ----------
-const MOMENTS = ['tag1', 'kauf', 'helfer', 'sortierer', 'sortierer-greift', 'ordnung', 'eil', 'joghurt', 'gross', 'ereignis'];
+const MOMENTS = ['tag1', 'kauf', 'helfer', 'sortierer', 'sortierer-greift', 'ordnung', 'eil', 'joghurt', 'gross', 'ereignis', 'khelfer'];
 const game = {
   v: 3, mode: 'hof', day: 9, stars: 14, seen: 3, taler: 777, started: true, tutDone: true, sahne: 0, erfolge: ['erster'], lang: L, music: 0, sound: 0,
   upgrades: {}, stock: {}, shops: {}, story: { prolog: 'gesehen', later: 0, moments: MOMENTS, notes: [], cards: [], handover: 0 },

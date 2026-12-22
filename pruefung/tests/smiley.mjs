@@ -25,7 +25,7 @@ await p.waitForTimeout(800);
 const KEY = 'milchwerk-save-v2';
 const shot = (n) => p.screenshot({ path: `/tmp/t/${tag}_${n}.png` });
 const waitFor = async (fn, ms = 4000) => { const t0 = Date.now(); let v; while (Date.now() - t0 < ms) { v = await fn(); if (v) return v; await p.waitForTimeout(150); } return v; };
-const MOMENTS = ['tag1', 'kauf', 'helfer', 'sortierer', 'sortierer-greift', 'ordnung', 'eil', 'joghurt', 'gross', 'ereignis'];
+const MOMENTS = ['tag1', 'kauf', 'helfer', 'sortierer', 'sortierer-greift', 'ordnung', 'eil', 'joghurt', 'gross', 'ereignis', 'khelfer'];
 const game = {
   v: 3, mode: 'hof', day: 9, stars: 14, seen: 7, know: 7, news: 7, taler: 777, started: true, tutDone: true, sahne: 5, erfolge: ['erster'], lang: L, music: 0, sound: 0,
   upgrades: {}, stock: {}, shops: {}, story: { prolog: 'gesehen', later: 0, moments: MOMENTS, notes: [], cards: [], handover: 0 },

@@ -27,7 +27,7 @@ const shot = (n) => p.screenshot({ path: `/tmp/t/${tag}_${n}.png` });
 const page = (o) => p.evaluate((o) => { const r = window.__game.canvas.getBoundingClientRect(); const k = r.width / window.__game.scale.width; return { x: r.left + o.x * k, y: r.top + o.y * k }; }, o);
 const tap = async (o) => { const q = await page(o); await p.mouse.click(q.x, q.y); await p.waitForTimeout(450); };
 const KEY = 'milchwerk-save-v2';
-const STORY = { prolog: 'gesehen', later: 0, moments: ['tag1', 'kauf', 'helfer', 'sortierer', 'sortierer-greift', 'ordnung', 'eil', 'joghurt', 'gross', 'ereignis', 'noergler', 'schnapper', 'stamm', 'pfand', 'kuehl', 'mittag', 'angebot', 'vor', 'kontrolle', 'doppel', 'oeffnung-dorf'], notes: [], cards: [], handover: 99 };
+const STORY = { prolog: 'gesehen', later: 0, moments: ['tag1', 'kauf', 'helfer', 'sortierer', 'sortierer-greift', 'ordnung', 'eil', 'joghurt', 'gross', 'ereignis', 'khelfer', 'noergler', 'schnapper', 'stamm', 'pfand', 'kuehl', 'mittag', 'angebot', 'vor', 'kontrolle', 'doppel', 'oeffnung-dorf'], notes: [], cards: [], handover: 99 };
 const shop = (o) => ({ day: 1, stars: 30, seen: 15, taler: 0, upgrades: { h_leitung: 1 }, stock: {}, eventDay: 0, eventId: '', regular: null, streak: 0, totalEarned: 0, xp: 0, level: 0, newSorts: [], tillAt: Date.now(), ...o });
 const v3 = (o) => ({ v: 3, mode: 'hof', shops: {}, stadt: 0, know: 15, news: 15, miles: [], started: true, sahne: 0, sahneSpent: 0, perks: {}, erfolge: [], tutDone: true, won: false, marktOpen: false, wishSeen: true, hubSeen: true, music: 0.5, sound: 0.3, lang: L, story: STORY, ...shop({}), ...o });
 const cityA = {
@@ -43,7 +43,7 @@ const load = async (s, url = URL0) => {
   await p.goto(url);
   await p.evaluate(([k, s]) => { localStorage.clear(); if (s) localStorage.setItem(k, JSON.stringify(s)); }, [KEY, s]);
   await p.goto('about:blank'); await p.goto(url);
-  await p.waitForFunction(() => !!window.__game && window.__game.scene.scenes.length > 3, null, { timeout: 20000 });
+  await p.waitForFunction(() => !!window.__game && window.__game.scene.getScenes(true).some((s) => ['Map', 'Menu', 'Prolog'].includes(s.scene.key)), null, { timeout: 60000 });
 };
 const on = async (key) => { await p.waitForFunction((key) => { const g = window.__game; return g.scene.isActive(key) && g.scene.getScene(key).sys.settings.status === 5; }, key, { timeout: 30000 }).catch(() => console.log('BILD NOT FOUND', key)); await p.waitForTimeout(500); };
 const amb = () => p.evaluate(() => { const n = window.__klang.ambient.now(); delete n.heard; return n; });

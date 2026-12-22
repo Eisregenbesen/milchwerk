@@ -38,7 +38,7 @@ const named = (name) => p.evaluate((name) => {
   const m = hit.getWorldTransformMatrix ? hit.getWorldTransformMatrix() : null;
   return m ? { x: m.tx, y: m.ty } : { x: hit.x, y: hit.y };
 }, name);
-const MOMENTS = ['tag1', 'kauf', 'helfer', 'sortierer', 'sortierer-greift', 'ordnung', 'eil', 'joghurt', 'gross', 'ereignis', 'noergler', 'schnapper', 'stamm', 'pfand', 'kuehl', 'mittag', 'angebot', 'vor', 'kontrolle', 'doppel'];
+const MOMENTS = ['tag1', 'kauf', 'helfer', 'sortierer', 'sortierer-greift', 'ordnung', 'eil', 'joghurt', 'gross', 'ereignis', 'khelfer', 'noergler', 'schnapper', 'stamm', 'pfand', 'kuehl', 'mittag', 'angebot', 'vor', 'kontrolle', 'doppel'];
 const story = (notes) => ({ prolog: 'gesehen', later: 0, moments: MOMENTS, notes, cards: [], handover: 99 });
 const shop = (o) => ({ day: 6, stars: 30, seen: 15, taler: 0, upgrades: { h_leitung: 1, regal: 1, produkt: 4 }, stock: {}, eventDay: 0, eventId: '', regular: null, streak: 0, totalEarned: 0, xp: 0, level: 0, newSorts: [], tillAt: Date.now(), ...o });
 const city = {

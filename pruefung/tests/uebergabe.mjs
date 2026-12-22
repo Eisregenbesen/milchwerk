@@ -84,7 +84,7 @@ const jacki = () => p.evaluate(() => {
 });
 const missing = () => p.evaluate(() => [...(window.__i18n?.missing || [])]);
 const base = { music: 0, sound: 0, lang: L };
-const MOMENTS = ['tag1', 'kauf', 'helfer', 'sortierer', 'sortierer-greift', 'ordnung', 'eil', 'joghurt', 'gross', 'ereignis', 'noergler', 'schnapper', 'stamm', 'pfand', 'kuehl', 'mittag', 'angebot', 'vor', 'kontrolle', 'doppel'];
+const MOMENTS = ['tag1', 'kauf', 'helfer', 'sortierer', 'sortierer-greift', 'ordnung', 'eil', 'joghurt', 'gross', 'ereignis', 'khelfer', 'noergler', 'schnapper', 'stamm', 'pfand', 'kuehl', 'mittag', 'angebot', 'vor', 'kontrolle', 'doppel'];
 const story = (handover) => ({ prolog: 'gesehen', later: 0, moments: MOMENTS, notes: [], cards: [], handover });
 const shop = (o) => ({ day: 1, stars: 0, seen: 0, taler: 0, upgrades: {}, stock: {}, eventDay: 0, eventId: '', regular: null, streak: 0, totalEarned: 0, xp: 0, level: 0, newSorts: [], tillAt: 0, friends: {}, wishSeen: true, ...o });
 const v3 = (o) => ({ v: 3, mode: 'hof', shops: {}, stadt: 0, know: 1, news: 1, miles: [], started: true, sahne: 0, sahneSpent: 0, perks: {}, erfolge: ['tag1'], tutDone: true, won: false, marktOpen: false, hubSeen: false, story: story(0), ...base, ...shop({}), ...o });

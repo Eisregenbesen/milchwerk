@@ -60,7 +60,7 @@ const btn = (scene, text) => p.evaluate(([sc, text]) => {
 const shopReady = () => waitFor(() => p.evaluate(() => window.__game.scene.isActive('Shop') && window.__game.scene.getScene('Shop').sys.settings.status === 5), 20000);
 
 const base = { music: 0, sound: 0, lang: L };
-const MOMENTS = ['tag1', 'kauf', 'helfer', 'sortierer', 'sortierer-greift', 'ordnung', 'eil', 'joghurt', 'gross', 'ereignis', 'noergler', 'schnapper', 'stamm', 'pfand', 'kuehl', 'mittag', 'angebot', 'vor', 'kontrolle', 'doppel'];
+const MOMENTS = ['tag1', 'kauf', 'helfer', 'sortierer', 'sortierer-greift', 'ordnung', 'eil', 'joghurt', 'gross', 'ereignis', 'khelfer', 'noergler', 'schnapper', 'stamm', 'pfand', 'kuehl', 'mittag', 'angebot', 'vor', 'kontrolle', 'doppel'];
 const story = { prolog: 'gesehen', later: 0, moments: [...MOMENTS, 'wache'], notes: [], cards: ['k1'], handover: 99 };
 const shop = (o) => ({ day: 20, stars: 30, seen: 15, taler: 5000, upgrades: { h_leitung: 1 }, stock: {}, eventDay: 0, eventId: '', regular: null, streak: 0, totalEarned: 0, xp: 0, level: 0, newSorts: [], tillAt: Date.now(), friends: {}, wishSeen: true, ...o });
 const NEU = ['gartenzaun', 'vogelhaus', 'springbrunnen', 'spielplatz', 'ententeich', 'rosenbogen', 'jackistatue'];

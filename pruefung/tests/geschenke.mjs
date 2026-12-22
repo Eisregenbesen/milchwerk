@@ -23,7 +23,7 @@ const KEY = 'milchwerk-save-v2';
 const M = `window.__game.scene.getScene('Map')`;
 const G = `window.__game.scene.getScene('Game')`;
 const shop = (o) => ({ day: 12, stars: 30, seen: 15, taler: 900, upgrades: { h_leitung: 1 }, stock: {}, eventDay: 0, eventId: '', regular: null, streak: 0, totalEarned: 0, xp: 0, level: 0, newSorts: [], tillAt: MON, friends: {}, wishSeen: true, ...o });
-const STORY = { prolog: 'gesehen', later: 0, moments: ['tag1', 'kauf', 'helfer', 'sortierer', 'sortierer-greift', 'ordnung', 'eil', 'joghurt', 'gross', 'ereignis', 'noergler', 'schnapper', 'stamm', 'pfand', 'kuehl', 'mittag', 'angebot', 'vor', 'kontrolle', 'doppel', 'wache', 'open-dorf'], notes: [], cards: [], handover: 99 };
+const STORY = { prolog: 'gesehen', later: 0, moments: ['tag1', 'kauf', 'helfer', 'sortierer', 'sortierer-greift', 'ordnung', 'eil', 'joghurt', 'gross', 'ereignis', 'khelfer', 'noergler', 'schnapper', 'stamm', 'pfand', 'kuehl', 'mittag', 'angebot', 'vor', 'kontrolle', 'doppel', 'wache', 'open-dorf'], notes: [], cards: [], handover: 99 };
 // Album: Juna (11) hat 45 Besuche (zweites und drittes Herz), Opa Gustav (7) 12 (zweites Herz), Hanne (1) 4 (erstes Herz).
 const ALBUM = { n: [0, 4, 0, 0, 0, 0, 0, 12, 0, 0, 0, 45], seen: [0, 1, 0, 0, 0, 0, 0, 2, 0, 0, 0, 3] };
 const TAGE = 30;
@@ -68,7 +68,7 @@ const load = async (s, query = '') => {
     if (s) localStorage.setItem(k, JSON.stringify(s));
   }, [KEY, s]);
   await p.goto('about:blank'); await p.goto(URL0 + query);
-  await p.waitForFunction(() => !!window.__game && window.__game.scene.scenes.length > 3, null, { timeout: 20000 });
+  await p.waitForFunction(() => !!window.__game && window.__game.scene.getScenes(true).some((s) => ['Map', 'Menu', 'Prolog'].includes(s.scene.key)), null, { timeout: 60000 });
   await p.waitForTimeout(800);
 };
 const mapReady = async () => { await p.waitForFunction(() => window.__game.scene.isActive('Map') && window.__game.scene.getScene('Map').sys.settings.status === 5, null, { timeout: 30000 }).catch(() => console.log('KARTE NOT FOUND')); await p.waitForTimeout(500); };
@@ -307,7 +307,7 @@ await closeBook();
 // ---------- 5. Neu laden ----------
 console.log('== Neu laden ==');
 await p.reload();
-await p.waitForFunction(() => !!window.__game && window.__game.scene.scenes.length > 3, null, { timeout: 20000 });
+await p.waitForFunction(() => !!window.__game && window.__game.scene.getScenes(true).some((s) => ['Map', 'Menu', 'Prolog'].includes(s.scene.key)), null, { timeout: 60000 });
 await p.waitForTimeout(1500);
 sv = await live();
 check(sv.post.got.join() === 'strickmuetze,honig' && sv.post.sill.join() === 'strickmuetze,honig' && sv.post.tag === HEUTE + 1 && sv.look.hut === 'strick', 'Nach dem Neuladen ist alles noch da', { post: sv.post, hut: sv.look.hut });

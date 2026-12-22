@@ -28,7 +28,9 @@ await p.addInitScript(() => {
     for (const s of g.scene.getScenes(true)) {
       const k = s.scene.key;
       if (k !== 'Cursor' && window.__seen[window.__seen.length - 1] !== k) window.__seen.push(k);
-      if (k === 'Boot') { const t = s.children.list.filter(o => o.type === 'Text').map(o => o.text).concat(s.children.list.filter(o => o.name === 'wortbild').map(o => o.getData('text'))); if (t.length) window.__splash = t; }
+      // Seit 0.98 steht der Titel im Startbild der Seite (`#start`), nicht mehr in der Boot-Szene.
+      const bild = document.getElementById('start');
+      if (k === 'Boot' && bild && !bild.hidden && !bild.classList.contains('weg')) window.__splash = [bild.getAttribute('aria-label')];
     }
   }, 15);
 });
@@ -42,7 +44,7 @@ const KEY = 'milchwerk-save-v2';
 const shop = (o) => ({ day: 1, stars: 30, seen: 15, taler: 0, upgrades: { h_leitung: 1 }, stock: {}, eventDay: 0, eventId: '', regular: null, streak: 0, totalEarned: 0, xp: 0, level: 0, newSorts: [], tillAt: Date.now(), ...o });
 // Seit 0.53 bekommt ein alter Stand ohne Geschichte einmal den Prolog angeboten. Hier geht es um das Menü: Die Geschichte ist schon gesehen.
 // Seit 0.54 gelten auch alle Jacki-Momente als gesehen: Sonst hielte eine Blase im Spieltag die Uhr an.
-const STORY = { prolog: 'gesehen', later: 0, moments: ['tag1', 'kauf', 'helfer', 'sortierer', 'sortierer-greift', 'ordnung', 'eil', 'joghurt', 'gross', 'ereignis', 'noergler', 'schnapper', 'stamm', 'pfand', 'kuehl', 'mittag', 'angebot', 'vor', 'kontrolle', 'doppel'], notes: [], cards: [], handover: 99 };
+const STORY = { prolog: 'gesehen', later: 0, moments: ['tag1', 'kauf', 'helfer', 'sortierer', 'sortierer-greift', 'ordnung', 'eil', 'joghurt', 'gross', 'ereignis', 'khelfer', 'noergler', 'schnapper', 'stamm', 'pfand', 'kuehl', 'mittag', 'angebot', 'vor', 'kontrolle', 'doppel'], notes: [], cards: [], handover: 99 };
 const v3 = (o) => ({ v: 3, mode: 'hof', shops: {}, stadt: 0, know: 15, news: 15, miles: [], started: true, sahne: 0, sahneSpent: 0, perks: {}, erfolge: [], tutDone: true, won: false, marktOpen: false, wishSeen: true, music: 0, sound: 0, lang: L, story: STORY, ...shop({}), ...o });
 const active = () => p.evaluate(() => window.__game.scene.getScenes(true).map(s => s.scene.key).filter(k => k !== 'Cursor').join(','));
 const seen = () => p.evaluate(() => (window.__seen || []).join(','));
@@ -55,7 +57,7 @@ const beginDay = async () => {
 const load = async (s, url = URL0) => {
   await p.evaluate(([k, s]) => { localStorage.clear(); if (s) localStorage.setItem(k, JSON.stringify(s)); }, [KEY, s]);
   await p.goto('about:blank'); await p.goto(url);
-  await p.waitForFunction(() => !!window.__game && window.__game.scene.scenes.length > 3, null, { timeout: 20000 });
+  await p.waitForFunction(() => !!window.__game && window.__game.scene.getScenes(true).some((s) => ['Map', 'Menu', 'Prolog'].includes(s.scene.key)), null, { timeout: 60000 });
 };
 const mapReady = async () => { await p.waitForFunction(() => window.__game.scene.isActive('Map') && window.__game.scene.getScene('Map').sys.settings.status === 5, null, { timeout: 30000 }).catch(() => console.log('KARTE NOT FOUND')); await p.waitForTimeout(600); };
 const on = async (key) => { await p.waitForFunction((key) => { const g = window.__game; return g.scene.isActive(key) && g.scene.getScene(key).sys.settings.status === 5; }, key, { timeout: 30000 }).catch(() => console.log('BILD NOT FOUND', key)); await p.waitForTimeout(500); };
@@ -100,7 +102,7 @@ const done = v3({ mode: 'dorf', stars: 12, seen: 6, stadt: 40000, taler: 900, sa
 // 1. Ohne Fortschritt und vor dem Ende des Hofladens bleibt alles beim Titelbild.
 await load(null);
 await on('Menu');
-check((await active()) === 'Menu' && !(await seen()).includes('Map') && (await p.evaluate(() => window.__splash)) === null, 'ein neues Spiel beginnt im Titelbild', await seen());
+check((await active()) === 'Menu' && !(await seen()).includes('Map') && ((await p.evaluate(() => window.__splash)) || []).includes('Milchwerk'), 'ein neues Spiel beginnt im Titelbild, davor das Startbild', await seen());
 // Seit 0.53: „Spiel starten“ führt zuerst in den Prolog, Überspringen direkt in den ersten Tag.
 // Ohne Spielstand gilt die Sprache des Browsers.
 await press('Menu', '^(Spiel starten|Start game|Empezar a jugar|Начать игру)$'); await on('Prolog');

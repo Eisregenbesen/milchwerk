@@ -79,7 +79,7 @@ const outside = (scene, depth = 0, below = 7000) => p.evaluate(([sc, depth, belo
 const missing = () => p.evaluate(() => [...(window.__i18n?.missing || [])]);
 
 const base = { music: 0, sound: 0, lang: L };
-const MOMENTS = ['tag1', 'kauf', 'helfer', 'sortierer', 'sortierer-greift', 'ordnung', 'eil', 'joghurt', 'gross', 'ereignis', 'noergler', 'schnapper', 'stamm', 'pfand', 'kuehl', 'mittag', 'angebot', 'vor', 'kontrolle', 'doppel'];
+const MOMENTS = ['tag1', 'kauf', 'helfer', 'sortierer', 'sortierer-greift', 'ordnung', 'eil', 'joghurt', 'gross', 'ereignis', 'khelfer', 'noergler', 'schnapper', 'stamm', 'pfand', 'kuehl', 'mittag', 'angebot', 'vor', 'kontrolle', 'doppel'];
 const story = (more = []) => ({ prolog: 'gesehen', later: 0, moments: [...MOMENTS, ...more], notes: [], cards: ['k1'], handover: 99 });
 const shop = (o) => ({ day: 1, stars: 0, seen: 0, taler: 5000, upgrades: {}, stock: {}, eventDay: 0, eventId: '', regular: null, streak: 0, totalEarned: 0, xp: 0, level: 0, newSorts: [], tillAt: 0, friends: {}, wishSeen: true, ...o });
 const ORDER = ['hof', 'dorf', 'markt', 'bio', 'gross', 'feinkost', 'bahnhof'];
@@ -118,6 +118,8 @@ for (let i = 1; i < ORDER.length; i++) {
   await waitFor(async () => (await active()).includes('Shop'), 8000);
 await nachFeier(p);
   await waitFor(async () => (await bubbles()).length > 0, 3000);
+  // Seit 0.98 geht es durch die Ladentür: Tippen kann man erst, wenn sie offen ist.
+  await waitFor(async () => !(await p.evaluate(() => !!document.getElementById('fahrt'))), 5000);
   const runs0 = (await chapter()).runs;
   let bs = await bubbles();
   const ch = await chapter();

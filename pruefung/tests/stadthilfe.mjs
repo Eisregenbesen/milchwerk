@@ -96,7 +96,7 @@ const tryKnob = async (scene, id, name, after) => {
 };
 
 // ---------- 1. Neuer Hofladen ----------
-const MOMENTS = ['tag1', 'kauf', 'helfer', 'sortierer', 'sortierer-greift', 'ordnung', 'eil', 'joghurt', 'gross', 'ereignis', 'noergler', 'schnapper', 'stamm', 'pfand', 'kuehl', 'mittag', 'angebot', 'vor', 'kontrolle', 'doppel'];
+const MOMENTS = ['tag1', 'kauf', 'helfer', 'sortierer', 'sortierer-greift', 'ordnung', 'eil', 'joghurt', 'gross', 'ereignis', 'khelfer', 'noergler', 'schnapper', 'stamm', 'pfand', 'kuehl', 'mittag', 'angebot', 'vor', 'kontrolle', 'doppel'];
 const story = (notes) => ({ prolog: 'gesehen', later: 0, moments: MOMENTS, notes, cards: [], handover: 99 });
 await seed({ v: 3, mode: 'hof', day: 5, stars: 6, seen: 3, taler: 300, stadt: 0, started: true, tutDone: true, sahne: 0, erfolge: [], lang: L, music: 0, sound: 0, upgrades: {}, stock: {}, shops: {}, story: story(['grundlagen', 'ordnung']) });
 await open('Menu', { tab: 0 });

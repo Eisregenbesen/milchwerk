@@ -173,6 +173,9 @@ for f in port land; do for l in de en es ru; do run sehen_${f}_$l node tests/seh
 # Version 0.75: Überraschungen im Laden (Idee 3): bunte Tage, Besuch aus der Geschichte, Graf Schimmel verkleidet (feste Uhr Mitte November)
 for f in port land; do for l in de en es ru; do run ueberraschung_${f}_$l node tests/ueberraschung.mjs $f $l; done; done
 run regeln_ueberraschung bash -c 'npx esbuild tests/ueberraschung.ts --bundle --platform=node --outfile=/tmp/ueberraschung.cjs --log-level=error && node /tmp/ueberraschung.cjs'
+# Kundschaft geht mit Tüte heim, kleine Helfer zum Antippen
+for f in port land; do for l in de en es ru; do run kundschaft_${f}_$l node tests/kundschaft.mjs $f $l; done; done
+run regeln_kundschaft bash -c 'npx esbuild tests/kundschaft.ts --bundle --platform=node --outfile=/tmp/kundschaft.cjs --log-level=error && node /tmp/kundschaft.cjs'
 # Mehr Klang (Idee 8 nach 0.77): Umgebung auf der Karte, Regler „Umgebung“, zweites Lied je Ort; mit de zusätzlich offline gerechnet
 for f in port land; do for l in de en es ru; do TMO=900 run klang_${f}_$l node tests/klang.mjs $f $l; done; done
 run regeln_klang bash -c 'npx esbuild tests/klang.ts --bundle --platform=node --outfile=/tmp/klang.cjs --log-level=error && node /tmp/klang.cjs'
@@ -213,6 +216,12 @@ run tempo_handy node tests/tempo.mjs port handy
 run belohnung_port node tests/belohnung.mjs port
 run belohnung_land node tests/belohnung.mjs land
 run ganz node tests/ganz.mjs
+# Startbild und Fahrt in den Laden (seit 0.98)
+run start_port node tests/start.mjs port de
+run start_land node tests/start.mjs land de
+run start_en node tests/start.mjs port en
+run start_es node tests/start.mjs land es
+run start_ru node tests/start.mjs port ru
 # Der Tagesabschluss als kleine Feier, Rufe im Laden, Schilder auf freiem Platz (seit 0.96); „lang“ ist ein langes Handy (360 × 780)
 for f in port land; do for l in de en es ru; do run feiern_${f}_$l node tests/feiern.mjs $f $l; done; done
 run feiern_lang_de node tests/feiern.mjs lang de
