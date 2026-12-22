@@ -19,7 +19,7 @@ const tap = async (o) => { const q = await page(o); await p.mouse.click(q.x, q.y
 const M = `window.__game.scene.getScene('Map')`;
 const full = (o) => ({ day: 1, stars: 30, seen: 15, taler: 0, upgrades: { h_leitung: 1 }, stock: {}, eventDay: 0, eventId: '', regular: null, streak: 0, totalEarned: 0, xp: 0, level: 0, newSorts: [], tillAt: Date.now(), ...o });
 const base = (city, o = {}) => ({ v: 3, mode: 'bahnhof', shops: { hof: full(), dorf: full(), markt: full(), bio: full(), gross: full(), feinkost: full() }, stadt: 900000, know: 15, news: 15, miles: [], started: true, sahne: 0, sahneSpent: 0, perks: {}, erfolge: [], tutDone: true, won: false, marktOpen: true, music: 0, sound: 0, lang: L, wishSeen: true, ...full({}), city, ...o });
-const seed = async (city, o) => { await p.evaluate((s) => { localStorage.clear(); localStorage.setItem('milchwerk-save-v2', JSON.stringify(s)); }, base(city, o)); await p.reload(); await p.waitForTimeout(1300); };
+const seed = async (city, o) => { await p.evaluate((s) => { localStorage.clear(); localStorage.setItem('milchwerk-save-v2', JSON.stringify(s)); Storage.prototype.setItem = () => {}; }, base(city, o)); await p.reload(); await p.waitForTimeout(1300); };
 const C = (code) => p.evaluate(`(() => { const c = window.__city; const s = window.__save(); ${code} })()`);
 const active = () => p.evaluate(() => window.__game.scene.getScenes(true).map(s => s.scene.key).filter(k => k !== 'Cursor').join(','));
 // Die Stadtkarte zeichnet beim ersten Öffnen nach dem Laden ihren Boden (gut eine Sekunde). Das Fest kommt kurz danach.

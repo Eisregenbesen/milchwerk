@@ -23,7 +23,7 @@ p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
 const save = { v: 3, mode: 'hof', shops: {}, stadt: 0, know: 15, news: 15, miles: [], started: true, sahne: 0, sahneSpent: 0, perks: {}, erfolge: [], tutDone: true, won: false, music: 0, sound: 0, lang: 'de', day: 6, stars: 12, seen: 13, taler: 300, upgrades: {}, stock: {}, eventDay: 0, eventId: '', regular: null, streak: 0, totalEarned: 0, xp: 0, level: 0, newSorts: [], tillAt: 0, story: { prolog: 'gesehen', later: 0, moments: [], notes: [], cards: [], handover: 0 } };
 
 await p.goto(BASE + '?titel');
-await p.evaluate((s) => { localStorage.clear(); localStorage.setItem('milchwerk-save-v2', JSON.stringify(s)); }, save);
+await p.evaluate((s) => { localStorage.clear(); localStorage.setItem('milchwerk-save-v2', JSON.stringify(s)); Storage.prototype.setItem = () => {}; }, save);
 await p.goto(BASE + '?titel');
 await p.waitForFunction(() => window.__game && window.__game.scene.isActive('Menu') && window.__teile, null, { timeout: 15000 }).catch(() => console.log('MENU ODER __teile NICHT GEFUNDEN'));
 await p.waitForTimeout(1500);

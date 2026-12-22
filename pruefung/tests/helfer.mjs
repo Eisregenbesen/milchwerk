@@ -3,6 +3,7 @@
 // node tests/helfer.mjs <port|land> <de|en|es|ru>   (URL= für einen anderen Build)
 // Die Regeln allein prüft tests/kreis.ts ohne Browser, den Teilekauf am Gebäude tests/ausbau.mjs.
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
+import { laden } from './_laden.mjs';
 const [fmt = 'port', L = 'de'] = process.argv.slice(2);
 const VW = fmt === 'port' ? 720 : 1280, VH = fmt === 'port' ? 1280 : 720;
 const tag = `H${fmt[0]}_${L}`;
@@ -25,7 +26,7 @@ const KEY = 'milchwerk-save-v2';
 const ALL = ['hof', 'dorf', 'markt', 'bio', 'gross', 'feinkost', 'bahnhof'];
 const shop = (o) => ({ day: 1, stars: 30, seen: 15, taler: 0, upgrades: { h_leitung: 1 }, stock: {}, eventDay: 0, eventId: '', regular: null, streak: 0, totalEarned: 0, xp: 0, level: 0, newSorts: [], tillAt: Date.now(), ...o });
 const v3 = (o) => ({ v: 3, mode: 'hof', shops: {}, stadt: 0, know: 15, news: 15, miles: [], started: true, sahne: 0, sahneSpent: 0, perks: {}, erfolge: [], tutDone: true, won: false, marktOpen: false, wishSeen: true, music: 0, sound: 0, lang: L, ...shop({}), ...o });
-const seed = async (s) => { await p.evaluate(([k, s]) => { localStorage.clear(); localStorage.setItem(k, JSON.stringify(s)); }, [KEY, s]); await p.reload(); await p.waitForTimeout(1300); };
+const seed = (s) => laden(p, KEY, s);
 // Der Stand, wie das Spiel ihn gerade sieht: Stadt, Kassen der Läden, Sahne.
 const live = () => p.evaluate(`(() => { const s = window.__save(); const taler = { [s.mode]: s.taler }; for (const [m, x] of Object.entries(s.shops)) taler[m] = x.taler; return JSON.parse(JSON.stringify({ city: s.city, stadt: s.stadt, sahne: s.sahne, miles: s.miles, taler, zahl: s.zahl })); })()`);
 const mapReady = async () => { await p.waitForFunction(() => window.__game.scene.isActive('Map') && window.__game.scene.getScene('Map').sys.settings.status === 5, null, { timeout: 20000 }).catch(() => console.log('KARTE NOT FOUND')); await p.waitForTimeout(600); };

@@ -12,7 +12,7 @@ p.on('pageerror', e => { errs.push(String(e)); console.log('PAGEERROR', (e.stack
 p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
 const url = 'file:///home/user/milchwerk/dist-map/map.html?demo=' + DEMO;
 await p.goto(url);
-await p.evaluate((L) => { localStorage.clear(); localStorage.setItem('milchwerk-save-v2', JSON.stringify({ music: 0, sound: 0, lang: L, started: true, day: 9, mode: 'markt', tutDone: true, sahne: 5, sahneSpent: 3, perks: { herz: 1 }, marktOpen: true })); }, L);
+await p.evaluate((L) => { localStorage.clear(); localStorage.setItem('milchwerk-save-v2', JSON.stringify({ music: 0, sound: 0, lang: L, started: true, day: 9, mode: 'markt', tutDone: true, sahne: 5, sahneSpent: 3, perks: { herz: 1 }, marktOpen: true })); Storage.prototype.setItem = () => {}; }, L);
 await p.reload(); await p.waitForTimeout(1500);
 const shot = (n) => p.screenshot({ path: `/tmp/t/map_${tag}_${L}_${DEMO}_${n}.png` });
 const M = `window.__game.scene.getScene('Map')`;

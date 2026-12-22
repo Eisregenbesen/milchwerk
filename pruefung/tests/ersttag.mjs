@@ -17,7 +17,7 @@ await p.addInitScript(`window.__botCfg = { drag: ${DRAG}, serve: ${Math.min(0.35
 await p.goto(URL0);
 // Ein neues Spiel nach dem geführten Einstieg: erster Tag im Hofladen, Prolog gesehen.
 const SAVE = { music: 0, sound: 0, lang: 'de', started: true, tutDone: true, day: 1, news: 1, story: { prolog: 'gesehen', later: 0, moments: ['tag1'], notes: [], cards: [], handover: 99 } };
-await p.evaluate((s) => { localStorage.clear(); localStorage.setItem('milchwerk-save-v2', JSON.stringify(s)); }, SAVE);
+await p.evaluate((s) => { localStorage.clear(); localStorage.setItem('milchwerk-save-v2', JSON.stringify(s)); Storage.prototype.setItem = () => {}; }, SAVE);
 await p.reload();
 await p.waitForFunction(() => !!window.__game && window.__game.scene.isActive('Menu') && Object.getPrototypeOf(window.__game.scene.getScene('Game')).__botHooked, null, { timeout: 30000 });
 await p.evaluate(() => {

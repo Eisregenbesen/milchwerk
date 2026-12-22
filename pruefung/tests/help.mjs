@@ -24,7 +24,7 @@ const kits = {
   keine: {},
 };
 const save = { music: 0, sound: 0, lang: L, day, taler: +(process.env.TALER || 2500), upgrades: { regal: 1, glocke: 2, laster: 1, ...kits[kit] }, level: 6, xp: 1900, stock: process.env.STOCK ? JSON.parse(process.env.STOCK) : { vollmilch: [3, 5, 7], kakao: [4, 6], joghurt: [5, 106], butter: [2, 4] }, mode, started: true, eventDay: day, eventId: process.env.EVENT || 'markt', streak: 2, sahne: 0, totalEarned: 4300, branch: mode === 'markt' ? 1 : 0, erfolge: ['tag1'], tutDone: true, perks: {}, sahneSpent: 0, marktOpen: true };
-await p.evaluate((s) => { localStorage.clear(); localStorage.setItem('milchwerk-save-v2', JSON.stringify(s)); }, save);
+await p.evaluate((s) => { localStorage.clear(); localStorage.setItem('milchwerk-save-v2', JSON.stringify(s)); Storage.prototype.setItem = () => {}; }, save);
 await p.reload(); await p.waitForTimeout(1300);
 await p.evaluate(() => { window.__game.scene.getScene('Menu').scene.start('Game'); }); await p.waitForTimeout(1000);
 const btn = await p.evaluate(`(() => { const s = ${S}; const c = s.children.list.find(o => o.type === 'Container' && o.depth === 4002); return c ? { x: c.x, y: c.y } : null; })()`);

@@ -67,7 +67,7 @@ const drehen = async (v) => { await p.setViewportSize(v); await p.waitForTimeout
 // ---------- 1. Alter Stand, Knopf im Titelbild ----------
 await p.goto(URL0);
 await waitFor(() => p.evaluate(() => !!window.__raetsel && !!window.__save));
-await p.evaluate(([k, l]) => { const s = JSON.parse(JSON.stringify(window.__save())); delete s.raetsel; Object.assign(s, { started: true, tutDone: true, day: 4, money: 200, stadt: 500, lang: l, music: 0, sound: 0 }); s.story = { ...s.story, asked: true, prolog: true }; localStorage.clear(); localStorage.setItem(k, JSON.stringify(s)); }, [KEY, L]);
+await p.evaluate(([k, l]) => { const s = JSON.parse(JSON.stringify(window.__save())); delete s.raetsel; Object.assign(s, { started: true, tutDone: true, day: 4, money: 200, stadt: 500, lang: l, music: 0, sound: 0 }); s.story = { ...s.story, asked: true, prolog: true }; localStorage.clear(); localStorage.setItem(k, JSON.stringify(s)); Storage.prototype.setItem = () => {}; }, [KEY, L]);
 await p.goto(URL0);
 await waitFor(async () => (await active()).includes('Menu'), 20000);
 await p.waitForTimeout(900);

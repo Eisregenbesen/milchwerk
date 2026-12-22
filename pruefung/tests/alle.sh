@@ -228,6 +228,8 @@ for l in de en es ru; do for f in port land handy; do for t in a b; do run samme
 # Der Zettel „Heute“ (seit 0.99.2): Aussehen und Texte überall (a), Wege und Belohnungen einmal je Sprache (b, c)
 for l in de en es ru; do for f in port land handy; do run zettel_${f}_${l}_a node tests/zettel.mjs $f $l a; done; done
 for t in b c; do run zettel_port_de_$t node tests/zettel.mjs port de $t; run zettel_land_en_$t node tests/zettel.mjs land en $t; run zettel_handy_es_$t node tests/zettel.mjs handy es $t; run zettel_land_ru_$t node tests/zettel.mjs land ru $t; done
+# Knöpfe, die gerade neu gebaut wurden, nehmen den Tipp sofort an (0.99.3)
+run tippen_port node tests/tippen.mjs port de; run tippen_land node tests/tippen.mjs land en
 run regeln_sammeln bash -c 'npx esbuild tests/sammeln.ts --bundle --platform=node --outfile=/tmp/sammeln.cjs --log-level=error && TZ=Europe/Berlin node /tmp/sammeln.cjs'
 run ganz node tests/ganz.mjs
 # Startbild und Fahrt in den Laden (seit 0.98)

@@ -20,7 +20,7 @@ p.on('pageerror', (e) => { errs.push(String(e)); console.log('PAGEERROR', (e.sta
 p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
 const url = 'file://' + path.resolve(here, '../dist-town/town.html') + '?demo=' + DEMO;
 await p.goto(url);
-await p.evaluate((L) => { localStorage.clear(); localStorage.setItem('milchwerk-save-v2', JSON.stringify({ music: 0, sound: 0, lang: L, started: true })); }, L);
+await p.evaluate((L) => { localStorage.clear(); localStorage.setItem('milchwerk-save-v2', JSON.stringify({ music: 0, sound: 0, lang: L, started: true })); Storage.prototype.setItem = () => {}; }, L);
 await p.reload();
 await p.waitForFunction(() => window.__game && window.__game.scene.isActive('Town'), null, { timeout: 15000 });
 await p.waitForTimeout(600);

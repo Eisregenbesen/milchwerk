@@ -3,6 +3,7 @@
 // Mausrad, Tasten, Controller, zwei Finger und der Knopf, in vier Sprachen.
 //   node tests/zoom.mjs <port|land>     Bilder nach /tmp/t (Z<p|l>_*.png). Endet mit „ALLES OK“.
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
+import { laden } from './_laden.mjs';
 const [fmt = 'port'] = process.argv.slice(2);
 const VW = fmt === 'port' ? 720 : 1280, VH = fmt === 'port' ? 1280 : 720;
 const tag = `Z${fmt[0]}`;
@@ -30,7 +31,7 @@ const shop = (o) => ({ day: 1, stars: 30, seen: 15, taler: 0, upgrades: { h_leit
 const v3 = (L, o) => ({ v: 3, mode: 'hof', shops: {}, stadt: 0, know: 15, news: 15, miles: ['hof-sterne'], started: true, sahne: 0, sahneSpent: 0, perks: {}, erfolge: [], tutDone: true, won: false, marktOpen: false, wishSeen: true, hubSeen: true, lastAt: Date.now(), music: 0, sound: 0, lang: L, story: { prolog: 'gesehen', moments: [], notes: [], cards: [], handover: 99 }, ...shop({}), ...o });
 const goals = (n) => Array.from({ length: 7 }, (_, i) => i < n);
 const city = { goals: goals(0), shipped: ['hof'], rankMin: 0, feste: [], built: { kuhweide: 1, schreinerei: 1, bauernhaus: 3 }, lots: ['kuhweide', 'bauernhaus', 'schreinerei', 'bauernhaus', 'bauernhaus'] };
-const seed = async (s) => { await p.evaluate(([k, s]) => { localStorage.clear(); localStorage.setItem(k, JSON.stringify(s)); }, [KEY, s]); await p.reload(); await p.waitForTimeout(1300); };
+const seed = (s) => laden(p, KEY, s);
 const mapReady = async () => { await p.waitForFunction(() => window.__game.scene.isActive('Map') && window.__game.scene.getScene('Map').sys.settings.status === 5, null, { timeout: 20000 }).catch(() => console.log('KARTE NOT FOUND')); await p.waitForTimeout(700); };
 const probe = () => p.evaluate(`(() => { const s = ${M}.probe(); return { view: s.view, zMin: s.zMin, lod: s.lod }; })()`);
 const calm = async () => { await p.evaluate(`(() => { const s = ${M}; if (s.card) s.closeCard(false); })()`); await p.waitForTimeout(300); };
@@ -127,6 +128,9 @@ await tap(werk); await p.waitForTimeout(1200);
 s = await probe();
 const wm = await p.evaluate(`${M}.t.werk.at`);
 check(Math.abs(s.view.x - wm.x) < 300 && Math.abs(s.view.y - wm.y) < 400, 'Hinfliegen zum Milchwerk', JSON.stringify([s.view, wm]));
+
+// 7b. Runde Knöpfe (seit 0.99.3): Mit den Fingern stehen rechts nur zwei. Mit der Maus kommen „+“ und „−“ dazu, das prüft menue.mjs.
+check(!!(await roundBtn(1)) && !(await roundBtn(2)), 'Am Handy stehen rechts nur zwei runde Knöpfe: eigener Markt und Übersicht');
 
 // 8. Die Übersicht in vier Sprachen: Kein Text ragt über das Blatt
 for (const L of ['de', 'en', 'es', 'ru']) {

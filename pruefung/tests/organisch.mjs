@@ -7,7 +7,7 @@ const p = await ctx.newPage();
 const errs = [];
 p.on('pageerror', e => { errs.push(String(e)); console.log('PAGEERROR', (e.stack || '').slice(0, 800)); });
 await p.goto((process.env.DIST || 'file:///home/user/milchwerk/dist-town/town.html') + '?demo=' + DEMO);
-await p.evaluate(() => { localStorage.clear(); localStorage.setItem('milchwerk-save-v2', JSON.stringify({ music: 0, sound: 0, lang: 'de', started: true })); });
+await p.evaluate(() => { localStorage.clear(); localStorage.setItem('milchwerk-save-v2', JSON.stringify({ music: 0, sound: 0, lang: 'de', started: true })); Storage.prototype.setItem = () => {}; });
 await p.reload();
 await p.waitForFunction(() => window.__game && window.__game.scene.isActive('Town'), null, { timeout: 20000 });
 await p.waitForTimeout(1500);

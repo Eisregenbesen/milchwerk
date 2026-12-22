@@ -9,7 +9,7 @@ await p.goto('file:///home/user/milchwerk/dist-single/index.html?titel');
 const S = `window.__game.scene.getScene('Game')`;
 const shot = (n) => p.screenshot({ path: `/tmp/t/L_${L}_${n}.png` });
 // 1) Einstieg in der Sprache
-await p.evaluate((L) => { localStorage.clear(); localStorage.setItem('milchwerk-save-v2', JSON.stringify({ lang: L, music: 0, sound: 0 })); }, L);
+await p.evaluate((L) => { localStorage.clear(); localStorage.setItem('milchwerk-save-v2', JSON.stringify({ lang: L, music: 0, sound: 0 })); Storage.prototype.setItem = () => {}; }, L);
 await p.reload(); await p.waitForTimeout(900); await shot('menu0');
 await p.mouse.click(1280 - 110, 40); await p.waitForTimeout(400); await shot('settings');
 // Seit 0.63 ist die Tafel im Hauptmenü höher (Zeile „Schwierigkeit“): „Fertig“ über seine Schrift suchen statt über eine feste Stelle.

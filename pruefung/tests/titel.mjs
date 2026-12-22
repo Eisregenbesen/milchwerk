@@ -28,7 +28,7 @@ for (const started of [true, false]) {
   const tag = started ? 'weiter' : 'neu';
   console.log(`--- ${tag}`);
   await p.goto(BASE + '?titel');
-  await p.evaluate((s) => { localStorage.clear(); localStorage.setItem('milchwerk-save-v2', JSON.stringify(s)); }, save(started));
+  await p.evaluate((s) => { localStorage.clear(); localStorage.setItem('milchwerk-save-v2', JSON.stringify(s)); Storage.prototype.setItem = () => {}; }, save(started));
   await p.goto(BASE + '?titel');
   await p.waitForFunction(() => window.__game && window.__game.scene.isActive('Menu'), null, { timeout: 15000 }).catch(() => console.log('MENU NOT FOUND'));
   await p.waitForTimeout(1800);

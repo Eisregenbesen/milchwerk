@@ -8,7 +8,7 @@ await p.goto('file:///home/user/milchwerk/dist-single/index.html?titel');
 const ls = () => p.evaluate(`(() => { const o = {}; for (const k of Object.keys(localStorage)) { try { const j = JSON.parse(localStorage.getItem(k)); o[k] = typeof j === 'object' ? { started: j.started, mode: j.mode, day: j.day, taler: j.taler, sahne: j.sahne, erf: j.erfolge && j.erfolge.length, lang: j.lang, music: j.music, pad: j.pad } : j; } catch { o[k] = localStorage.getItem(k); } } return o; })()`);
 const lang = process.argv[2] || 'de';
 // Alter Spielstand (ohne Slots) liegt in Platz 1
-await p.evaluate((lang) => { localStorage.clear(); localStorage.setItem('milchwerk-save-v2', JSON.stringify({ day: 7, taler: 432, upgrades: { regal: 1 }, stock: {}, mode: 'hof', started: true, music: 0, sound: 0, erfolge: ['tag1', 'sterne3'], tutDone: true, sahne: 0, lang })); }, lang);
+await p.evaluate((lang) => { localStorage.clear(); localStorage.setItem('milchwerk-save-v2', JSON.stringify({ day: 7, taler: 432, upgrades: { regal: 1 }, stock: {}, mode: 'hof', started: true, music: 0, sound: 0, erfolge: ['tag1', 'sterne3'], tutDone: true, sahne: 0, lang })); Storage.prototype.setItem = () => {}; }, lang);
 await p.reload(); await p.waitForTimeout(1500);
 const top = 360 - (196 + 3 * 92) / 2;
 const rowY = (n) => top + 106 + (n - 1) * 92 + 40;

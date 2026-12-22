@@ -6,7 +6,7 @@ const errs = [];
 p.on('pageerror', e => { errs.push(String(e)); console.log('PAGEERROR', (e.stack || '').split('\n').slice(0, 6).join(' | ').slice(0, 900)); });
 await p.goto('file:///home/user/milchwerk/dist-single/index.html?titel');
 const seedv = { music: 0, sound: 0, lang: 'de', day: 9, taler: 900, upgrades: { regal: 1, band: 0 }, level: 6, xp: 1900, stock: { vollmilch: [3, 5, 107], kakao: [2, 4], joghurt: [5, 6] }, mode: 'markt', started: true, sahne: 2, totalEarned: 2300, branch: 1, erfolge: ['tag1'], tutDone: true, eventDay: 9, eventId: 'strom', marktOpen: true, ...(JSON.parse(process.env.EXTRA || '{}')) };
-await p.evaluate((s) => { localStorage.clear(); localStorage.setItem('milchwerk-save-v2', JSON.stringify(s)); }, seedv); await p.reload(); await p.waitForTimeout(1300);
+await p.evaluate((s) => { localStorage.clear(); localStorage.setItem('milchwerk-save-v2', JSON.stringify(s)); Storage.prototype.setItem = () => {}; }, seedv); await p.reload(); await p.waitForTimeout(1300);
 const S = `window.__game.scene.getScene('Game')`;
 const state = () => p.evaluate(`(() => { const g = window.__game; const s = ${S}; const sv = JSON.parse(localStorage.getItem('milchwerk-save-v2') || '{}');
   return { size: [g.scale.width, g.scale.height], scenes: g.scene.getScenes(true).map(x => x.scene.key), running: s.running, paused: s.paused, time: +s.timeLeft.toFixed(1), hour: s.hour,

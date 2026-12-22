@@ -16,7 +16,7 @@ const check = (ok, what, info = '') => { console.log(ok ? 'ok    ' : 'FEHLER', w
 p.on('pageerror', (e) => { errs.push(String(e)); console.log('PAGEERROR', (e.stack || '').slice(0, 600)); });
 p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
 await p.goto(DIST + '?demo=4');
-await p.evaluate(() => { localStorage.clear(); localStorage.setItem('milchwerk-save-v2', JSON.stringify({ music: 0, sound: 0, lang: 'de', started: true })); });
+await p.evaluate(() => { localStorage.clear(); localStorage.setItem('milchwerk-save-v2', JSON.stringify({ music: 0, sound: 0, lang: 'de', started: true })); Storage.prototype.setItem = () => {}; });
 await p.reload();
 await p.waitForFunction(() => window.__game && window.__game.scene.isActive('Town'), null, { timeout: 30000 });
 await p.waitForTimeout(1500);

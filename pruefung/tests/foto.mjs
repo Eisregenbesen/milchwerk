@@ -1,5 +1,5 @@
 // Fotomodus mit Postkarte (Idee 7, seit 0.73), im Browser:
-// 1. Auf der Stadtkarte sitzt eine Kamera über dem Knopf „−“. Ein Tipp: Leiste, Knöpfe, Schilder und Blasen verschwinden,
+// 1. In der Übersicht der Stadtkarte sitzt der Knopf „Foto“ (seit 0.99.3, vorher auf der Karte). Ein Tipp: Leiste, Knöpfe, Schilder und Blasen verschwinden,
 //    auch was erst währenddessen auftaucht. Es bleiben Hinweis, Auslöser, „Fertig“, „+“ und „−“.
 // 2. Die Karte lässt sich auch ganz oben ziehen, ein Tipp öffnet kein Blatt.
 // 3. Auslöser: Eine Tafel zeigt die Postkarte (Foto ohne Knöpfe, Rahmen, „Grüße aus …!“, Datum, Briefmarke mit Jacki).
@@ -8,6 +8,7 @@
 //   node tests/foto.mjs <port|land> <de|en|es|ru>     Bilder nach /tmp/t (Fo<p|l>_<sprache>_*.png). Endet mit „ALLES OK“.
 import fs from 'node:fs';
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
+import { laden } from './_laden.mjs';
 const [fmt = 'port', L = 'de'] = process.argv.slice(2);
 const VP = fmt === 'port' ? { width: 720, height: 1280 } : { width: 1280, height: 720 };
 const tag = `Fo${fmt[0]}_${L}`;
@@ -27,7 +28,7 @@ const KEY = 'milchwerk-save-v2';
 const shot = (n) => p.screenshot({ path: `/tmp/t/${tag}_${n}.png` });
 const page = (o) => p.evaluate((o) => { const r = window.__game.canvas.getBoundingClientRect(); const k = r.width / window.__game.scale.width; return { x: r.left + o.x * k, y: r.top + o.y * k }; }, o);
 const tap = async (o, ms = 450) => { const q = await page(o); await p.mouse.click(q.x, q.y); await p.waitForTimeout(ms); };
-const seed = async (s) => { await p.evaluate(([k, s]) => { localStorage.clear(); localStorage.setItem(k, JSON.stringify(s)); }, [KEY, s]); await p.goto(URLT); await p.waitForTimeout(1500); };
+const seed = (s) => laden(p, KEY, s, { url: URLT, ms: 1500 });
 const go = async (key, data) => { await p.evaluate(([k, d]) => window.__game.scene.getScenes(true).find((s) => s.scene.key !== 'Cursor').scene.start(k, d), [key, data ?? null]); await p.waitForTimeout(2200); };
 const st = (de, ...a) => p.evaluate(([de, a]) => window.__album.st(de, ...a), [de, a]);
 const M = `window.__game.scene.getScene('Map')`;
@@ -54,14 +55,20 @@ await toMap();
 const GW = await p.evaluate(() => window.__game.scale.width);
 const GH = await p.evaluate(() => window.__game.scale.height);
 
-// ---------- 1. Kamera-Knopf und Fotomodus ----------
+// ---------- 1. Knopf „Foto“ und Fotomodus ----------
 const q0 = await probe();
-check(!!q0.knob && !q0.on && q0.seen > 3 && q0.knob.x > 0 && q0.knob.x < GW && q0.knob.y > 0 && q0.knob.y < GH, 'Kamera-Knopf auf der Karte, Fotomodus aus', q0);
+check(!q0.on && q0.seen > 3, 'Fotomodus aus, Leiste und Knöpfe sind da', q0);
+const fotoKnopf = async () => {
+  await p.evaluate(`${M}.openOverview()`); await p.waitForTimeout(700);
+  return p.evaluate(`${M}.overviewBtns.find((x) => x.kind === 'foto') || null`);
+};
 // Den Blick auf den Hofladen, für den Tipp-Versuch später
 const hof = await p.evaluate(() => { const m = window.__game.scene.getScene('Map'); const s = m.stopAt(m.src.current()); m.setView(s.x, s.y - 40, 1.2); const a = m.toScreen(s.x, s.y - 20); return a; });
 await p.waitForTimeout(300);
-await shot('1_karte');
-await tap(q0.knob, 700);
+const knob = await fotoKnopf();
+check(!!knob && knob.x > 0 && knob.x < GW && knob.y > 0 && knob.y < GH, 'Der Knopf „Foto“ sitzt in der Übersicht', knob);
+await shot('1_uebersicht');
+await tap(knob, 700);
 let q = await probe();
 check(q.on && q.seen === 0 && q.ui === 5, 'Fotomodus an: Leiste, Knöpfe und Schilder weg, eigene Knöpfe da', q);
 // Was erst jetzt auftaucht, bleibt auch versteckt
@@ -147,7 +154,7 @@ check(!(await p.evaluate(() => window.__foto.isOpen())) && q.on && !q.shooting &
 const done = await p.evaluate(() => { const m = window.__game.scene.getScene('Map'); const s = m.photo.ui.find((o) => o.name === 'foto-fertig'); return { x: s.x, y: s.y }; });
 await tap(done, 600);
 q = await probe();
-const hudOk = await p.evaluate(`${M}.kasseText.visible && ${M}.photoKnob.visible`);
+const hudOk = await p.evaluate(`${M}.kasseText.visible && !${M}.card`);
 check(!q.on && q.seen >= Math.min(q0.seen, 4) && hudOk, '„Fertig“: Leiste, Knöpfe und Schilder sind wieder da', { q, q0, hudOk });
 await p.evaluate(() => window.__probeRect.destroy());
 // Ein Tipp öffnet wieder etwas (Hofladen)

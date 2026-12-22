@@ -32,7 +32,7 @@ const save = { v: 3, mode: 'gross', shops, stadt: 40000, know: 15, news: 15, mil
   ...shop({ stars: 12, seen: 13, day: 20, taler: 5000, level: 6, xp: 2000, upgrades: { regal: 1, h_leitung: 1, s_milch: 1, s_getraenke: 1, s_kuehl: 1 }, stock }), city };
 const URL0 = process.env.URL || 'file:///home/user/milchwerk/dist-single/index.html';
 await p.goto(URL0);
-await p.evaluate((s) => { localStorage.clear(); localStorage.setItem('milchwerk-save-v2', JSON.stringify(s)); }, save);
+await p.evaluate((s) => { localStorage.clear(); localStorage.setItem('milchwerk-save-v2', JSON.stringify(s)); Storage.prototype.setItem = () => {}; }, save);
 await p.reload();
 await p.waitForFunction(() => window.__game && window.__game.scene.isActive('Map') && window.__game.scene.getScene('Map').sys.settings.status === 5, null, { timeout: 60000 });
 await p.waitForTimeout(3000);

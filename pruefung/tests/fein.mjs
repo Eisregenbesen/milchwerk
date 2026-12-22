@@ -1,6 +1,7 @@
 // Feinkost-Kaufhaus (0.26): eröffnen über die Karte, Käse reift an der Theke, Feinschmecker, Reifeprämie, Weinprobe, Drehen.
 // node tests/fein.mjs <port|land> <de|en|es|ru>
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
+import { laden } from './_laden.mjs';
 const [fmt = 'port', L = 'de'] = process.argv.slice(2);
 const VW = fmt === 'port' ? 720 : 1280, VH = fmt === 'port' ? 1280 : 720;
 const tag = `F${fmt[0]}_${L}`;
@@ -19,7 +20,7 @@ const drag = async (a, z) => { const q = await page(a); const r = await page(z);
 const S = `window.__game.scene.getScene('Game')`;
 const M = `window.__game.scene.getScene('Map')`;
 const g = (code) => p.evaluate(`(() => { const s = ${S}; ${code} })()`);
-const seed = async (s) => { await p.evaluate((s) => { localStorage.clear(); localStorage.setItem('milchwerk-save-v2', JSON.stringify(s)); }, { music: 0, sound: 0, lang: L, ...s }); await p.reload(); await p.waitForTimeout(1300); };
+const seed = (s) => laden(p, 'milchwerk-save-v2', { music: 0, sound: 0, lang: L, ...s });
 const sv = () => p.evaluate(`JSON.parse(localStorage.getItem('milchwerk-save-v2'))`);
 const active = () => p.evaluate(() => window.__game.scene.getScenes(true).map(s => s.scene.key).filter(k => k !== 'Cursor').join(','));
 const click = async (re, key) => {
