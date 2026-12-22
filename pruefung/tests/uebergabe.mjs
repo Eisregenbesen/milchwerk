@@ -241,9 +241,8 @@ if ((await active()).includes('Menu')) await p.evaluate(() => window.__game.scen
 await mapReady();
 // Kuhweide vorbereitet bis aufs Bauen, aber die Stadtkasse ist leer.
 await p.evaluate(() => { const s = window.__save(); s.stadt = 0; s.city.plans = ['kuhweide']; s.city.progress = { kuhweide: [2] }; });
-await p.waitForTimeout(1500);
-await p.evaluate(() => window.__game.scene.getScene('Map').drawBar());
-await p.waitForTimeout(500);
+// Das Schild muss von selbst umspringen, sobald Jacki schweigt.
+await waitFor(async () => { const x = await jacki(); return !x.key && /200/.test(x.chip?.text ?? ''); }, 12000);
 j = await jacki();
 const mt2 = await texts('Map');
 check(!j.key && mt2.some((t) => t.startsWith(T.jacki) && t.includes(T.farm)) && /200/.test(j.chip?.text ?? ''), 'Ohne Taler schweigt Jackis Blase, der Wegweiser sagt: im Hofladen weiterspielen, noch 200 Taler', { key: j.key, chip: j.chip });

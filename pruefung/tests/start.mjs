@@ -192,6 +192,10 @@ await tippText('Bauhof', await ct('Zurück')); await da('Map'); await p.waitForT
 await p.evaluate(`${M}.goYard(); ${M}.scene.start('Galerie')`); await da('Galerie'); await p.waitForTimeout(900);
 check(await laeuft() === 'Galerie', 'fängt während der Fahrt etwas anderes an, kommt der Bauhof nicht dazu', await laeuft());
 await p.evaluate(() => { window.__game.scene.getScene('Galerie').scene.start('Map'); }); await da('Map'); await p.waitForTimeout(500);
+// Ist dagegen gar nichts mehr da, geht die Fahrt weiter: Ein leerer Bildschirm hinter der Tür wäre das Schlimmste.
+await p.evaluate(`${M}.goYard(); ${M}.scene.stop()`); await da('Bauhof'); await p.waitForTimeout(900);
+check(await laeuft() === 'Bauhof', 'läuft gar nichts mehr, geht die Fahrt trotzdem zu ihrem Ziel', await laeuft());
+await tippText('Bauhof', await ct('Zurück')); await da('Map'); await p.waitForTimeout(500);
 
 // 4. „Weniger Bewegung“: keine Tür, die alte weiche Blende
 await p.evaluate(() => { window.__save().calm = true; }); await leer();
