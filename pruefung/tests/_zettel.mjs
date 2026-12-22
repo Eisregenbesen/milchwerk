@@ -3,7 +3,9 @@
 
 export const zettel = (p) => {
   const page = (o) => p.evaluate((o) => { const r = window.__game.canvas.getBoundingClientRect(); const k = r.width / window.__game.scale.width; return { x: r.left + o.x * k, y: r.top + o.y * k }; }, o);
-  const tap = async (o, ms = 700) => { if (!o) { console.log('ZETTEL NOT FOUND: nichts zum Antippen'); return false; } const q = await page(o); await p.mouse.click(q.x, q.y); await p.waitForTimeout(ms); return true; };
+  /** Zwei Bilder abwarten: Erst dann kennt Phaser Knöpfe, die gerade neu gemalt wurden (sonst geht der Tipp ins Leere). */
+  const bild = () => p.evaluate(() => new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(() => r())); }));
+  const tap = async (o, ms = 700) => { if (!o) { console.log('ZETTEL NOT FOUND: nichts zum Antippen'); return false; } await bild(); const q = await page(o); await p.mouse.click(q.x, q.y); await p.waitForTimeout(ms); return true; };
   /** Der runde Knopf, auf der Karte oder im Titelbild. Null, wenn es ihn dort nicht gibt. */
   const knopf = () => p.evaluate(() => {
     const g = window.__game, h = window.__heute;

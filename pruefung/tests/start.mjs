@@ -179,6 +179,19 @@ await p.setViewportSize({ width: VH, height: VW }); await da('Map'); await p.wai
 check(await p.evaluate(`${M}.sys.settings.status === 5 && !document.getElementById('fahrt') && !${M}.busy`), 'Drehen mitten in der Fahrt: Die Karte steht, keine Tür bleibt');
 await p.screenshot({ path: `/tmp/t/${tag}_gedreht.png` });
 await p.setViewportSize({ width: VW, height: VH }); await p.waitForTimeout(900);
+// Beim Drehen baut sich die Karte neu auf. Bis die Tür zu ist, darf sie trotzdem keine Tipps annehmen, sonst liefen am Ende zwei Bilder
+// gleichzeitig (bis 0.99.1 fand das der Zufallstipper). Und hat doch schon etwas anderes angefangen, holt die Fahrt nichts mehr dazu.
+const laeuft = () => p.evaluate(() => window.__game.scene.getScenes(true).map((s) => s.scene.key).filter((k) => k !== 'Cursor').join());
+const neuGebaut = await p.evaluate(() => new Promise((ok) => {
+  const karte = window.__game.scene.getScene('Map');
+  karte.goYard(); karte.events.once('create', () => ok({ eingabe: karte.input.enabled, tuer: !!document.getElementById('fahrt') })); karte.scene.restart();
+}));
+await da('Bauhof');
+check(neuGebaut.tuer && !neuGebaut.eingabe && await laeuft() === 'Bauhof', 'Karte mitten in der Fahrt neu gebaut: Sie bleibt still, und nur der Bauhof läuft', { ...neuGebaut, laeuft: await laeuft() });
+await tippText('Bauhof', await ct('Zurück')); await da('Map'); await p.waitForTimeout(500);
+await p.evaluate(`${M}.goYard(); ${M}.scene.start('Galerie')`); await da('Galerie'); await p.waitForTimeout(900);
+check(await laeuft() === 'Galerie', 'fängt während der Fahrt etwas anderes an, kommt der Bauhof nicht dazu', await laeuft());
+await p.evaluate(() => { window.__game.scene.getScene('Galerie').scene.start('Map'); }); await da('Map'); await p.waitForTimeout(500);
 
 // 4. „Weniger Bewegung“: keine Tür, die alte weiche Blende
 await p.evaluate(() => { window.__save().calm = true; }); await leer();

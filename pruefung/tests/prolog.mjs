@@ -3,6 +3,7 @@
 // über der Karte ab, Notizbuch aus Karte, Titelbild und Pause, Texte passen in vier Sprachen.
 //   node tests/prolog.mjs <port|land> <de|en|es|ru>     Bilder nach /tmp/t (Pr<p|l>_<sprache>_*.png). Endet mit „ALLES OK“.
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
+import { bereit, laden } from './_laden.mjs';
 const [fmt = 'port', L = 'de'] = process.argv.slice(2);
 const TALL = { width: 720, height: 1280 }, WIDE = { width: 1280, height: 720 };
 const VP = fmt === 'port' ? TALL : WIDE;
@@ -36,8 +37,8 @@ const page = (o) => p.evaluate((o) => { const r = window.__game.canvas.getBoundi
 const tap = async (o) => { const q = await page(o); await p.mouse.click(q.x, q.y); await p.waitForTimeout(350); };
 const active = () => p.evaluate(() => window.__game.scene.getScenes(true).map((s) => s.scene.key).filter((k) => k !== 'Cursor'));
 const story = () => p.evaluate(() => window.__save().story);
-const seed = async (s) => { await p.evaluate(([k, s]) => { localStorage.clear(); localStorage.setItem(k, JSON.stringify(s)); }, [KEY, s]); await p.reload(); await p.waitForTimeout(1400); };
-const reload = async () => { await p.reload(); await p.waitForTimeout(1400); };
+const seed = (s) => laden(p, KEY, s, { ms: 1400 });
+const reload = async () => { await p.reload(); await bereit(p, 1400); };
 /** Ein Knopf (Container mit Text) in einer Szene, nach seinem Text. */
 const btn = (scene, re) => p.evaluate(([sc, re]) => {
   const s = window.__game.scene.getScene(sc);
