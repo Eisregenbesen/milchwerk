@@ -94,10 +94,12 @@ if (LISTE) { for (const l of wahl) console.log(`${schon.includes(l) ? '✓' : ' 
 if (offen.some((l) => !regeln(l)) && BAU === '-') { console.error('dist-single/index.html fehlt. Erst bauen: npx tsc && SINGLE=1 npx vite build'); process.exit(2); }
 
 // 5. Laufen lassen
+const schlechte = (log) => log.split('\n').filter((z) => /NOT FOUND|PAGEERROR|FEHLER/.test(z) || (/missing \[/.test(z) && !/missing \[\]/.test(z)) || (/errors \[/.test(z) && !/errors \[\]/.test(z)));
 const pruefe = (log, code) => {
-  if (code !== 0) return code === null ? 'Zeit abgelaufen' : 'exit ' + code;
-  const schlecht = log.split('\n').find((z) => /NOT FOUND|PAGEERROR|FEHLER/.test(z) || (/missing \[/.test(z) && !/missing \[\]/.test(z)) || (/errors \[/.test(z) && !/errors \[\]/.test(z)));
-  return schlecht ? schlecht.trim().slice(0, 200) : '';
+  const schlecht = (schlechte(log)[0] || '').trim().slice(0, 200);
+  // Mit der ersten schlechten Zeile: Auf GitHub ist das Protokoll danach weg, und wackelige Läufe lassen sich sonst nicht aufklären.
+  if (code !== 0) return (code === null ? 'Zeit abgelaufen' : 'exit ' + code) + (schlecht ? ': ' + schlecht : '');
+  return schlecht;
 };
 const kinder = new Set();
 const einer = (l) => new Promise((fertig) => {
@@ -126,7 +128,8 @@ await Promise.all(Array.from({ length: Math.min(P, schlange.length) }, async () 
   for (let l; (l = schlange.shift());) {
     const r = await einer(l);
     console.log(`${String(++nr).padStart(3)}/${offen.length} ${r.grund ? 'ROT ' : 'ok  '} ${l.name} ${Math.round(r.s)} s${r.grund ? '  ' + r.grund : ''}`);
-    if (r.grund) rot.push({ l, r }); else { gruen.push(l); merke(l, 'grün', r); }
+    // Das erste Protokoll aufheben: Die Wiederholung schreibt sonst darüber, und bei „wackelig“ ist der Grund danach weg.
+    if (r.grund) { fs.copyFileSync(path.join(LOGS, `log_${l.name}.txt`), path.join(LOGS, `erst_${l.name}.txt`)); rot.push({ l, r }); } else { gruen.push(l); merke(l, 'grün', r); }
   }
 }));
 const endRot = [];
@@ -142,7 +145,10 @@ for (const { l, r } of rot) {
 // 6. Auswertung
 const zeile = `Grün: ${gruen.length + schon.length}${schon.length ? ` (${schon.length} von vorher)` : ''}  Wackelig: ${wackelig.length}  Rot: ${endRot.length}  Dauer: ${min((Date.now() - start) / 1000)}`;
 console.log('\n' + zeile);
-for (const { l, r } of wackelig) console.log(`  wackelig ${l.name}: ${r.grund}`);
+for (const { l, r } of wackelig) {
+  console.log(`  wackelig ${l.name}: ${r.grund}   Erstes Protokoll: ${path.join(LOGS, `erst_${l.name}.txt`)}`);
+  for (const z of schlechte(fs.readFileSync(path.join(LOGS, `erst_${l.name}.txt`), 'utf8')).slice(0, 6)) console.log('      · ' + z.trim().slice(0, 600));
+}
 for (const { l, r } of endRot) console.log(`  ROT ${l.name}: ${r.grund}   Log: ${path.join(LOGS, `log_${l.name}.txt`)}`);
 if (process.env.GITHUB_ACTIONS) for (const { l } of endRot) console.log(`\n===== ${l.name} =====\n` + fs.readFileSync(path.join(LOGS, `log_${l.name}.txt`), 'utf8').split('\n').slice(-60).join('\n'));
 if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `**${zeile}**\n\n` + [...wackelig.map(({ l, r }) => `- wackelig \`${l.name}\`: ${r.grund}`), ...endRot.map(({ l, r }) => `- **rot** \`${l.name}\`: ${r.grund}`)].join('\n') + '\n');

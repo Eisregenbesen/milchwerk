@@ -4,6 +4,7 @@
 // Der Kalender ist festgelegt: Die Seite sieht eine verschobene Uhr (Europe/Berlin). Die Regeln prüft tests/feste.ts ohne Browser.
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
 import { nachFeier } from './_feier.mjs';
+import { zettel } from './_zettel.mjs';
 const [fmt = 'port', L = 'de'] = process.argv.slice(2);
 const VW = fmt === 'port' ? 720 : 1280, VH = fmt === 'port' ? 1280 : 720;
 const tag = `H${fmt[0]}_${L}`;
@@ -92,7 +93,8 @@ async function session(t, query = '') {
     // Liegen alle Texte der Tafel (Tiefe ab 5000) im Bild?
     panelInside: (scene) => p.evaluate((scene) => { const sc = window.__game.scene.getScene(scene); const W = sc.scale.width, H = sc.scale.height; const bad = []; sc.children.list.forEach(o => { if (o.depth >= 5000 && o.type === 'Text') { const r = o.getBounds(); if (r.left < -1 || r.right > W + 1 || r.top < -1 || r.bottom > H + 1) bad.push(o.text); } if (o.depth >= 5000 && o.type === 'Container') o.list.forEach(c => { if (c.type === 'Text') { const r = c.getBounds(); if (r.left < -1 || r.right > W + 1 || r.bottom > H + 1) bad.push(c.text); } }); }); return bad; }, scene),
     fest: () => p.evaluate(() => { const f = window.__fest.festNow(); return f ? { key: f.key, left: f.left, id: f.def.id } : null; }),
-    btn: () => p.evaluate(() => ({ ...window.__fest.button })),
+    // Seit 0.99.2 führt der Zettel „Heute“ zur Tafel des Fests.
+    z: zettel(p),
     panel: () => p.evaluate(() => JSON.parse(JSON.stringify(window.__fest.panel))),
     missing: () => p.evaluate(() => [...window.__i18n.missing, ...window.__i18n.checkTable()]),
     close: () => ctx.close(),
@@ -147,8 +149,7 @@ check(f && f.id === 'milchtag' && f.key === 'milchtag-2027' && f.left === 3, 'Am
 check((await s.count('Menu', 'fest_wimpel')) >= 8 && (await s.count('Menu', 'fest_blase')) >= 6, 'Titelbild: blau-weiße Wimpel und Milchbläschen', `${await s.count('Menu', 'fest_blase')} Bläschen`);
 await p.waitForTimeout(900);
 await s.shot('1_titel_milchtag');
-let bt = await s.btn();
-await s.tap(bt); await p.waitForTimeout(700);
+await s.z.los('fest');
 let pn = await s.panel();
 check(pn.open && pn.texts.includes(T.milchtag) && pn.texts.includes(T.days(3)) && has(pn.texts, T.welt) && has(pn.texts, T.gold) && has(pn.texts, T.karussell), 'Tafel: Tag der Milch, 1. Juni, Goldmilch, Kuh-Karussell', JSON.stringify(pn.texts.slice(0, 4)));
 check(pn.rows.map(r => `${r.id}${r.need}`).join() === 'ware10,kunden50,kombo8,sterne4', 'Vier Aufgaben: 10 Goldmilch, 50 Bestellungen, Kombo 8, 4 Sterne', JSON.stringify(pn.rows));
@@ -191,8 +192,7 @@ check(live.fest.n.suche === 1 && live.fest.hunt.got.length === 1, 'Ein Tipp auf 
 check(tx.includes(T.found(1, 4)), 'Über dem Kürbis: „Kürbis gefunden! 1 von 4“', JSON.stringify(tx.filter(x => x.includes('4')).slice(0, 4)));
 check(has(tx, T.graf, T.prank1), 'Graf Schimmel ärgert sich in einer Blase', JSON.stringify(tx.filter(x => x.includes(T.graf))));
 await s.shot('5_kuerbis_gefunden');
-let fa = await p.evaluate(`${M}.festAt`);
-if (fa) { await s.tap(fa); await p.waitForTimeout(700); }
+await s.z.los('fest');
 pn = await s.panel();
 check(pn.open && pn.texts.includes(T.ernte) && has(pn.texts, T.grafZettel) && pn.texts.includes(T.graf.replace(/^El /, 'El ')) && has(pn.texts, T.today(1, 4)) && has(pn.texts, T.erntemilch) && has(pn.texts, T.scheuche),
   'Tafel: Erntefest, Zettel von Graf Schimmel, heute 1 von 4, Erntemilch, Vogelscheuche', JSON.stringify(pn.texts.slice(0, 6)));
@@ -238,8 +238,7 @@ check(f && f.id === 'martin' && f.key === 'martin-2027' && f.left === 3, 'Am 9.1
 check((await s.count('Menu', 'fest_laterne')) >= 8 && (await s.count('Menu', 'fest_stern')) >= 4, 'Titelbild: Laternen und Sterne', `${await s.count('Menu', 'fest_laterne')} Laternen`);
 await p.waitForTimeout(1200);
 await s.shot('10_titel_martin');
-bt = await s.btn();
-await s.tap(bt); await p.waitForTimeout(700);
+await s.z.los('fest');
 pn = await s.panel();
 check(pn.open && pn.texts.includes(T.martin) && pn.texts.includes(T.days(3)) && has(pn.texts, T.laternen) && has(pn.texts, T.laternenmilch) && has(pn.texts, T.baum), 'Tafel: Sankt Martin, Laternen, Laternenmilch, Laternenbaum', JSON.stringify(pn.texts.slice(0, 4)));
 check(pn.rows.map(r => `${r.id}${r.need}`).join() === 'ware8,kunden40,bonus10,sterne3', 'Vier kleine Aufgaben', JSON.stringify(pn.rows));
@@ -285,7 +284,7 @@ await s.close();
 // ---------- 4. Mit ?titel (ältere Prüfläufe) gibt es keine Feste ----------
 s = await session(at(2027, 10, 3), '?titel'); p = s.p;
 await s.load(v3({}));
-check((await s.fest()) === null && (await s.btn()).scene === '' && (await s.count('Menu', 'fest_blatt')) === 0, 'Mit ?titel bleibt das Erntefest aus');
+check((await s.fest()) === null && (await s.z.knopf()) === null && (await s.count('Menu', 'fest_blatt')) === 0, 'Mit ?titel bleibt das Erntefest aus');
 await s.close();
 
 await b.close();

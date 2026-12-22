@@ -159,7 +159,7 @@ await tap(await hit('fertig'), 400);
 // ---------- 3. „?“ auf den Tafeln der Karte ----------
 const M = (body) => p.evaluate(`(() => { const m = window.__game.scene.getScene('Map'); ${body} })()`);
 const cardId = () => M('return m.card ? m.card.id : null;');
-for (const [tab, id] of [['auftraege', 'auftraege'], ['helfer', 'helfer'], ['projekte', 'projekte'], ['heute', 'auftraege']]) {
+for (const [tab, id] of [['auftraege', 'auftraege'], ['helfer', 'helfer'], ['projekte', 'projekte'], ['wuensche', 'auftraege']]) {
   await M(`m.openHub('${tab}', false);`);
   await p.waitForTimeout(400);
   await tryKnob('Map', id, `Auftragsbrett, Reiter ${tab}`, async () => (await cardId()) === 'brett');

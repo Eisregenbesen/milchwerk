@@ -89,11 +89,11 @@ check(JSON.stringify(s.city.crew) === '{}' && JSON.stringify(s.city.crewOff) ===
 check(s.stadt === 40000 && Math.floor(s.city.made.kuhweide) === 10 && s.city.stock.rohmilch === 20 && s.city.town.placed.length >= 10, 'Stadtkasse, Ware und Gebäude sind geblieben', JSON.stringify([s.stadt, s.city.made, s.city.stock]));
 check((await ground()) === '0' && !(await objKeys()).some((k) => /baustelle|laterne/.test(k)), 'Die Karte zeigt die Straße wie bisher, keine Baustelle, keine Laterne', await ground());
 
-// ---------- 2. Auftragsbrett: fünf Reiter (der fünfte, „Heute“, kam mit 0.38), Stadthelfer einstellen ----------
+// ---------- 2. Auftragsbrett: fünf Reiter („Heute“ heißt seit 0.99.2 „Wünsche“, die Woche steht auf dem Zettel), Stadthelfer einstellen ----------
 await hub('auftraege');
 let hb = await btns();
 let ct = await cardTexts();
-check((await cardId()) === 'brett' && hb.filter((x) => x.kind === 'tab').map((x) => x.id).join() === 'auftraege,liefern,helfer,projekte,heute,woche' && T.tabs.every((x) => ct.includes(x)), 'Das Auftragsbrett hat sechs Reiter: Aufträge, Märkte, Helfer, Projekte, Heute, Woche', JSON.stringify(hb.filter((x) => x.kind === 'tab').map((x) => x.id)));
+check((await cardId()) === 'brett' && hb.filter((x) => x.kind === 'tab').map((x) => x.id).join() === 'auftraege,liefern,wuensche,helfer,projekte' && T.tabs.every((x) => ct.includes(x)), 'Das Auftragsbrett hat fünf Reiter: Aufträge, Märkte, Wünsche, Helfer, Projekte', JSON.stringify(hb.filter((x) => x.kind === 'tab').map((x) => x.id)));
 check(has(ct, T.stock(50)), 'Das Stadtlager fasst 50 Stück je Ware', JSON.stringify(ct.filter((x) => /50/.test(x))));
 await hubTap('tab', 'helfer');
 ct = await cardTexts();

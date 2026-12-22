@@ -4,6 +4,7 @@
 // Der Kalender ist festgelegt: Die Seite sieht eine verschobene Uhr (Europe/Berlin). Die Regeln prüft tests/feste.ts ohne Browser.
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
 import { nachFeier } from './_feier.mjs';
+import { zettel } from './_zettel.mjs';
 const [fmt = 'port', L = 'de'] = process.argv.slice(2);
 const VW = fmt === 'port' ? 720 : 1280, VH = fmt === 'port' ? 1280 : 720;
 const tag = `G${fmt[0]}_${L}`;
@@ -88,7 +89,8 @@ async function session(t, query = '') {
     // Liegen alle Texte der Tafel (Tiefe ab 5000) im Bild?
     panelInside: (scene) => p.evaluate((scene) => { const sc = window.__game.scene.getScene(scene); const W = sc.scale.width, H = sc.scale.height; const bad = []; sc.children.list.forEach(o => { if (o.depth >= 5000 && o.type === 'Text') { const r = o.getBounds(); if (r.left < -1 || r.right > W + 1 || r.top < -1 || r.bottom > H + 1) bad.push(o.text); } if (o.depth >= 5000 && o.type === 'Container') o.list.forEach(c => { if (c.type === 'Text') { const r = c.getBounds(); if (r.left < -1 || r.right > W + 1 || r.bottom > H + 1) bad.push(c.text); } }); }); return bad; }, scene),
     fest: () => p.evaluate(() => { const f = window.__fest.festNow(); return f ? { key: f.key, left: f.left, id: f.def.id } : null; }),
-    btn: () => p.evaluate(() => ({ ...window.__fest.button })),
+    // Seit 0.99.2 führt der Zettel „Heute“ zur Tafel des Fests.
+    z: zettel(p),
     panel: () => p.evaluate(() => JSON.parse(JSON.stringify(window.__fest.panel))),
     missing: () => p.evaluate(() => [...window.__i18n.missing, ...window.__i18n.checkTable()]),
     close: () => ctx.close(),
@@ -142,11 +144,11 @@ check(f && f.id === 'fasching' && f.key === 'fasching-2027' && f.left === 2, 'Am
 check((await s.count('Menu', 'fest_schlange')) >= 6 && (await s.count('Menu', 'fest_wimpel')) >= 6 && (await s.count('Menu', 'fest_konfetti')) >= 8 && (await s.count('Menu', 'fest_bulb')) === 0,
   'Titelbild: Luftschlangen, Wimpel und Konfetti', `${await s.count('Menu', 'fest_schlange')} Schlangen, ${await s.count('Menu', 'fest_konfetti')} Konfetti`);
 let tx = await s.texts('Menu');
-check(tx.includes('0/4') && tx.includes('!'), 'Knopf: 0/4 mit rotem Punkt');
+let ze = await s.z.zeile('fest');
+check(ze && !ze.fertig && ze.bild === 'fasching' && /\b0\b.*\b4\b/.test(ze.unter), 'Zettel „Heute“: Fasching, 0 von 4 Aufgaben', JSON.stringify(ze));
 await p.waitForTimeout(900);
 await s.shot('1_titel_fasching');
-let bt = await s.btn();
-await s.tap(bt); await p.waitForTimeout(700);
+await s.z.los('fest');
 let pn = await s.panel();
 check(pn.open && pn.texts.includes(T.fasching) && pn.texts.includes(T.days(2)) && has(pn.texts, T.konfetti) && has(pn.texts, T.wagen), 'Tafel: Fasching, noch 2 Tage, Konfettimilch, Faschingswagen', JSON.stringify(pn.texts.slice(0, 4)));
 check(pn.rows.map(r => `${r.id}${r.need}`).join() === 'ware12,kunden60,kombo8,sterne5', 'Vier Aufgaben: 12 Festware, 60 Bestellungen, Kombo 8, 5 Sterne', JSON.stringify(pn.rows));
@@ -180,7 +182,7 @@ await s.mapReady();
 let peds = await keysOf(s, 'Map', /^town_(ped|gast)\d+/);
 check(peds.length >= 3 && peds.every(k => /k_[01]$/.test(k)), 'Karte: Die Leute gehen verkleidet', JSON.stringify(peds.slice(0, 6)));
 check((await s.count('Map', 'fest_schlange')) >= 4 && (await s.count('Map', 'fest_konfetti')) >= 10, 'Karte: Luftschlangen an den Märkten, Konfetti in der Luft', `${await s.count('Map', 'fest_konfetti')} Konfetti`);
-check((await p.evaluate(`${M}.festAt`)) !== null, 'Karte: Knopf des Fests');
+check(!!(await s.z.zeile('fest')) && !!(await s.z.knopf()), 'Karte: Das Fest steht auf dem Zettel');
 const walker = await p.evaluate(`(() => { const w = ${M}.walkers[0]; return w ? { x: w.fx, y: w.fy } : null; })()`);
 if (walker) { await p.evaluate(`${M}.setView(${walker.x}, ${walker.y - 30}, 1.6)`); await p.waitForTimeout(500); }
 await s.shot('4_karte_fasching');
@@ -216,8 +218,9 @@ await s.shot('6_ei_gefunden');
 await p.waitForTimeout(900);
 check((await p.evaluate(`${M}.hunt.eggs[0].o.visible`)) === false, 'Das gefundene Ei verschwindet');
 // Tafel auf der Karte zeigt den Stand der Suche
-let fa = await p.evaluate(`${M}.festAt`);
-if (fa) { await s.tap(fa); await p.waitForTimeout(700); }
+ze = await s.z.zeile('fest');
+check(ze && /\b4\b/.test(ze.unter), 'Auf dem Zettel: heute noch vier Eier versteckt', JSON.stringify(ze));
+await s.z.los('fest');
 pn = await s.panel();
 check(pn.open && pn.texts.includes(T.ostern) && has(pn.texts, T.today(1, 5)) && has(pn.texts, T.oster) && has(pn.texts, T.nest), 'Tafel: Ostern, heute 1 von 5 gefunden, Ostermilch, Osternest', JSON.stringify(pn.texts.slice(0, 5)));
 check(pn.rows[0].id === 'suche' && pn.rows[0].have === 1 && pn.rows[0].need === 12, 'Erste Aufgabe: 12 Ostereier finden (1 geschafft)', JSON.stringify(pn.rows[0]));
@@ -265,8 +268,7 @@ check(f && f.id === 'geburtstag' && f.key === 'geburtstag-2027' && f.left === 3,
 check((await keysOf(s, 'Menu', /^fest_torte$/)).length === 1 && (await s.count('Menu', 'fest_ballon')) >= 10, 'Titelbild: Torte neben Jacki, Ballons an der Kette und am Himmel', `${await s.count('Menu', 'fest_ballon')} Ballons`);
 await p.waitForTimeout(900);
 await s.shot('10_titel_geburtstag');
-bt = await s.btn();
-await s.tap(bt); await p.waitForTimeout(700);
+await s.z.los('fest');
 pn = await s.panel();
 check(pn.open && pn.texts.includes(T.geburtstag) && pn.texts.includes(T.days(3)) && pn.texts.includes(T.oma) && has(pn.texts, T.gebmilch) && has(pn.texts, T.torte), 'Tafel: Milchwerk hat Geburtstag, Karte von Oma Hanne, Geburtstagsmilch, Torte', JSON.stringify(pn.texts.slice(0, 5)));
 check(pn.rows.map(r => `${r.id}${r.need}`).join() === 'ware8,kunden40,bonus10,sterne3', 'Vier kleine Aufgaben', JSON.stringify(pn.rows));
@@ -288,8 +290,7 @@ s = await session(at(2028, 1, 7)); p = s.p;
 await s.load(v3({ fest: { key: '', n: {}, got: [], seen: '', born: '2026-12-14' } }));
 f = await s.fest();
 check(f && f.key === 'geburtstag-2027' && f.left === 3, 'Erster Spieltag 14.12.: Geburtstag nach Silvester (7.1.2028)', JSON.stringify(f));
-bt = await s.btn();
-await s.tap(bt); await p.waitForTimeout(700);
+await s.z.los('fest');
 pn = await s.panel();
 check(pn.open && has(pn.texts, T.late), 'Die Tafel sagt, dass nachgefeiert wird', JSON.stringify(pn.texts.filter(x => x.includes(T.late))));
 out = await s.panelInside('Menu');
@@ -302,7 +303,7 @@ await s.close();
 // ---------- 4. Mit ?titel (ältere Prüfläufe) gibt es keine Feste ----------
 s = await session(at(2027, 2, 8), '?titel'); p = s.p;
 await s.load(v3({}));
-check((await s.fest()) === null && (await s.btn()).scene === '' && (await s.count('Menu', 'fest_schlange')) === 0, 'Mit ?titel bleibt Fasching aus');
+check((await s.fest()) === null && (await s.z.knopf()) === null && (await s.count('Menu', 'fest_schlange')) === 0, 'Mit ?titel bleibt Fasching aus');
 live = await s.live();
 check(live.fest.born === '', 'Mit ?titel wird kein erster Spieltag gesetzt');
 await s.close();

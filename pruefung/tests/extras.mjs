@@ -1,8 +1,11 @@
-// Extras, Teil 1 (0.38, Etappe 6): Wünsche von Bewohnern und Besuchern als Sprechblasen auf der Karte, der Reiter „Heute“
-// am Auftragsbrett mit Tagesaufgabe, Wünschen und Stadtfest, dazu die Stufen des Milchwerks. Und der Umzug eines Stands von vor 0.38.
+// Extras, Teil 1 (0.38, Etappe 6): Wünsche von Bewohnern und Besuchern als Sprechblasen auf der Karte, der Reiter „Wünsche“
+// am Auftragsbrett mit Wünschen und Stadtfest, die Tagesaufgabe auf dem Zettel „Heute“ (seit 0.99.2), dazu die Stufen des Milchwerks.
+// Und der Umzug eines Stands von vor 0.38.
 // node tests/extras.mjs <port|land> <de|en|es|ru>   (URL= für einen anderen Build)
 // Die Regeln allein prüft tests/kreis.ts ohne Browser.
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
+import { laden } from './_laden.mjs';
+import { zettel } from './_zettel.mjs';
 const [fmt = 'port', L = 'de'] = process.argv.slice(2);
 const VW = fmt === 'port' ? 720 : 1280, VH = fmt === 'port' ? 1280 : 720;
 const tag = `X${fmt[0]}_${L}`;
@@ -14,17 +17,18 @@ const fails = [];
 const check = (ok, what, info = '') => { console.log(ok ? 'ok    ' : 'FEHLER', what, info); if (!ok) fails.push(what); };
 p.on('pageerror', e => { errs.push(String(e)); console.log('PAGEERROR', (e.stack || '').split('\n').slice(0, 6).join(' | ').slice(0, 900)); });
 p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
-await p.goto(process.env.URL || 'file:///home/user/milchwerk/dist-single/index.html?titel');
+await p.goto(process.env.URL || 'file:///home/user/milchwerk/dist-single/index.html?titel&heute');
 await p.waitForTimeout(800);
 const shot = (n) => p.screenshot({ path: `/tmp/t/${tag}_${n}.png` });
 const page = (o) => p.evaluate((o) => { const r = window.__game.canvas.getBoundingClientRect(); const k = r.width / window.__game.scale.width; return { x: r.left + o.x * k, y: r.top + o.y * k }; }, o);
 const tap = async (o) => { const q = await page(o); await p.mouse.click(q.x, q.y); };
 const M = `window.__game.scene.getScene('Map')`;
+const Z = zettel(p);
 const KEY = 'milchwerk-save-v2';
 const ALL = ['hof', 'dorf', 'markt', 'bio', 'gross', 'feinkost', 'bahnhof'];
 const shop = (o) => ({ day: 1, stars: 30, seen: 15, taler: 0, upgrades: { h_leitung: 1 }, stock: {}, eventDay: 0, eventId: '', regular: null, streak: 0, totalEarned: 0, xp: 0, level: 0, newSorts: [], tillAt: Date.now(), ...o });
 const v3 = (o) => ({ v: 3, mode: 'hof', shops: {}, stadt: 0, know: 15, news: 15, miles: [], started: true, sahne: 0, sahneSpent: 0, perks: {}, erfolge: [], tutDone: true, won: false, marktOpen: false, wishSeen: true, music: 0, sound: 0, lang: L, ...shop({}), ...o });
-const seed = async (s) => { await p.evaluate(([k, s]) => { localStorage.clear(); localStorage.setItem(k, JSON.stringify(s)); }, [KEY, s]); await p.reload(); await p.waitForTimeout(1300); };
+const seed = (s) => laden(p, KEY, s);
 const live = () => p.evaluate(`(() => { const s = window.__save(); return JSON.parse(JSON.stringify({ city: s.city, stadt: s.stadt, sahne: s.sahne })); })()`);
 const mapReady = async () => { await p.waitForFunction(() => window.__game.scene.isActive('Map') && window.__game.scene.getScene('Map').sys.settings.status === 5, null, { timeout: 20000 }).catch(() => console.log('KARTE NOT FOUND')); await p.waitForTimeout(600); };
 const toMap = async () => { await p.evaluate(() => window.__game.scene.getScenes(true).find(s => s.scene.key !== 'Cursor').scene.start('Map')); await mapReady(); };
@@ -52,7 +56,7 @@ const floats = () => p.evaluate(`${M}.children.list.filter(o => o.type === 'Text
 const crates = (s) => s.city.board.filter(Boolean).length + Object.values(s.city.ramp).reduce((a, x) => a + (x || 0), 0);
 const festReady = async () => { await p.waitForFunction(() => !!window.__game.scene.getScene('Map').festGo, null, { timeout: 10000 }).catch(() => console.log('FEST NOT FOUND')); await p.waitForTimeout(700); };
 const T = {
-  tabs: { de: ['Aufträge', 'Märkte', 'Helfer', 'Projekte', 'Heute'], en: ['Orders', 'Markets', 'Helpers', 'Projects', 'Today'], es: ['Pedidos', 'Mercados', 'Ayudantes', 'Proyectos', 'Hoy'], ru: ['Заказы', 'Магазины', 'Помощники', 'Проекты', 'Сегодня'] }[L],
+  tabs: { de: ['Aufträge', 'Märkte', 'Wünsche', 'Helfer', 'Projekte'], en: ['Orders', 'Markets', 'Wishes', 'Helpers', 'Projects'], es: ['Pedidos', 'Mercados', 'Deseos', 'Ayudantes', 'Proyectos'], ru: ['Заказы', 'Магазины', 'Желания', 'Помощники', 'Проекты'] }[L],
   daily: { de: 'Tagesaufgabe', en: 'Task of the day', es: 'Tarea del día', ru: 'Задание дня' }[L],
   wishes: (n) => ({ de: `Erfülle ${n} Wünsche`, en: `Grant ${n} wishes`, es: `Cumple ${n} deseos`, ru: `Исполни желаний: ${n}` }[L]),
   of: (a, z) => ({ de: `${a} von ${z}`, en: `${a} of ${z}`, es: `${a} de ${z}`, ru: `${a} из ${z}` }[L]),
@@ -60,7 +64,6 @@ const T = {
   locked: { de: 'Erst erschließen:', en: 'Open up first:', es: 'Primero urbaniza:', ru: 'Сначала освой:' }[L],
   station: { de: 'Bahnhofsviertel', en: 'Station quarter', es: 'Barrio de la estación', ru: 'Привокзальный квартал' }[L],
   miss: { de: 'Im Stadtlager fehlt: ', en: 'Missing in the town warehouse: ', es: 'Falta en el almacén de la ciudad: ', ru: 'На городском складе не хватает: ' }[L],
-  done: { de: 'Erledigt', en: 'Done', es: 'Hecho', ru: 'Готово' }[L],
   fest: { de: 'Stadtfest', en: 'Town festival', es: 'Fiesta de la ciudad', ru: 'Городской праздник' }[L],
   festTitle: { de: 'Stadtfest!', en: 'Town festival!', es: '¡Fiesta de la ciudad!', ru: 'Городской праздник!' }[L],
   pill: { de: 'Stadtfest: noch ', en: 'Town festival: ', es: 'Fiesta de la ciudad: quedan ', ru: 'Городской праздник: ещё ' }[L],
@@ -93,16 +96,21 @@ check(!!s.city.daily && s.city.daily.day === today && s.city.daily.have === 0 &&
 let pr = await probe();
 check(pr.walkers === 7 && pr.guests === 2 && !pr.tags.some((t) => t.kind === 'wunsch'), 'Sieben Leute an drei Märkten, dazu zwei Gäste wegen des Milchbrunnens, keine Sprechblase', JSON.stringify([pr.walkers, pr.guests]));
 
-// ---------- 2. Auftragsbrett: fünfter Reiter „Heute“ ----------
-await hub('heute');
+// ---------- 2. Auftragsbrett: Reiter „Wünsche“, die Tagesaufgabe steht auf dem Zettel ----------
+await hub('wuensche');
 let hb = await btns();
 let ct = await cardTexts();
-check((await cardId()) === 'brett' && hb.filter((x) => x.kind === 'tab').map((x) => x.id).join() === 'auftraege,liefern,helfer,projekte,heute,woche' && T.tabs.every((x) => ct.includes(x)), 'Das Auftragsbrett hat sechs Reiter, der fünfte heißt „Heute“ (seit 0.50 folgt die Woche)', JSON.stringify(hb.filter((x) => x.kind === 'tab').map((x) => x.id)));
-check(ct.includes(T.daily) && has(ct, T.of(0, s.city.daily.need)) && !!(await btn('tages', '')) && !(await btn('tages', '')).on, 'Dort steht die Tagesaufgabe mit ihrem Stand, der Knopf zum Abholen ist noch grau', JSON.stringify(ct.slice(0, 16)));
+check((await cardId()) === 'brett' && hb.filter((x) => x.kind === 'tab').map((x) => x.id).join() === 'auftraege,liefern,wuensche,helfer,projekte' && T.tabs.every((x) => ct.includes(x)), 'Das Auftragsbrett hat fünf Reiter, der mittlere heißt „Wünsche“', JSON.stringify(hb.filter((x) => x.kind === 'tab').map((x) => x.id)));
+check(!ct.includes(T.daily), 'Die Tagesaufgabe steht nicht mehr am Brett', JSON.stringify(ct.slice(0, 16)));
 check(has(ct, T.none) && !hb.some((x) => x.kind === 'wunsch'), 'Noch wünscht sich niemand etwas');
 check(ct.includes(T.fest) && ct.includes(T.locked) && ct.includes(T.station) && !(await btn('fest', '')) && has(ct, num(100000)), 'Das Stadtfest gibt es erst mit dem Bahnhofsviertel, sein Preis steht schon da', JSON.stringify(ct.filter((x) => x.includes(T.fest) || x === T.station)));
-await shot('2heute');
+await shot('2wuensche');
 await closeCard();
+let ze = await Z.auf();
+let az = ze.zeilen.find((x) => x.id === 'aufgabe');
+check(az && az.titel === T.daily && az.unter.includes(T.of(0, s.city.daily.need)) && !az.fertig && !az.holen, 'Auf dem Zettel „Heute“ steht die Tagesaufgabe mit ihrem Stand', JSON.stringify(az));
+await shot('2zettel');
+await Z.zu();
 
 // ---------- 3. Wünsche: Sprechblasen über den Leuten, antippen erfüllt sie ----------
 // Ein Bewohner möchte Rohmilch (liegt im Stadtlager), einer Brot (fehlt), ein Besucher mehr Rohmilch und bringt eine Kiste mit.
@@ -143,23 +151,32 @@ s = await live();
 check(s.city.wishes.some((w) => w.id === 901) && s.stadt === 40020 && fl.some((x) => x.startsWith(T.miss)) && !!(await bubble(901)), 'Fehlt die Ware, bleibt der Wunsch, und die Karte sagt, was fehlt', JSON.stringify(fl));
 // Am Auftragsbrett stehen dieselben Wünsche.
 await p.waitForTimeout(900);
-await hub('heute');
+await hub('wuensche');
 ct = await cardTexts();
-check(!!(await btn('wunsch', '901')) && !(await btn('wunsch', '901')).on && !!(await btn('wunsch', '902'))?.on && !(await btn('wunsch', '900')), 'Reiter „Heute“: beide Wünsche als Zeilen, nur der mit Ware im Lager lässt sich erfüllen');
-check(ct.includes(T.wishes(2)) && has(ct, T.of(1, 2)) && has(ct, `+${num(40)}`), 'Die Tagesaufgabe steht bei 1 von 2, der Besucher zahlt 40 Taler', JSON.stringify(ct.slice(6, 24)));
-await shot('3heute');
+check(!!(await btn('wunsch', '901')) && !(await btn('wunsch', '901')).on && !!(await btn('wunsch', '902'))?.on && !(await btn('wunsch', '900')), 'Reiter „Wünsche“: beide Wünsche als Zeilen, nur der mit Ware im Lager lässt sich erfüllen');
+az = await Z.zeile('aufgabe');
+check(az.unter.includes(T.wishes(2)) && az.unter.includes(T.of(1, 2)) && has(ct, `+${num(40)}`), 'Die Tagesaufgabe steht bei 1 von 2, der Besucher zahlt 40 Taler', JSON.stringify([az, ct.slice(6, 24)]));
+await shot('3wuensche');
 const cr0 = crates(s);
 await hubTap('wunsch', '902');
 s = await live();
 check(s.city.stock.rohmilch === 14 && s.stadt === 40060 && s.city.tally.visitors === 1 && crates(s) === cr0 + 1 && s.city.daily.have === 2, 'Besucher-Wunsch am Brett erfüllt: 40 Taler, dazu seine Kiste für den Bauhof', JSON.stringify([s.city.stock, s.stadt, crates(s), cr0, s.city.daily]));
-check(!!(await btn('tages', ''))?.on && (await p.evaluate(`${M}.hubAt.daily`)) === true && (await cardId()) === 'brett', 'Die Tagesaufgabe ist geschafft: Der Knopf „Abholen“ ist an, am Brett-Knopf sitzt ein goldener Punkt');
-// Lohn abholen: drei Kisten.
-await hubTap('tages', '');
-s = await live();
-ct = await cardTexts();
-check(s.city.daily.claimed === true && s.city.tally.daily === 1 && crates(s) === cr0 + 4 && ct.includes(T.done) && !(await btn('tages', '')) && (await p.evaluate(`${M}.hubAt.daily`)) === false, 'Abholen bringt drei Kisten, danach steht dort „Erledigt“', JSON.stringify([s.city.daily, crates(s), cr0]));
-await shot('3lohn');
 await closeCard();
+az = await Z.zeile('aufgabe');
+let hk = await Z.knopf();
+check(az.holen && !az.fertig && hk.rot && hk.zahl >= 1, 'Die Tagesaufgabe ist geschafft: Auf dem Zettel lässt sie sich abholen, die Zahl am Knopf ist rot', JSON.stringify([az, hk]));
+// Lohn abholen: drei Kisten. Ein zweiter Tipp an dieselbe Stelle bringt nichts mehr.
+await Z.auf();
+const holen = await Z.hit('los:aufgabe');
+await Z.tap(holen, 120); await Z.tap(holen, 700);
+s = await live();
+ze = await Z.stand();
+az = ze.zeilen.find((x) => x.id === 'aufgabe');
+check(s.city.daily.claimed === true && s.city.tally.daily === 1 && crates(s) === cr0 + 4 && ze.open && az.fertig && !ze.hits.some((x) => x.id === 'los:aufgabe'), 'Abholen bringt drei Kisten, danach hat die Zeile einen Haken', JSON.stringify([s.city.daily, crates(s), cr0, az]));
+await shot('3lohn');
+await Z.zu();
+hk = await Z.knopf();
+check((await cardId()) === null && !hk.rot && hk.fertig, 'Der Zettel ist zu, am Knopf sitzt ein grüner Haken', JSON.stringify(hk));
 
 // ---------- 4. Stadtfest ----------
 // Alle sieben Märkte sind geschafft, das Ziel des Bahnhofsviertels ist offen. Im Stadtlager liegt, was das Fest braucht.
@@ -173,14 +190,15 @@ await p.evaluate(`${M}.openGoal(6, false)`); await p.waitForTimeout(350);
 ct = await cardTexts();
 check(ct.includes(T.festTask) && has(ct, T.of(0, 1)), 'Das Ziel des Bahnhofsviertels verlangt ein Stadtfest', JSON.stringify(ct.filter((x) => x.includes(T.of(0, 1)))));
 await closeCard();
-await hub('heute');
-check(!!(await btn('fest', ''))?.on, 'Mit Talern und Ware lässt sich das Fest feiern');
+await hub('wuensche');
+// Einmal war der Knopf auf einem langsamen Rechner nicht da: Dann soll hier stehen, was stattdessen offen war.
+check(!!(await btn('fest', ''))?.on, 'Mit Talern und Ware lässt sich das Fest feiern', await p.evaluate(`JSON.stringify({ karte: ${M}.card?.id ?? null, reiter: ${M}.hubTab, busy: ${M}.busy, knoepfe: ${M}.hubBtns.map((b) => [b.kind, b.id, b.on].join(':')), lager: window.__save().city.stock, stadt: window.__save().stadt, fest: window.__save().city.party ?? null, blasen: window.__story?.bubbles?.().length ?? 0 })`));
 // Zu wenig Taler oder zu wenig Ware: Der Knopf ist grau.
-await C(`s.stadt = 99999;`); await hub('heute');
+await C(`s.stadt = 99999;`); await hub('wuensche');
 const poor = !!(await btn('fest', '')) && !(await btn('fest', '')).on;
-await C(`s.stadt = 150000; city.stock.kaffee = 5;`); await hub('heute');
+await C(`s.stadt = 150000; city.stock.kaffee = 5;`); await hub('wuensche');
 const short = !!(await btn('fest', '')) && !(await btn('fest', '')).on;
-await C(`city.stock.kaffee = 6;`); await hub('heute');
+await C(`city.stock.kaffee = 6;`); await hub('wuensche');
 check(poor && short && !!(await btn('fest', ''))?.on, 'Fehlen Taler oder Ware, ist der Knopf grau');
 await shot('4vorher');
 await hubTap('fest', '', 300);
@@ -196,7 +214,7 @@ pr = await probe();
 const pill = await texts(`${M}.partyPill ? [${M}.partyPill] : []`);
 check(pr.guests === 6 && pill.some((x) => x.startsWith(T.pill)) && (await p.evaluate(`${M}.partyBits.length`)) === 22 && !(await p.evaluate(`!!${M}.festBox`)), 'Während des Fests: sechs Gäste, Konfetti und ein Schild mit der Restzeit', JSON.stringify([pr.guests, pill]));
 await shot('4karte');
-// Ein Tipp auf das Schild führt zum Reiter „Heute“: Dort steht die Restzeit statt des Knopfs.
+// Ein Tipp auf das Schild führt zum Reiter „Wünsche“: Dort steht die Restzeit statt des Knopfs.
 const pp = await p.evaluate(`({ x: ${M}.partyPill.x, y: ${M}.partyPill.y })`);
 await tap(pp); await p.waitForTimeout(500);
 ct = await cardTexts();
@@ -210,7 +228,7 @@ await closeCard();
 await C(`city.party.until = c.src.now() - 1000;`);
 await tick();
 check(!(await p.evaluate(`!!${M}.partyPill`)) && (await p.evaluate(`${M}.partyBits.length`)) === 0, 'Nach dem Fest sind Schild und Konfetti weg');
-await hub('heute');
+await hub('wuensche');
 check(!!(await btn('fest', '')) && !(await btn('fest', '')).on, 'Der Knopf ist wieder da (grau, weil die Ware fehlt)');
 await closeCard();
 
