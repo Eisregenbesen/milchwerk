@@ -20,7 +20,7 @@ jobs:
   teil:
     name: Teil ${{ matrix.teil }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -41,4 +41,8 @@ jobs:
           node spiel-aus-docs.mjs ../docs/index.html dist-single/index.html
 
       - name: Prüfen
-        run: node pruefung/lauf.mjs --alles --ohne-quelle --teil ${{ matrix.teil }}/18 --p 3
+        # Ein Lauf nach dem anderen: Die Tests messen Zeiten, und zwei Browser zugleich machen diese Rechner zu langsam dafür.
+        # Liegt pruefung/auswahl.txt da, laufen nur die Tests, die darin stehen (github-test.sh --rot).
+        run: |
+          WAHL="--alles"; [ -s pruefung/auswahl.txt ] && WAHL="--auswahl pruefung/auswahl.txt"
+          node pruefung/lauf.mjs $WAHL --ohne-quelle --teil ${{ matrix.teil }}/18 --p 1
