@@ -124,7 +124,9 @@ await p.waitForTimeout(300); await shot('verkauft');
 const r0 = await g(`return s.shelves.flatMap(x => x.items.map(i => i.ripe)).join(',');`);
 await p.setViewportSize({ width: VH, height: VW }); await p.waitForTimeout(1600);
 const r1 = await g(`return s.shelves.flatMap(x => x.items.map(i => i.ripe)).join(',');`);
-check(r0 === r1, 'Drehen behält die Reife', r0 === r1 ? r0 : `${r0} -> ${r1}`);
+// Beim Drehen kann gerade eine Stunde voll werden, dann ist jeder Käse um eins reifer.
+const [alt, neu] = [r0, r1].map((x) => x.split(',').map(Number));
+check(alt.length === neu.length && (r0 === r1 || neu.every((v, i) => v === alt[i] + (alt[i] > 0 ? 1 : 0))), 'Drehen behält die Reife', r0 === r1 ? r0 : `${r0} -> ${r1}`);
 await shot('gedreht');
 await p.setViewportSize({ width: VW, height: VH }); await p.waitForTimeout(1600);
 // Über Nacht reift der Käse weiter.
@@ -168,8 +170,9 @@ check(await g(`return !!s.prizeText && /0\\/5/.test(s.prizeText.text);`), 'Reife
 await g(`s.orders.forEach(o => { if (o) s.closeOrder(o, 0); }); s.orderIn = 99;`);
 await stock(2);
 await p.waitForTimeout(300); await shot('praemie_leiste');
-for (let k = 0; k < 5; k++) {
-  await g(`const sh = s.shelves.find(x => x.product.ripens && x.items.length); if (sh) return; s.deliver();`); await p.waitForTimeout(400);
+// Kisten fliegen erst zum Tisch, auf einem langsamen Rechner dauert das länger: Darum zählt, was verkauft ist, nicht die Zahl der Runden.
+for (let k = 0; k < 20 && (await g(`return s.stats.ripeSold;`)) < 5; k++) {
+  await g(`const sh = s.shelves.find(x => x.product.ripens && x.items.length); if (sh || s.items.some(i => i.product.ripens && i.st === 'fly')) return; s.deliver();`); await p.waitForTimeout(400);
   await g(`[...s.items].filter(i => !i.sour && i.st === 'pile' && i.product.ripens).forEach(i => { const sh = s.stockOf(i.product); if (sh.items.length < sh.cap) s.autoPlace(i); });`);
   const id = await g(`const sh = s.shelves.find(x => x.product.ripens && x.items.length); return sh ? sh.product.id : null;`);
   if (id) await sell(id, 1, 'normal', 6);

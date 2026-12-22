@@ -190,7 +190,8 @@ ct = await cardTexts();
 check(ct.includes(T.festTask) && has(ct, T.of(0, 1)), 'Das Ziel des Bahnhofsviertels verlangt ein Stadtfest', JSON.stringify(ct.filter((x) => x.includes(T.of(0, 1)))));
 await closeCard();
 await hub('wuensche');
-check(!!(await btn('fest', ''))?.on, 'Mit Talern und Ware lässt sich das Fest feiern');
+// Einmal war der Knopf auf einem langsamen Rechner nicht da: Dann soll hier stehen, was stattdessen offen war.
+check(!!(await btn('fest', ''))?.on, 'Mit Talern und Ware lässt sich das Fest feiern', await p.evaluate(`JSON.stringify({ karte: ${M}.card?.id ?? null, reiter: ${M}.hubTab, busy: ${M}.busy, knoepfe: ${M}.hubBtns.map((b) => [b.kind, b.id, b.on].join(':')), lager: window.__save().city.stock, stadt: window.__save().stadt, fest: window.__save().city.party ?? null, blasen: window.__story?.bubbles?.().length ?? 0 })`));
 // Zu wenig Taler oder zu wenig Ware: Der Knopf ist grau.
 await C(`s.stadt = 99999;`); await hub('wuensche');
 const poor = !!(await btn('fest', '')) && !(await btn('fest', '')).on;

@@ -14,10 +14,18 @@ export const zettel = (p) => {
   /** Was in dieser Zeile stünde, ohne den Zettel zu öffnen. Null, wenn es sie nicht gibt. */
   const zeile = (id) => p.evaluate((id) => window.__heute.heuteStand().zeilen.find((z) => z.id === id) ?? null, id);
   const hit = async (id) => (await stand()).hits.find((h) => h.id === id) ?? null;
+  /** Warum der Zettel zu bleibt: was gerade auf der Karte offen oder beschäftigt ist. */
+  const warum = () => p.evaluate(() => {
+    const g = window.__game, m = g.scene.getScene('Map');
+    return JSON.stringify({ szenen: g.scene.getScenes(true).map((s) => s.scene.key), karte: m.card?.id ?? null, busy: m.busy, baut: m.building, an: m.input?.enabled, offen: window.__heute.state.open, blasen: window.__story?.bubbles?.().length ?? 0 });
+  });
   const auf = async () => {
     if (!(await stand()).open) {
-      await tap(await knopf(), 200);
-      await p.waitForFunction(() => window.__heute.state.open, null, { timeout: 8000 }).catch(() => console.log('ZETTEL NOT FOUND: geht nicht auf'));
+      const k = await knopf(), t0 = Date.now();
+      await tap(k, 200);
+      const da = await p.waitForFunction(() => window.__heute.state.open, null, { timeout: 8000, polling: 100 }).then(() => true, () => false);
+      if (!da) console.log('ZETTEL NOT FOUND: geht nicht auf', await warum(), JSON.stringify(k));
+      else if (Date.now() - t0 > 3000) console.log('Zettel langsam:', Date.now() - t0, 'ms');
       await p.waitForTimeout(450);
     }
     return stand();
