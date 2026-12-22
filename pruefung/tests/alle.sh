@@ -1,0 +1,222 @@
+#!/bin/bash
+# Alle Prüfläufe nacheinander (rund 175, gut zwei Stunden), seit 0.28. Vorher bauen: npx tsc && SINGLE=1 npx vite build
+# Aufruf: V=029 bash tests/alle.sh   Ausgaben nach /tmp/t/log<V>_<name>.txt, am Ende ALLDONE.
+# Ein Lauf ist grün, wenn sein Log mit "exit 0" endet, kein NOT FOUND, PAGEERROR oder FEHLER enthält
+# und (wo die Tests es ausgeben) "missing []" und "errors []" zeigt. Die Tests erwarten das Spiel unter
+# /home/user/milchwerk (playwright-core und dist-single/index.html), sonst Pfade oben in den Tests oder URL= anpassen.
+# Seit 0.41 beginnt das Spiel auf der Stadtkarte, sobald der Hofladen geschafft ist. Die älteren Tests laden es mit `?titel`
+# (immer Titelbild, wie vorher), menue.mjs lädt es ohne und prüft den neuen Ablauf. Eine eigene URL= braucht das `?titel` selbst.
+# Seit 0.59 in vier Blöcken: BLOCK=1 bis 4 führt nur diesen Block aus (ohne BLOCK alles). Zwei Blöcke dürfen gleichzeitig
+# laufen (höchstens zwei Browser-Tests), z. B. erst 1 und 2, dann 3 und 4. Auswertung: bash tests/pruefe.sh <V>
+# kartenbild.mjs braucht zusätzlich die Karte allein: npx vite build -c vite.town.config.ts
+cd "$(dirname "$0")/.."
+V=${V:-neu}
+BLOCK=${BLOCK:-0}; CUR=1
+mkdir -p /tmp/t
+blk() { CUR=$1; }
+run() { [ "$BLOCK" = 0 ] || [ "$BLOCK" = "$CUR" ] || return 0
+  name=$1; shift; echo "== $name: $*" ; timeout ${TMO:-400} "$@" > /tmp/t/log${V}_$name.txt 2>&1; echo "exit $?" >> /tmp/t/log${V}_$name.txt; tail -3 /tmp/t/log${V}_$name.txt | cut -c1-200; }
+blk 1
+run bio_de node tests/stars.mjs port de bio
+run bio_en node tests/stars.mjs land en bio
+run bio_es node tests/stars.mjs port es bio
+run bio_ru node tests/stars.mjs land ru bio
+run stadt_de node tests/stars.mjs port de stadt
+run stadt_en node tests/stars.mjs land en stadt
+run stadt_es node tests/stars.mjs port es stadt
+run stadt_ru node tests/stars.mjs land ru stadt
+run dorf_en node tests/stars.mjs land en dorf
+run dorf_ru node tests/stars.mjs port ru dorf
+run dorf_es node tests/stars.mjs port es dorf
+run dorf_de node tests/stars.mjs land de dorf
+run neu_de node tests/stars.mjs port de neu
+run neu_en node tests/stars.mjs land en neu
+run leiter node tests/stars.mjs port es leiter
+run fertig_de node tests/stars.mjs port de fertig
+run fertig_ru node tests/stars.mjs land ru fertig
+run karte node tests/stars.mjs port en karte
+STADT=5000 run pleite node tests/stars.mjs port de pleite
+run ende node tests/stars.mjs land es ende
+run ende_ru node tests/stars.mjs port ru ende
+run alt node tests/stars.mjs port de alt
+for l in de en es ru; do run port_$l node tests/port.mjs $l; done
+for l in de en es ru; do VW=1280 VH=720 TAG=L run land_$l node tests/port.mjs $l; done
+for l in de en es ru; do run lang_$l node tests/lang.mjs $l; done
+run rot node tests/rot.mjs
+run rot2 node tests/rot2.mjs
+START=tall run rot2t node tests/rot2.mjs
+run rot3 node tests/rot3.mjs
+run safe node tests/safe.mjs
+run tut node tests/tut.mjs
+run slots node tests/slots.mjs de
+run meta node tests/meta.mjs
+run xp2 node tests/xp2.mjs
+run sort_p node tests/sort.mjs port de full hof 12
+run sort_l node tests/sort.mjs land en mix markt 9
+run sort_b node tests/sort.mjs port ru full bio 9
+run help_p node tests/help.mjs port es alle hof 12
+FF=1 run help_l node tests/help.mjs land ru leitung markt 14
+FF=1 run help_b node tests/help.mjs port en leitung bio 14
+run t9 node tests/test9b.mjs strom markt 9
+run t9_dorf node tests/test9b.mjs markt dorf 9
+run t9_bio node tests/test9b.mjs schule bio 9
+run range_dorf_de node tests/range.mjs land de dorf
+run range_dorf_ru node tests/range.mjs port ru dorf
+run range_markt_en node tests/range.mjs port en markt
+run range_markt_es node tests/range.mjs land es markt
+run range_bio_es node tests/range.mjs port es bio
+run range_bio_de node tests/range.mjs land de bio
+run t9_gross node tests/test9b.mjs schule gross 9
+run range_gross_en node tests/range.mjs port en gross
+run range_gross_ru node tests/range.mjs land ru gross
+run gross_de node tests/gross.mjs port de
+run gross_en node tests/gross.mjs land en
+run gross_es node tests/gross.mjs land es
+run gross_ru node tests/gross.mjs port ru
+FF=1 run help_g node tests/help.mjs land de leitung gross 14
+run t9_fein node tests/test9b.mjs schule feinkost 9
+run range_fein_de node tests/range.mjs land de feinkost
+run range_fein_es node tests/range.mjs port es feinkost
+run fein_de node tests/fein.mjs port de
+run fein_en node tests/fein.mjs land en
+run fein_es node tests/fein.mjs land es
+run fein_ru node tests/fein.mjs port ru
+FF=1 run help_f node tests/help.mjs port es leitung feinkost 14
+run t9_bahn node tests/test9b.mjs schule bahnhof 9
+run range_bahn_en node tests/range.mjs land en bahnhof
+run range_bahn_ru node tests/range.mjs port ru bahnhof
+run bahn_de node tests/bahn.mjs port de
+run bahn_en node tests/bahn.mjs land en
+run bahn_es node tests/bahn.mjs port es
+run bahn_ru node tests/bahn.mjs land ru
+FF=1 run help_bahn node tests/help.mjs land en leitung bahnhof 14
+blk 2
+for f in port land; do for l in de en es ru; do run stadtneu_${f}_$l node tests/stadt.mjs $f $l; done; done
+for f in port land; do for l in de en es ru; do run werk_${f}_$l node tests/werk.mjs $f $l; done; done
+for f in port land; do for l in de en es ru; do run v031_${f}_$l node tests/v031.mjs $f $l; done; done
+for f in port land; do for l in de en es ru; do run erfolge_${f}_$l node tests/erfolge.mjs $f $l; done; done
+for f in port land; do for l in de en es ru; do run kreis_${f}_$l node tests/kreis.mjs $f $l; done; done
+# Waren (0.35): Blasen, Stadtlager, Auftragsbrett, Stadtruf, Lieferkorb, stadtfrischer Spieltag
+for f in port land; do for l in de en es ru; do run waren_${f}_$l node tests/waren.mjs $f $l; done; done
+# Geldsenken, Teil 1 (0.36): Ausbaustufen, Wohlfühl-Bonus, Grundstücke, Deko und Wege für Taler
+for f in port land; do for l in de en es ru; do run ausbau_${f}_$l node tests/ausbau.mjs $f $l; done; done
+# Geldsenken, Teil 2 (0.37): Stadthelfer, Stadtprojekte, Gewinn abführen, Baustoffhandel
+for f in port land; do for l in de en es ru; do run helfer_${f}_$l node tests/helfer.mjs $f $l; done; done
+for f in port land; do for l in de en es ru; do run extras_${f}_$l node tests/extras.mjs $f $l; done; done
+for f in port land; do run blasen_$f node tests/blasen.mjs $f; done
+for f in port land; do run karte_$f node tests/karte.mjs $f; done
+blk 3
+for f in port land; do for l in de en es ru; do run chronik_${f}_$l node tests/chronik.mjs $f $l; done; done
+# Die Stadtkarte als Hauptmenü (0.41): Start, Menü der Karte, Rückwege, Spielstände, Eingänge für Gebäude
+for f in port land; do for l in de en es ru; do run menue_${f}_$l node tests/menue.mjs $f $l; done; done
+# Die Milchwache (0.42): Eingang am Wachhaus, Kampf, Truhen, Training, Brotzeit
+for f in port land; do for l in de en es ru; do run kampf_${f}_$l node tests/kampf.mjs $f $l; done; done
+# Version 0.49: Tafel „Während du weg warst“, Wachdienst, Statistik, Vibration
+for f in port land; do for l in de en es ru; do run weg_${f}_$l node tests/weg.mjs $f $l; done; done
+# Version 0.50: Wochenkarte, Saison, Namen der Wächter
+for f in port land; do for l in de en es ru; do run woche_${f}_$l node tests/woche.mjs $f $l; done; done
+# Bauanleitung 0.51 bis 0.59: Zoom-Grenze und Übersicht, Figuren, Prolog und Notizbuch, Tutorial-Laden, Hofladen mit 20 Sternen,
+# Übergabe an die Stadt, Grafik im Laden und auf der Karte, Kapitel und Finale. Diese Tests laden ohne `?titel`.
+for f in port land; do run zoom_$f node tests/zoom.mjs $f; done
+run galerie node tests/galerie.mjs
+for f in port land; do for l in de en es ru; do run prolog_${f}_$l node tests/prolog.mjs $f $l; done; done
+blk 4
+for f in port land; do for l in de en es ru; do TMO=600 run lehrjahr_${f}_$l node tests/lehrjahr.mjs $f $l; done; done
+for f in port land; do for l in de en es ru; do TMO=600 run hof20_${f}_$l node tests/hof20.mjs $f $l; done; done
+for f in port land; do for l in de en es ru; do TMO=600 run uebergabe_${f}_$l node tests/uebergabe.mjs $f $l; done; done
+for f in port land; do for l in de en es ru; do TMO=600 run kapitel_${f}_$l node tests/kapitel.mjs $f $l; done; done
+TMO=1200 run ersttag node tests/ersttag.mjs
+for f in port land klein; do run ladenbild_$f node tests/ladenbild.mjs $f alle; done
+for f in port land; do run kartenbild_$f node tests/kartenbild.mjs $f; done
+# Version 0.60: Schmuck als Belohnung für Erfolge
+for f in port land; do for l in de en es ru; do run schmuck_${f}_$l node tests/schmuck.mjs $f $l; done; done
+run regeln_schmuck bash -c 'npx esbuild tests/schmuck.ts --bundle --platform=node --outfile=/tmp/schmuck.cjs --log-level=error && node /tmp/schmuck.cjs'
+for f in port land; do for l in de en es ru; do run kunden_${f}_$l node tests/kunden.mjs $f $l; done; done
+run regeln_kunden bash -c 'npx esbuild tests/kunden.ts --bundle --platform=node --outfile=/tmp/kunden.cjs --log-level=error && node /tmp/kunden.cjs'
+# Version 0.62: Spielstand sichern und zurückholen
+for f in port land; do for l in de en es ru; do run sichern_${f}_$l node tests/sichern.mjs $f $l; done; done
+run regeln_sichern bash -c 'npx esbuild tests/sichern.ts --bundle --platform=node --outfile=/tmp/sichern.cjs --log-level=error && node /tmp/sichern.cjs'
+# Version 0.63: Schalter „Kniffelig“ und Balancing
+for f in port land; do for l in de en es ru; do run kniffelig_${f}_$l node tests/kniffelig.mjs $f $l; done; done
+run regeln_kniffelig bash -c 'npx esbuild tests/kniffelig.ts --bundle --platform=node --outfile=/tmp/kniffelig.cjs --log-level=error && node /tmp/kniffelig.cjs'
+for f in port land; do for l in de en es ru; do run smiley_${f}_$l node tests/smiley.mjs $f $l; done; done
+run regeln_smiley bash -c 'npx esbuild tests/smiley.ts --bundle --platform=node --outfile=/tmp/smiley.cjs --log-level=error && node /tmp/smiley.cjs'
+# Version 0.65: Rückmeldung für die Testrunde
+for f in port land; do for l in de en es ru; do run rueckmeldung_${f}_$l node tests/rueckmeldung.mjs $f $l; done; done
+# Version 0.66: Hilfe zur Stadt im Notizbuch
+for f in port land; do for l in de en es ru; do run stadthilfe_${f}_$l node tests/stadthilfe.mjs $f $l; done; done
+# Handy-Erinnerungen (seit 0.67): nur in der App, hier mit nachgebautem Gerät. Die Regeln laufen in Berliner Zeit.
+for f in port land; do for l in de en es ru; do run erinnerung_${f}_$l node tests/erinnerung.mjs $f $l; done; done
+run regeln_erinnerung bash -c 'npx esbuild tests/erinnerung.ts --bundle --platform=node --outfile=/tmp/erinnerung.cjs --log-level=error && TZ=Europe/Berlin node /tmp/erinnerung.cjs'
+# Mehr Deko und Läden einrichten (seit 0.68)
+for f in port land; do for l in de en es ru; do run einrichtung_${f}_$l node tests/einrichtung.mjs $f $l; done; done
+run regeln_einrichtung bash -c 'npx esbuild tests/einrichtung.ts --bundle --platform=node --outfile=/tmp/einrichtung.cjs --log-level=error && node /tmp/einrichtung.cjs'
+# Version 0.69: Meisterprüfungen und Tages-Challenge (Ideen 10 und 11)
+for f in port land; do for l in de en es ru; do run meister_${f}_$l node tests/meister.mjs $f $l; done; done
+run regeln_meister bash -c 'npx esbuild tests/meister.ts --bundle --platform=node --outfile=/tmp/meister.cjs --log-level=error && node /tmp/meister.cjs'
+# Version 0.70: Feste im Kalender, Advent und Silvester (feste Uhr)
+for f in port land; do for l in de en es ru; do run feste_${f}_$l node tests/feste.mjs $f $l; done; done
+run regeln_feste bash -c 'npx esbuild tests/feste.ts --bundle --platform=node --outfile=/tmp/feste.cjs --log-level=error && node /tmp/feste.cjs'
+# Mehr Feste im Kalender: Fasching, Ostern (Eier suchen), Spiel-Geburtstag (feste Uhr 2027/2028)
+for f in port land; do for l in de en es ru; do run feste2_${f}_$l node tests/feste2.mjs $f $l; done; done
+# Mehr Feste im Kalender, Teil 2: Tag der Milch, Erntefest (Kürbisse von Graf Schimmel), Sankt Martin (feste Uhr 2027)
+for f in port land; do for l in de en es ru; do run feste3_${f}_$l node tests/feste3.mjs $f $l; done; done
+# Version 0.71: Mehr Musik. Lieder je Ort, Einstellung, kurze Melodien; mit de zusätzlich jedes Lied offline gerechnet
+for f in port land; do for l in de en es ru; do run musik_${f}_$l node tests/musik.mjs $f $l; done; done
+run regeln_musik bash -c 'npx esbuild tests/musik.ts --bundle --platform=node --outfile=/tmp/musik.cjs --log-level=error && node /tmp/musik.cjs'
+# Version 0.72: Jacki läuft über die Karte
+for f in port land; do for l in de en es ru; do run jacki_${f}_$l node tests/jacki.mjs $f $l; done; done
+# Version 0.73: Fotomodus mit Postkarte
+for f in port land; do for l in de en es ru; do run foto_${f}_$l node tests/foto.mjs $f $l; done; done
+# Version 0.74: Sehen und Bewegung (große Schrift, weniger Bewegung, Farben für Rot-Grün-Schwäche)
+for f in port land; do for l in de en es ru; do run sehen_${f}_$l node tests/sehen.mjs $f $l; done; done
+# Version 0.75: Überraschungen im Laden (Idee 3): bunte Tage, Besuch aus der Geschichte, Graf Schimmel verkleidet (feste Uhr Mitte November)
+for f in port land; do for l in de en es ru; do run ueberraschung_${f}_$l node tests/ueberraschung.mjs $f $l; done; done
+run regeln_ueberraschung bash -c 'npx esbuild tests/ueberraschung.ts --bundle --platform=node --outfile=/tmp/ueberraschung.cjs --log-level=error && node /tmp/ueberraschung.cjs'
+# Mehr Klang (Idee 8 nach 0.77): Umgebung auf der Karte, Regler „Umgebung“, zweites Lied je Ort; mit de zusätzlich offline gerechnet
+for f in port land; do for l in de en es ru; do TMO=900 run klang_${f}_$l node tests/klang.mjs $f $l; done; done
+run regeln_klang bash -c 'npx esbuild tests/klang.ts --bundle --platform=node --outfile=/tmp/klang.cjs --log-level=error && node /tmp/klang.cjs'
+# Version 0.78: Gerüst „Sammlung“ im Notizbuch (Seiten für Waren, Gegner, Geschenke, Tiere melden sich dort an)
+for f in port land; do for l in de en es ru; do run sammlung_${f}_$l node tests/sammlung.mjs $f $l; done; done
+# Geschenke und Post der Kundschaft (Idee 5): Post nach dem Tag und auf der Karte, Brief, Mütze für Jacki, Seite „Geschenke“, Fensterbank
+for f in port land; do for l in de en es ru; do run geschenke_${f}_$l node tests/geschenke.mjs $f $l; done; done
+run regeln_geschenke bash -c 'npx esbuild tests/geschenke.ts --bundle --platform=node --outfile=/tmp/geschenke.cjs --log-level=error && TZ=Europe/Berlin node /tmp/geschenke.cjs'
+# Waren-Album und Gegner-Album (Idee 4 nach 0.77, seit 0.83). Heißt „funde“, weil waren.mjs die Waren der Stadt prüft.
+for f in port land; do for l in de en es ru; do run funde_${f}_$l node tests/funde.mjs $f $l; done; done
+run regeln_funde bash -c 'npx esbuild tests/funde.ts --bundle --platform=node --outfile=/tmp/funde.cjs --log-level=error && node /tmp/funde.cjs'
+# Leben auf der Karte (Ideen 1 und 2): Tiere ziehen ein, Kundschaft aus dem Album in der Stadt, Tierbuch, Ladentiere
+for f in port land; do for l in de en es ru; do run leben_${f}_$l node tests/leben.mjs $f $l; done; done
+run regeln_leben bash -c 'npx esbuild tests/leben.ts --bundle --platform=node --outfile=/tmp/leben.cjs --log-level=error && node /tmp/leben.cjs'
+# Landschaft der Karte (G2, seit 0.84): Felder und Hecken mit Plan, Baumsorten, vier Jahreszeiten (braucht dist-town: npx vite build -c vite.town.config.ts)
+run regeln_landschaft bash -c 'npx esbuild tests/landschaft.ts --bundle --platform=node --outfile=/tmp/landschaft.cjs --log-level=error && node /tmp/landschaft.cjs'
+run landschaft node tests/landschaft.mjs
+# Spielarten der Wohnhäuser (G3, seit 0.85): Regeln ohne Browser, dann die Bilder und die Karte (braucht dist-town)
+run regeln_haeuser bash -c 'npx esbuild tests/haeuser.ts --bundle --platform=node --outfile=/tmp/haeuser.cjs --log-level=error && node /tmp/haeuser.cjs'
+run haeuser node tests/haeuser.mjs
+# Weitblick als Landkarte (G4, seit 0.86): Überblendung, Bänder und Nadeln, Tipp fliegt hin, vier Jahreszeiten (braucht dist-town)
+for f in port land; do run weitblick_$f node tests/weitblick.mjs $f; done
+# Schilder, Knöpfe und Schrift aus Material (G5, seit 0.87): Schriften geladen, Symbole, Handschrift, Holzknöpfe, Blätter aus Pappe
+for f in port land; do for l in de en es ru; do run material_${f}_$l node tests/material.mjs $f $l; done; done
+# Der Laden aus Material (G6, seit 0.88): Holz, Backstein, Fliesen, Stahl, Birke; Preisschilder aus Papier, Kreidetafel. Regeln ohne Browser, dann alle sieben Läden
+run regeln_laden bash -c 'npx esbuild tests/laden.ts --bundle --platform=node --outfile=/tmp/laden.cjs --log-level=error && node /tmp/laden.cjs'
+for f in port land; do for l in de en; do run laden_${f}_$l node tests/laden.mjs $f $l; done; done
+# Logo und Titelbild (G8, seit 0.90): Regeln ohne Browser (Maler, Sonne, Wolke, Wortbild), dann das Hauptmenü in beiden Formaten
+run regeln_titelbild bash -c 'npx esbuild tests/titelbild.ts --bundle --platform=node --outfile=/tmp/titelbild.cjs --log-level=error && node /tmp/titelbild.cjs'
+for f in port land; do for l in de en es ru; do run titel_${f}_$l node tests/titel.mjs $f $l; done; done
+# Neues Logo überall (seit 0.91): Teile des Titelbilds als große Bilder für App-Symbol, Startbild, Feature-Grafik und Web-App-Symbole
+run teile node tests/teile.mjs
+# Flüssiger (seit 0.92): gemerkte Formen malen dasselbe Bild wie Phasers eigener Weg, Texte und Bilder gehen nur bei Änderungen in die Grafikkarte
+run tempo_port node tests/tempo.mjs port
+run tempo_land node tests/tempo.mjs land
+run tempo_handy node tests/tempo.mjs port handy
+# Belohnungen (seit 0.93): Münzen fliegen in die Kasse, dann zählt sie hoch
+run belohnung_port node tests/belohnung.mjs port
+run belohnung_land node tests/belohnung.mjs land
+run ganz node tests/ganz.mjs
+run schrift node tests/schrift.mjs
+run regeln_story bash -c 'npx esbuild tests/story.ts --bundle --platform=node --outfile=/tmp/story.cjs --log-level=error && node /tmp/story.cjs'
+# Regeln ohne Browser (wenige Sekunden): Aufstellung auf der Karte und der neue Kreislauf (0.34).
+run regeln_layout bash -c 'npx esbuild tests/layout.ts --bundle --platform=node --outfile=/tmp/layout.cjs --log-level=error && node /tmp/layout.cjs'
+run regeln_kreis bash -c 'npx esbuild tests/kreis.ts --bundle --platform=node --outfile=/tmp/kreis.cjs --log-level=error && node /tmp/kreis.cjs'
+run regeln_kampf bash -c 'npx esbuild tests/kampf.ts --bundle --platform=node --outfile=/tmp/kampf.cjs --log-level=error && node /tmp/kampf.cjs'
+echo ALLDONE

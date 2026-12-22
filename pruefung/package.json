@@ -1,0 +1,10 @@
+{
+  "name": "milchwerk-pruefung",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Browser-Tests für Milchwerk (siehe .github/workflows/pruefung.yml)",
+  "devDependencies": {
+    "playwright-core": "^1.65.1"
+  }
+}
