@@ -4,6 +4,7 @@
 //   node lauf.mjs --schnell              kleine Auswahl quer durchs Spiel (alle Regeln ohne Browser, dazu Kernläufe auf Deutsch)
 //   node lauf.mjs --alles                alle Läufe aus tests/alle.sh
 //   node lauf.mjs --rot                  nur, was beim letzten Mal rot war
+//   node lauf.mjs --auswahl namen.txt    genau die Läufe, deren Namen in der Datei stehen (einer je Zeile)
 //   node lauf.mjs --alles --teil 3/20    der dritte von zwanzig gleich langen Teilen (für mehrere Rechner)
 //   node lauf.mjs --alles --liste        nur zeigen, was laufen würde, mit geschätzter Dauer
 //
@@ -31,7 +32,7 @@ const flag = (n) => { const i = args.indexOf(n); if (i < 0) return false; args.s
 const wert = (n, std) => { const i = args.indexOf(n); if (i < 0) return std; const v = args[i + 1]; args.splice(i, 2); return v; };
 const ALLES = flag('--alles'), SCHNELL = flag('--schnell'), ROT = flag('--rot'), LISTE = flag('--liste');
 const NEU = flag('--neu'), OHNE_QUELLE = flag('--ohne-quelle');
-const P = Number(wert('--p', 3)), TEIL = wert('--teil', '');
+const P = Number(wert('--p', 3)), TEIL = wert('--teil', ''), AUSWAHL = wert('--auswahl', '');
 const muster = args;
 
 // 1. Liste aus alle.sh: run() wird durch eine Ausgabe ersetzt, alles andere (Schleifen, Vorgaben) läuft wie immer.
@@ -57,7 +58,8 @@ const KERN = ['neu_de', 'lang_ru', 'safe', 'menue_port_de', 'menue_land_de', 'ho
   'kampf_port_de', 'sichern_port_de', 'weg_port_de', 'laden_port_de', 'material_land_de', 'titel_port_de', 'sammlung_port_de'];
 const alt = fs.existsSync(MERK) ? JSON.parse(fs.readFileSync(MERK, 'utf8')) : {};
 let wahl = alle;
-if (ROT) wahl = wahl.filter((l) => alt[l.name] && alt[l.name].stand !== 'grün');
+if (AUSWAHL) { const n = new Set(fs.readFileSync(AUSWAHL, 'utf8').split(/\s+/).filter(Boolean)); wahl = wahl.filter((l) => n.has(l.name)); }
+else if (ROT) wahl = wahl.filter((l) => alt[l.name] && alt[l.name].stand !== 'grün');
 else if (SCHNELL) wahl = wahl.filter((l) => regeln(l) || KERN.includes(l.name) || muster.some((m) => new RegExp(m).test(l.name)));
 else if (!ALLES) wahl = muster.length ? wahl.filter((l) => muster.some((m) => new RegExp(m).test(l.name))) : [];
 if (OHNE_QUELLE) wahl = wahl.filter((l) => !regeln(l) && !townTests.has(testdatei(l)) && !srcTests.has(testdatei(l)));
@@ -76,6 +78,7 @@ if (TEIL) {
   }
   wahl = eimer[i - 1].l;
 }
+if (!wahl.length && TEIL) { console.log('In diesem Teil ist nichts zu tun.'); process.exit(0); }
 if (!wahl.length) { console.log(ROT ? 'Nichts ist rot.' : 'Kein Lauf gewählt. Muster angeben oder --schnell, --alles, --rot.'); process.exit(ROT ? 0 : 2); }
 
 // 4. Fingerabdruck: gleicher Bau und gleiche Testdatei, schon grün? Dann nicht noch einmal.
