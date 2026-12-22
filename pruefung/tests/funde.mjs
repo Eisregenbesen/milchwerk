@@ -33,6 +33,8 @@ const active = () => p.evaluate(() => window.__game.scene.getScenes(true).map((s
 const seed = async (s, url = URL0) => { await p.evaluate(([k, s]) => { localStorage.clear(); localStorage.setItem(k, JSON.stringify(s)); }, [KEY, s]); await p.goto(url); await p.waitForTimeout(1400); };
 const waitFor = async (fn, ms = 4000) => { const t0 = Date.now(); let v; while (Date.now() - t0 < ms) { v = await fn(); if (v) return v; await p.waitForTimeout(150); } return v; };
 const fd = (de, ...a) => p.evaluate(([de, a]) => window.__funde.fdt(de, ...a), [de, a]);
+/** Die Zeile mit dem Stand. Dahinter steht seit dem Sammeln, was das volle Blatt bringt. */
+const stand = (tx, zeile) => tx.some((t) => t === zeile || t.startsWith(`${zeile} · `));
 const funde = () => p.evaluate(() => JSON.parse(JSON.stringify(window.__save().funde)));
 const stored = () => p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
 const F = (code) => p.evaluate(`(() => { const F = window.__funde; const f = window.__save().funde; ${code} })()`);
@@ -112,6 +114,8 @@ const shop = (o) => ({ day: 20, stars: 30, seen: 15, taler: 5000, upgrades: { h_
 const oldSave = () => ({
   v: 3, mode: 'dorf', shops: { hof: shop({}) }, stadt: 50000, know: 15, news: 15, miles: ['hof-sterne'], started: true, sahne: 5, sahneSpent: 0, perks: {},
   erfolge: [], tutDone: true, won: false, marktOpen: true, hubSeen: true, music: 0, sound: 0, lang: L, ...shop({ stars: 12, day: 6, level: 3 }),
+  // Der Lohn für das volle Blatt „Alle Milchdiebe“ (seit dem Sammeln) ist schon da, sonst käme beim Laden erst seine Tafel.
+  sammeln: { blatt: ['gegner-dieb'] },
   city: { built: { kuhweide: 1, wachhaus: 1, bauernhaus: 3 }, lots: Array.from({ length: 38 }, (_, i) => ['kuhweide', 'wachhaus', 'bauernhaus', 'bauernhaus', 'bauernhaus'][i] ?? null), goals: [true], feste: [], kampf: { seen: true, best: 23, stage: 24, daily: { day: '2026-12-13', stage: 20, who: 3, done: true } } },
   story: { prolog: 'gesehen', later: 0, moments: MOMENTS, notes: [], cards: ['k1', 'k2'], handover: 99 },
 });
@@ -149,7 +153,7 @@ let tiles = await ids('ware:');
 check(JSON.stringify(tiles) === JSON.stringify(hofW), 'Waren-Seite öffnet den ersten Laden mit Neuem (Hofladen), neun Kacheln', tiles);
 let tx = await bookTexts(SC);
 check(tx.filter((t) => t === neuWord).length === 9, 'neunmal „Neu!“', tx.filter((t) => t === neuWord).length);
-check(tx.includes(await fd('Entdeckt: {0} von {1}', 16, 70)), 'Zähler „Entdeckt: 16 von 70“');
+check(stand(tx, await fd('Entdeckt: {0} von {1}', 16, 70)), 'Zähler „Entdeckt: 16 von 70“');
 const hofName = await F(`return F.tr('Hofladen');`);
 check(tx.some((t) => t.includes(hofName) && t.includes('9/9')), 'Kopf: Hofladen 9/9', tx.slice(0, 8));
 let mis = await misfits(SC);
@@ -272,7 +276,7 @@ const SC2 = await sceneKey();
 let foes = await ids('gegner:');
 check(JSON.stringify(foes) === JSON.stringify(['maus', 'kraehe', 'waschbaer', 'fuchs', 'wespe', 'schimmel']), 'Gegner-Seite öffnet die Milchdiebe (sechs)', foes);
 tx = await bookTexts(SC2);
-check(tx.filter((t) => t === neuWord).length === 6 && tx.includes(await fd('Getroffen: {0} von {1}', 9, 17)), 'sechsmal „Neu!“, Zähler „Getroffen: 9 von 17“', tx.filter((t) => t === neuWord).length);
+check(tx.filter((t) => t === neuWord).length === 6 && stand(tx, await fd('Getroffen: {0} von {1}', 9, 17)), 'sechsmal „Neu!“, Zähler „Getroffen: 9 von 17“', tx.filter((t) => t === neuWord).length);
 mis = await misfits(SC2);
 check(mis.length === 0, 'Milchdiebe: alles passt', mis);
 await shot('6diebe');
@@ -383,7 +387,7 @@ await tap(await hit('seite:waren'), 700);
 tiles = await ids('ware:');
 tx = await bookTexts('Game');
 check(JSON.stringify(tiles) === JSON.stringify(dorfW) && tx.filter((t) => t === neuWord).length === fu.waren.length, 'Waren-Seite zeigt den Dorfladen, „Neu!“ an jeder entdeckten Ware', [tx.filter((t) => t === neuWord).length, fu.waren.length]);
-check(tx.includes(await fd('Entdeckt: {0} von {1}', fu.waren.length, 70)), 'Zähler stimmt');
+check(stand(tx, await fd('Entdeckt: {0} von {1}', fu.waren.length, 70)), 'Zähler stimmt');
 mis = await misfits('Game');
 check(mis.length === 0, 'Notizbuch im Laden: alles passt', mis);
 await shot('11laden');
@@ -435,7 +439,7 @@ check(!bt.some((t) => t.includes(preG)) && (await funde()).gegner.length === 2, 
 await p.waitForFunction(() => !window.__game.scene.getScene('Battle').busy, null, { timeout: 30000 }).catch(() => console.log('KAMPF NOT FOUND'));
 await openBook('Battle', { tab: 2, seite: 'gegner' });
 tx = await bookTexts('Battle');
-check(JSON.stringify(await ids('gegner:')) === JSON.stringify(['maus', 'kraehe', 'waschbaer', 'fuchs', 'wespe', 'schimmel']) && tx.filter((t) => t === neuWord).length === 1 && tx.includes(await fd('Getroffen: {0} von {1}', 2, 17)), 'Notizbuch in der Wache: Naschmaus neu, „Getroffen: 2 von 17“', tx.filter((t) => t === neuWord).length);
+check(JSON.stringify(await ids('gegner:')) === JSON.stringify(['maus', 'kraehe', 'waschbaer', 'fuchs', 'wespe', 'schimmel']) && tx.filter((t) => t === neuWord).length === 1 && stand(tx, await fd('Getroffen: {0} von {1}', 2, 17)), 'Notizbuch in der Wache: Naschmaus neu, „Getroffen: 2 von 17“', tx.filter((t) => t === neuWord).length);
 check((await misfits('Battle')).length === 0, 'Notizbuch in der Wache: alles passt', await misfits('Battle'));
 await shot('14wache');
 await tap(await hit('gruppe:tag'), 600);

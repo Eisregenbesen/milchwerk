@@ -22,6 +22,8 @@ const v3 = (o) => ({ v: 3, mode: 'hof', shops: {}, stadt: 0, know: 3, news: 3, m
 // Die Stadt ist offen (Hofladen geschafft): Das Geschenk kommt in die Bau-Leiste.
 const town = (o = {}) => v3({
   stadt: 5000, mode: 'dorf', know: 15, news: 15, shops: { hof: shop({ stars: 30 }) }, miles: ['hof-sterne', 'dorf-sterne'], ...shop({ stars: 30 }),
+  // Der Lohn für das volle Blatt „Alle Milchdiebe“ (seit dem Sammeln) ist schon da, sonst käme beim Laden erst seine Tafel.
+  sammeln: { blatt: ['gegner-dieb'] },
   city: { goals: [true, true, false, false, false, false, false], built: { bauernhaus: 4, wachhaus: 1, kuhweide: 1, baeckerei: 1 }, kampf: { best: 12, stage: 13, seen: true } },
   ...o,
 });
@@ -146,6 +148,8 @@ check(bt.scene === 'Menu' && bt.x > 0 && bt.x < VW && bt.y > 0 && bt.y < VH, 'Ti
 check((await s.count('Menu', 'fest_bulb')) >= 15 && (await s.count('Menu', 'fest_flake')) >= 8, 'Titelbild: Lichterketten am Brett und Schnee am Himmel', `${await s.count('Menu', 'fest_bulb')} Lichter, ${await s.count('Menu', 'fest_flake')} Flocken`);
 let tx = await s.texts('Menu');
 check(tx.includes('0/4') && tx.includes('!'), 'Am Knopf: 0/4 und ein roter Punkt für Neues');
+// Das Päckchen vom Sammeln hat hier auch einen roten Punkt: Es zählt, dass nach dem Anschauen einer weniger da ist.
+const rot = tx.filter((x) => x === '!').length;
 await s.shot('1_titel');
 await s.tap(bt); await p.waitForTimeout(700);
 let pn = await s.panel();
@@ -161,7 +165,7 @@ pn = await s.panel();
 let sv = await s.sv();
 check(!pn.open && sv.fest && sv.fest.seen === 'advent-2026', 'Escape schließt die Tafel, der rote Punkt ist gesehen (gespeichert)', JSON.stringify(sv.fest));
 tx = await s.texts('Menu');
-check(tx.includes('0/4') && !tx.includes('!') && (await s.active()) === 'Menu', 'Danach: Knopf ohne roten Punkt, das Titelbild bleibt', await s.active());
+check(tx.includes('0/4') && tx.filter((x) => x === '!').length === rot - 1 && (await s.active()) === 'Menu', 'Danach: Knopf ohne roten Punkt, das Titelbild bleibt', await s.active());
 // Drehen: Knopf und Tafel auch im anderen Format
 await p.setViewportSize({ width: VH, height: VW }); await p.waitForTimeout(1600);
 bt = await s.btn();

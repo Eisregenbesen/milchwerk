@@ -39,6 +39,8 @@ const HOUR = 3600000;
 // Gespielt wird im Dorfladen, der Hofladen hat eine Filialleitung (Kasse vor einer Stunde geleert), die Wache steht.
 const town = (o = {}) => v3({
   stadt: 5000, mode: 'dorf', shops: { hof: shop({ tillAt: MON - HOUR }) }, miles: ['hof-sterne', 'dorf-sterne'], lastAt: MON - 60000,
+  // Der Lohn für das volle Blatt „Alle Milchdiebe“ (seit dem Sammeln) ist schon da, sonst käme beim Laden erst seine Tafel.
+  sammeln: { blatt: ['gegner-dieb'] },
   city: {
     goals: [true, true, false, false, false, false, false], rampAt: MON,
     built: { bauernhaus: 4, wachhaus: 1, kuhweide: 1, baeckerei: 1 }, stock: { rohmilch: 6, brot: 6 }, made: { kuhweide: 0, baeckerei: 0 }, firstOrders: 3,

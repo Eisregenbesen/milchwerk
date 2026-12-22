@@ -22,6 +22,8 @@ const v3 = (o) => ({ v: 3, mode: 'hof', shops: {}, stadt: 0, know: 3, news: 3, m
 // Die Stadt ist offen (Hofladen geschafft): Das Geschenk kommt in die Bau-Leiste.
 const town = (o = {}) => v3({
   stadt: 5000, mode: 'dorf', know: 15, news: 15, shops: { hof: shop({ stars: 30 }) }, miles: ['hof-sterne', 'dorf-sterne'], ...shop({ stars: 30 }),
+  // Der Lohn für das volle Blatt „Alle Milchdiebe“ (seit dem Sammeln) ist schon da, sonst käme beim Laden erst seine Tafel.
+  sammeln: { blatt: ['gegner-dieb'] },
   city: { goals: [true, true, false, false, false, false, false], built: { bauernhaus: 4, wachhaus: 1, kuhweide: 1, baeckerei: 1 }, kampf: { best: 12, stage: 13, seen: true } },
   ...o,
 });

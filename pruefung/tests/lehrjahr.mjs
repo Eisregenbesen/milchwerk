@@ -183,7 +183,7 @@ await p.evaluate(() => window.__game.scene.getScenes(true).find((s) => s.scene.k
 await p.waitForTimeout(1500);
 await press('Game', T.shift);
 await p.waitForTimeout(400);
-const ALL = ['ereignis', 'doppel', 'angebot', 'eil', 'gross', 'noergler', 'schnapper', 'stamm', 'vor', 'pfand', 'kuehl', 'mittag', 'kontrolle', 'ordnung', 'joghurt', 'sortierer-greift'];
+const ALL = ['khelfer', 'ereignis', 'doppel', 'angebot', 'eil', 'gross', 'noergler', 'schnapper', 'stamm', 'vor', 'pfand', 'kuehl', 'mittag', 'kontrolle', 'ordnung', 'joghurt', 'sortierer-greift'];
 const got = [];
 const force = (id) => p.evaluate((id) => {
   const s = window.__game.scene.getScene('Game');
@@ -222,7 +222,7 @@ while (got.length < ALL.length && rounds++ < 80) {
   g = await G();
   if (!g.active) { check(false, 'Spieltag endete vor allen Momenten', await active()); break; }
   if (!g.talk) {
-    const todo = ALL.find((id) => !got.includes(id) && !['ereignis', 'doppel', 'angebot'].includes(id));
+    const todo = ALL.find((id) => !got.includes(id) && !['khelfer', 'ereignis', 'doppel', 'angebot'].includes(id));
     if (!todo) { await p.waitForTimeout(300); continue; }
     // Damit der Tag nicht vorher endet: Uhr zurückdrehen.
     await p.evaluate(() => { const s = window.__game.scene.getScene('Game'); if (s.timeLeft < 50) s.timeLeft = 80; });
@@ -289,7 +289,7 @@ for (const id of ['eil', 'mittag', 'pfand']) {
 }
 
 // ---------- 3. Jacki im Fenster, Graf Schimmel, Drehen mitten in einer Blase ----------
-await seed(v3({ day: 6, stars: 4, seen: 3, know: 3, news: 3, level: 1, xp: 200, story: STORY(['tag1', 'kauf', 'helfer', 'sortierer', 'ordnung']) }));
+await seed(v3({ day: 6, stars: 4, seen: 3, know: 3, news: 3, level: 1, xp: 200, story: STORY(['tag1', 'kauf', 'helfer', 'sortierer', 'ordnung', 'khelfer']) }));
 await p.evaluate(() => window.__game.scene.getScene('Menu').scene.start('Game'));
 await p.waitForTimeout(1500);
 await press('Game', T.shift);
@@ -335,7 +335,7 @@ await p.waitForTimeout(1200);
 
 // ---------- 4. Erster Helfer und erster Sortierer im Laden ----------
 const shopState = () => p.evaluate(() => { const s = window.__game.scene.getScene('Shop'); const b = window.__story.bubbles().find((x) => x.scene === s); return { tab: s.tab, coach: s.coachOn, spots: s.spots, b: b && { target: b.target, text: b.text.text } }; });
-await seed(v3({ day: 6, stars: 4, seen: 3, know: 3, news: 3, level: 1, xp: 200, taler: 2000, story: STORY(['tag1', 'kauf']) }));
+await seed(v3({ day: 6, stars: 4, seen: 3, know: 3, news: 3, level: 1, xp: 200, taler: 2000, story: STORY(['tag1', 'kauf', 'khelfer']) }));
 await p.evaluate(() => window.__game.scene.getScene('Menu').scene.start('Game'));
 await p.waitForTimeout(1500);
 await press('Game', T.shift);
@@ -366,7 +366,7 @@ const st4 = await story();
 check(['helfer', 'sortierer'].every((m) => st4.moments.includes(m)), 'Helfer und Sortierer gemerkt', st4.moments);
 
 // ---------- 5. Morgentafel: kurz, mit `?titel` die alte ----------
-const panelSeed = v3({ day: 4, stars: 4, seen: 3, know: 3, news: 2, level: 1, xp: 200, story: STORY(['tag1', 'kauf']) });
+const panelSeed = v3({ day: 4, stars: 4, seen: 3, know: 3, news: 2, level: 1, xp: 200, story: STORY(['tag1', 'kauf', 'khelfer']) });
 await seed(panelSeed);
 await p.evaluate(() => window.__game.scene.getScene('Menu').scene.start('Game'));
 await p.waitForTimeout(1500);

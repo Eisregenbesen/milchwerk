@@ -13,6 +13,7 @@
 // Die Regeln ohne Browser prüft tests/kundschaft.ts.
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
 import { mkdirSync, existsSync } from 'node:fs';
+import { ganzerBon, nachFeier } from './_feier.mjs';
 const [fmt = 'port', L = 'de'] = process.argv.slice(2);
 const P = fmt === 'port';
 const VW = P ? 720 : 1280, VH = P ? 1280 : 720;
@@ -56,7 +57,8 @@ const kt = (de) => p.evaluate((de) => window.__kh.kt(de), de);
 const load = async (s, query = '') => {
   await p.evaluate(([k, s]) => { localStorage.clear(); localStorage.setItem(k, JSON.stringify(s)); }, [KEY, s]);
   await p.goto('about:blank'); await p.goto(URL0 + query);
-  await p.waitForFunction(() => !!window.__game && window.__game.scene.scenes.length > 3, null, { timeout: 20000 });
+  // Seit 0.98 baut die Boot-Szene in Stücken auf: Warten, bis eine richtige Szene steht
+  await p.waitForFunction(() => !!window.__game && window.__game.scene.getScenes(true).some((s) => ['Map', 'Menu', 'Prolog'].includes(s.scene.key)), null, { timeout: 60000 });
   await p.waitForTimeout(700);
 };
 const startDay = async () => {
@@ -239,7 +241,8 @@ await p.waitForFunction(() => window.__game.scene.isActive('Shop'), null, { time
 await p.waitForTimeout(1500);
 const ende = await p.evaluate(() => JSON.parse(JSON.stringify(window.__kh.state())));
 check(ende.benutzt === 2 && ende.erspielt === 1 && ende.n.uhr + ende.n.hanne + ende.n.regen === 7, 'Feierabend mit drei Sternen: zwei benutzt, einer neu', ende);
-const bon = await p.evaluate(() => { const out = []; const walk = (o) => { if (o.type === 'Text' && o.visible) out.push(o.text); if (o.list) o.list.forEach(walk); }; window.__game.scene.getScene('Shop').children.list.forEach(walk); return out; });
+await nachFeier(p);
+const bon = await ganzerBon(p);
 check(bon.includes(await kt('Kleine Helfer dazu')) && bon.includes(await kt('Kleine Helfer benutzt')), 'Beides steht auf dem Bon', bon.slice(0, 40));
 await shot('bon');
 

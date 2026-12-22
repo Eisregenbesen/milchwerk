@@ -31,6 +31,8 @@ const v3 = (o) => ({ v: 3, mode: 'hof', shops: {}, stadt: 0, know: 15, news: 15,
 // Gespielt wird im Dorfladen, die Stadt ist offen: Die Karte ist das Hauptmenü.
 const town = (o = {}) => v3({
   stadt: 5000, mode: 'dorf', shops: { hof: shop({}) }, miles: ['hof-sterne', 'dorf-sterne'], ...shop({ stars: 40 }),
+  // Der Lohn für volle Album-Blätter (seit dem Sammeln) ist schon da, sonst käme beim Laden erst seine Tafel.
+  sammeln: { blatt: ['kunden', 'herzen', ...['hof', 'dorf', 'markt', 'bio', 'gross', 'feinkost', 'bahnhof', 'stadt'].map((x) => `waren-${x}`), 'gegner-dieb', 'gegner-boss', 'gegner-tag', 'tiere-stadt', 'tiere-laden', 'geschenke'] },
   city: { goals: [true, true, false, false, false, false, false], built: { bauernhaus: 4, wachhaus: 1, kuhweide: 1, baeckerei: 1 }, kampf: { best: 12, stage: 13, seen: true } },
   ...o,
 });
