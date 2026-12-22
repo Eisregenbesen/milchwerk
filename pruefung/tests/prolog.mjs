@@ -259,7 +259,7 @@ check(JSON.stringify(await active()) === '["Map"]', 'Nach dem Ansehen zurück au
 
 // ---------- 7. Notizbuch aus Titelbild und Pause ----------
 // Alle Jacki-Momente gesehen (seit 0.54), damit keine Blase im Spieltag die Pause verhindert.
-await seed({ ...old, story: { prolog: 'gesehen', later: 0, moments: ['tag1', 'kauf', 'helfer', 'sortierer', 'sortierer-greift', 'ordnung', 'eil', 'joghurt', 'gross', 'ereignis', 'noergler', 'schnapper', 'stamm', 'pfand', 'kuehl', 'mittag', 'angebot', 'vor', 'kontrolle', 'doppel'], notes: ['grundlagen'], cards: [], handover: 0 } });
+await seed({ ...old, story: { prolog: 'gesehen', later: 0, moments: ['tag1', 'kauf', 'helfer', 'sortierer', 'sortierer-greift', 'ordnung', 'eil', 'joghurt', 'gross', 'ereignis', 'khelfer', 'noergler', 'schnapper', 'stamm', 'pfand', 'kuehl', 'mittag', 'angebot', 'vor', 'kontrolle', 'doppel'], notes: ['grundlagen'], cards: [], handover: 0 } });
 check((await bubbles()).length === 0, 'Gesehener Prolog: keine Frage');
 await press('Menu', T.buch);
 await p.waitForTimeout(500);

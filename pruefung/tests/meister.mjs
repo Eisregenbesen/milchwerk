@@ -92,7 +92,7 @@ const startShift = async (ms = 700) => {
 const gameReady = () => waitFor(() => p.evaluate(() => window.__game.scene.isActive('Game') && window.__game.scene.getScene('Game').startOpen > 0), 8000);
 const G = 'window.__game.scene.getScene("Game")';
 
-const MOMENTS = ['tag1', 'kauf', 'helfer', 'sortierer', 'sortierer-greift', 'ordnung', 'eil', 'joghurt', 'gross', 'ereignis', 'noergler', 'schnapper', 'stamm', 'pfand', 'kuehl', 'mittag', 'angebot', 'vor', 'kontrolle', 'doppel', 'wunsch', 'wache'];
+const MOMENTS = ['tag1', 'kauf', 'helfer', 'sortierer', 'sortierer-greift', 'ordnung', 'eil', 'joghurt', 'gross', 'ereignis', 'khelfer', 'noergler', 'schnapper', 'stamm', 'pfand', 'kuehl', 'mittag', 'angebot', 'vor', 'kontrolle', 'doppel', 'wunsch', 'wache'];
 const story = { prolog: 'gesehen', later: 0, moments: MOMENTS, notes: [], cards: ['k1'], handover: 99 };
 const shop = (o) => ({ day: 20, stars: 30, seen: 15, taler: 5000, upgrades: { h_leitung: 1 }, stock: {}, eventDay: 0, eventId: '', regular: null, streak: 0, totalEarned: 0, xp: 0, level: 0, newSorts: [], tillAt: Date.now(), friends: {}, wishSeen: true, ...o });
 /** Stand von vor den Meisterprüfungen: Hofladen und Dorfladen geschafft, im Dorfladen ein Sortierer an der Milch. */

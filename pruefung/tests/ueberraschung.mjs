@@ -25,7 +25,7 @@ const check = (ok, what, info = '') => { console.log(ok ? 'ok    ' : 'FEHLER', w
 const URL0 = process.env.URL || 'file:///home/user/milchwerk/dist-single/index.html';
 const KEY = 'milchwerk-save-v2';
 const S = `window.__game.scene.getScene('Game')`;
-const STORY = { prolog: 'gesehen', later: 0, moments: ['tag1', 'kauf', 'helfer', 'sortierer', 'sortierer-greift', 'ordnung', 'eil', 'joghurt', 'gross', 'ereignis', 'noergler', 'schnapper', 'stamm', 'pfand', 'kuehl', 'mittag', 'angebot', 'vor', 'kontrolle', 'doppel'], notes: [], cards: [], handover: 99 };
+const STORY = { prolog: 'gesehen', later: 0, moments: ['tag1', 'kauf', 'helfer', 'sortierer', 'sortierer-greift', 'ordnung', 'eil', 'joghurt', 'gross', 'ereignis', 'khelfer', 'noergler', 'schnapper', 'stamm', 'pfand', 'kuehl', 'mittag', 'angebot', 'vor', 'kontrolle', 'doppel'], notes: [], cards: [], handover: 99 };
 const full = [8, 8, 9, 9];
 const STOCK = { vollmilch: full, kakao: full, joghurt: full, fettarm: full, erdbeer: full, butter: full, hafer: full };
 const shop = (o) => ({ day: 8, stars: 14, seen: 15, taler: 300, upgrades: { regal: 1 }, stock: STOCK, eventDay: 8, eventId: 'markt', regular: null, streak: 0, totalEarned: 0, xp: 0, level: 4, newSorts: [], tillAt: 0, friends: {}, wishSeen: true, ...o });

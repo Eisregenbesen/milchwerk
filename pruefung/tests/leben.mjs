@@ -79,7 +79,7 @@ const outsideBook = (scene) => p.evaluate((sc) => {
 const place = (id) => p.evaluate(`(() => { const m = ${M}; const l = window.__town.layout; const i = l.stock.findIndex((x) => x.id === '${id}'); if (i < 0) return null; m.pick = { kind: 'buy', id: '${id}' }; const f = m.probeBuild().free; m.pick = null; if (!f) return null; l.stock.splice(i, 1); l.placed.push({ uid: l.uid++, id: '${id}', c: f.c, r: f.r, level: 1 }); m.layoutChanged(); return f; })()`);
 const look = (wx, wy, z) => p.evaluate(`(() => { const m = ${M}; m.vel = { x: 0, y: 0 }; m.setView(${wx}, ${wy}, ${z}); })()`).then(() => p.waitForTimeout(350));
 
-const MOMENTS = ['tag1', 'kauf', 'helfer', 'sortierer', 'sortierer-greift', 'ordnung', 'eil', 'joghurt', 'gross', 'ereignis', 'noergler', 'schnapper', 'stamm', 'pfand', 'kuehl', 'mittag', 'angebot', 'vor', 'kontrolle', 'doppel'];
+const MOMENTS = ['tag1', 'kauf', 'helfer', 'sortierer', 'sortierer-greift', 'ordnung', 'eil', 'joghurt', 'gross', 'ereignis', 'khelfer', 'noergler', 'schnapper', 'stamm', 'pfand', 'kuehl', 'mittag', 'angebot', 'vor', 'kontrolle', 'doppel'];
 const story = { prolog: 'gesehen', later: 0, moments: MOMENTS, notes: ['grundlagen'], cards: [], handover: 99 };
 const shop = (o) => ({ day: 1, stars: 30, seen: 15, taler: 0, upgrades: { h_leitung: 1 }, stock: {}, eventDay: 0, eventId: '', regular: null, streak: 0, totalEarned: 0, xp: 0, level: 0, newSorts: [], tillAt: Date.now(), ...o });
 const DEKO = { gartenzaun: 1, sitzbank: 1, baum: 5, laterne: 1, beet: 1 };

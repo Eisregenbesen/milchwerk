@@ -23,7 +23,7 @@ const KEY = 'milchwerk-save-v2';
 const M = `window.__game.scene.getScene('Map')`;
 const G = `window.__game.scene.getScene('Game')`;
 const shop = (o) => ({ day: 12, stars: 30, seen: 15, taler: 900, upgrades: { h_leitung: 1 }, stock: {}, eventDay: 0, eventId: '', regular: null, streak: 0, totalEarned: 0, xp: 0, level: 0, newSorts: [], tillAt: MON, friends: {}, wishSeen: true, ...o });
-const STORY = { prolog: 'gesehen', later: 0, moments: ['tag1', 'kauf', 'helfer', 'sortierer', 'sortierer-greift', 'ordnung', 'eil', 'joghurt', 'gross', 'ereignis', 'noergler', 'schnapper', 'stamm', 'pfand', 'kuehl', 'mittag', 'angebot', 'vor', 'kontrolle', 'doppel', 'wache', 'open-dorf'], notes: [], cards: [], handover: 99 };
+const STORY = { prolog: 'gesehen', later: 0, moments: ['tag1', 'kauf', 'helfer', 'sortierer', 'sortierer-greift', 'ordnung', 'eil', 'joghurt', 'gross', 'ereignis', 'khelfer', 'noergler', 'schnapper', 'stamm', 'pfand', 'kuehl', 'mittag', 'angebot', 'vor', 'kontrolle', 'doppel', 'wache', 'open-dorf'], notes: [], cards: [], handover: 99 };
 // Album: Juna (11) hat 45 Besuche (zweites und drittes Herz), Opa Gustav (7) 12 (zweites Herz), Hanne (1) 4 (erstes Herz).
 const ALBUM = { n: [0, 4, 0, 0, 0, 0, 0, 12, 0, 0, 0, 45], seen: [0, 1, 0, 0, 0, 0, 0, 2, 0, 0, 0, 3] };
 const TAGE = 30;

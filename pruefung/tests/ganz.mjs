@@ -10,7 +10,7 @@ const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args
 const fails = [];
 const check = (ok, what, info = '') => { console.log(ok ? 'ok    ' : 'FEHLER', what, typeof info === 'string' ? info : JSON.stringify(info)); if (!ok) fails.push(what); };
 const shop = (o) => ({ day: 1, stars: 30, seen: 15, taler: 0, upgrades: { h_leitung: 1 }, stock: {}, eventDay: 0, eventId: '', regular: null, streak: 0, totalEarned: 0, xp: 0, level: 0, newSorts: [], tillAt: Date.now(), ...o });
-const STORY = { prolog: 'gesehen', later: 0, moments: ['tag1', 'kauf', 'helfer', 'sortierer', 'sortierer-greift', 'ordnung', 'eil', 'joghurt', 'gross', 'ereignis', 'noergler', 'schnapper', 'stamm', 'pfand', 'kuehl', 'mittag', 'angebot', 'vor', 'kontrolle', 'doppel', 'wache'], notes: [], cards: [], handover: 99 };
+const STORY = { prolog: 'gesehen', later: 0, moments: ['tag1', 'kauf', 'helfer', 'sortierer', 'sortierer-greift', 'ordnung', 'eil', 'joghurt', 'gross', 'ereignis', 'noergler', 'schnapper', 'stamm', 'pfand', 'kuehl', 'mittag', 'angebot', 'vor', 'kontrolle', 'doppel', 'wache', 'khelfer'], notes: [], cards: [], handover: 99 };
 const city = { goals: Array.from({ length: 7 }, (_, i) => i < 2), shipped: ['hof', 'dorf', 'markt'], rankMin: 0, feste: [], built: { kuhweide: 2, baeckerei: 1, bauernhaus: 3, reihenhaus: 2, brunnen: 1, wachhaus: 1 },
   lots: ['kuhweide', 'bauernhaus', 'bauernhaus', 'kuhweide', 'baeckerei', 'reihenhaus', 'bauernhaus', 'brunnen', 'reihenhaus', 'wachhaus'], made: {}, stock: { rohmilch: 20 }, ruf: { level: 2, xp: 0 }, firstOrders: 3, orders: [],
   tally: { orders: 5, ordersWith: {}, delivered: {}, made: {}, rush: 0 }, rush: {}, fresh: {}, crew: {}, crewOff: [], works: {}, wishes: [], wishId: 901 };
@@ -51,7 +51,7 @@ for (const g of GERAETE) {
     return { W, H, oben: r.top, unten: innerHeight - r.bottom, n: kn.length, raus, doppelt, tief: Math.max(0, ...kn.map((k) => k.y1)) / H };
   }, key);
   const soll = Math.min(1600, Math.max(1280, Math.round((720 * VH) / VW / 2) * 2));
-  const szenen = [['Map', { quiet: true }], ['Shop', TAG], ['Shop', { ...TAG, visit: true, stars: 0 }, 'Laden von der Karte'], ['Bauhof', { back: 'Map' }], ['Battle'], ['Menu'], ['Sahne'], ['Tages'], ['Prolog', {}]];
+  const szenen = [['Map', { quiet: true }], ['Shop', TAG], ['Shop', { ...TAG, visit: true, stars: 0 }, 'Laden von der Karte'], ['Bauhof', { back: 'Map' }], ['Battle'], ['Menu'], ['Sahne'], ['Raetsel', {}, 'Aufräum-Rätsel Übersicht'], ['Raetsel', { nr: 1 }, 'Aufräum-Rätsel'], ['Tages'], ['Prolog', {}]];
   for (const [key, data, name = key] of szenen) {
     await go(key, data);
     if (key === 'Battle') await p.evaluate(() => window.__game.scene.getScene('Battle').closeSheet?.());

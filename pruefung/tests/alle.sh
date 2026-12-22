@@ -173,6 +173,9 @@ for f in port land; do for l in de en es ru; do run sehen_${f}_$l node tests/seh
 # Version 0.75: Überraschungen im Laden (Idee 3): bunte Tage, Besuch aus der Geschichte, Graf Schimmel verkleidet (feste Uhr Mitte November)
 for f in port land; do for l in de en es ru; do run ueberraschung_${f}_$l node tests/ueberraschung.mjs $f $l; done; done
 run regeln_ueberraschung bash -c 'npx esbuild tests/ueberraschung.ts --bundle --platform=node --outfile=/tmp/ueberraschung.cjs --log-level=error && node /tmp/ueberraschung.cjs'
+# Kundschaft geht mit Tüte heim, kleine Helfer zum Antippen
+for f in port land; do for l in de en es ru; do run kundschaft_${f}_$l node tests/kundschaft.mjs $f $l; done; done
+run regeln_kundschaft bash -c 'npx esbuild tests/kundschaft.ts --bundle --platform=node --outfile=/tmp/kundschaft.cjs --log-level=error && node /tmp/kundschaft.cjs'
 # Mehr Klang (Idee 8 nach 0.77): Umgebung auf der Karte, Regler „Umgebung“, zweites Lied je Ort; mit de zusätzlich offline gerechnet
 for f in port land; do for l in de en es ru; do TMO=900 run klang_${f}_$l node tests/klang.mjs $f $l; done; done
 run regeln_klang bash -c 'npx esbuild tests/klang.ts --bundle --platform=node --outfile=/tmp/klang.cjs --log-level=error && node /tmp/klang.cjs'
@@ -222,4 +225,7 @@ run regeln_story bash -c 'npx esbuild tests/story.ts --bundle --platform=node --
 run regeln_layout bash -c 'npx esbuild tests/layout.ts --bundle --platform=node --outfile=/tmp/layout.cjs --log-level=error && node /tmp/layout.cjs'
 run regeln_kreis bash -c 'npx esbuild tests/kreis.ts --bundle --platform=node --outfile=/tmp/kreis.cjs --log-level=error && node /tmp/kreis.cjs'
 run regeln_kampf bash -c 'npx esbuild tests/kampf.ts --bundle --platform=node --outfile=/tmp/kampf.cjs --log-level=error && node /tmp/kampf.cjs'
+# Aufräum-Rätsel ohne Uhr (Idee 10 nach 0.91)
+for f in port land; do for l in de en es ru; do run raetsel_${f}_$l node tests/raetsel.mjs $f $l; done; done
+run regeln_raetsel bash -c 'npx esbuild tests/raetsel.ts --bundle --platform=node --outfile=/tmp/raetsel.cjs --log-level=error && node /tmp/raetsel.cjs'
 echo ALLDONE

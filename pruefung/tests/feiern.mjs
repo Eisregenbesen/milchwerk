@@ -27,7 +27,7 @@ const KEY = 'milchwerk-save-v2';
 const G = (f, ...a) => p.evaluate(f, ...a);
 const shot = (n) => p.screenshot({ path: `/tmp/t/${tag}_${n}.png` });
 const wait = (fn, arg = null, ms = 15000) => p.waitForFunction(fn, arg, { timeout: ms, polling: 30 }).then(() => true, () => false);
-const MOMENTS = ['tag1', 'kauf', 'helfer', 'sortierer', 'sortierer-greift', 'ordnung', 'eil', 'joghurt', 'gross', 'ereignis', 'noergler', 'schnapper', 'stamm', 'pfand', 'kuehl', 'mittag', 'angebot', 'vor', 'kontrolle', 'doppel', 'wache'];
+const MOMENTS = ['tag1', 'kauf', 'helfer', 'sortierer', 'sortierer-greift', 'ordnung', 'eil', 'joghurt', 'gross', 'ereignis', 'noergler', 'schnapper', 'stamm', 'pfand', 'kuehl', 'mittag', 'angebot', 'vor', 'kontrolle', 'doppel', 'wache', 'khelfer'];
 const base = { v: 3, mode: 'hof', day: 5, stars: 6, seen: 3, taler: 300, stadt: 60, started: true, tutDone: true, sahne: 0, erfolge: [], lang: L, music: 0, sound: 0, upgrades: {}, stock: {}, shops: {}, zahl: { kombo: 12, besterTag: 100 },
   story: { prolog: 'gesehen', later: 0, moments: MOMENTS, notes: ['grundlagen'], cards: [], handover: 99 } };
 const seed = async (s, url = URL0) => {
