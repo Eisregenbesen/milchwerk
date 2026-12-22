@@ -10,6 +10,7 @@
 // 6. Mit `?titel` (ältere Tests) gibt es keine Kapitel.
 //   node tests/kapitel.mjs <port|land> <de|en|es|ru>     Bilder nach /tmp/t (KA<p|l>_<sprache>_*.png). Endet mit „ALLES OK“.
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
+import { nachFeier } from './_feier.mjs';
 const [fmt = 'port', L = 'de'] = process.argv.slice(2);
 const VP = fmt === 'port' ? { width: 720, height: 1280 } : { width: 1280, height: 720 };
 const tag = `KA${fmt[0]}_${L}`;
@@ -115,6 +116,7 @@ for (let i = 1; i < ORDER.length; i++) {
   check(!(await bubbles()).length, `${m}: Auf der Karte kommt noch nichts`);
   await p.evaluate((m) => window.__game.scene.getScene('Map').enter(m), m);
   await waitFor(async () => (await active()).includes('Shop'), 8000);
+await nachFeier(p);
   await waitFor(async () => (await bubbles()).length > 0, 3000);
   const runs0 = (await chapter()).runs;
   let bs = await bubbles();
@@ -278,6 +280,7 @@ await seed(beforeOpening(1), `${URL0}?titel`);
 await toMap();
 await p.evaluate(() => window.__game.scene.getScene('Map').enter('dorf'));
 await waitFor(async () => (await active()).includes('Shop'), 8000);
+await nachFeier(p);
 await p.waitForTimeout(1200);
 check(!(await bubbles()).length && !(await chapter()).scene, 'Mit ?titel: kein Gastgeber-Moment');
 await seed(big({ built: { ...BIGBUILT, milchwerk: 1 }, fest: true }, story(all)), `${URL0}?titel`);

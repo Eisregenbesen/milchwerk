@@ -12,6 +12,7 @@
 //   node tests/ueberraschung.mjs <port|land> <de|en|es|ru>   Bilder nach /tmp/t (U<p|l>_<sprache>_*.png). Endet mit „ALLES OK“.
 // Die Uhr der Seite steht auf Mitte November (kein Fest, kein Schnee im Fenster). Die Regeln prüft tests/ueberraschung.ts.
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
+import { nachFeier, ganzerBon } from './_feier.mjs';
 import { mkdirSync } from 'node:fs';
 const [fmt = 'port', L = 'de'] = process.argv.slice(2);
 const VW = fmt === 'port' ? 720 : 1280, VH = fmt === 'port' ? 1280 : 720;
@@ -98,7 +99,7 @@ const state = () => g(`return { bunt: s.bunt, want: s.buntWant, who: s.visitWho,
 const quiet = () => g(`s.orders.forEach(o => { if (o) s.closeOrder(o, 0); }); s.orderIn = 999;`);
 const finish = async () => {
   await g(`s.stats.served = Math.max(s.stats.served, 6); s.stats.soured = 0; s.items.concat(s.shelves.flatMap(sh => sh.items)).forEach(i => { i.sour = false; }); s.timeLeft = 0.05;`);
-  await p.waitForFunction(() => window.__game.scene.isActive('Shop'), null, { timeout: 20000 }).catch(() => console.log('LADEN NICHT GEFUNDEN'));
+  await nachFeier(p);
   await p.waitForTimeout(1400);
 };
 
@@ -189,7 +190,7 @@ check(after.besuch === 'hanne' && after.vs === 2 && after.earned - before.earned
 check(has(tx, await ut('Oma Hanne: Danke, Kindchen!')), 'Oma Hanne bedankt sich', tx.filter((x) => x.length > 8).slice(0, 8));
 check(after.missed === before.missed && after.hearts >= before.hearts, 'Nichts verpasst, kein Herz weg');
 await finish();
-tx = await texts('Shop');
+tx = await ganzerBon(p);
 check(has(tx, await ut('Besuch bedient')) && has(tx, await ut('Oma Hanne')), 'Bon: „Besuch bedient: Oma Hanne“', tx.slice(0, 30));
 check((await outside('Shop')).length === 0, 'Bon: alles im Bild', await outside('Shop'));
 await shot('2_hanne_bon');
@@ -261,7 +262,7 @@ tx = await texts('Game');
 check(after.vs === 3 && has(tx, await ut('Graf Schimmel ist weitergeschlichen.')), 'Unbemerkt schleicht der Graf weiter', after.vs);
 check(after.missed === before.missed && after.lost === before.lost && after.hearts === before.hearts && after.earned === before.earned, 'Unbemerkt kostet er nichts', { before, after });
 await finish();
-tx = await texts('Shop');
+tx = await ganzerBon(p);
 check(has(tx, await ut('Graf Schimmel erkannt')) && has(tx, '✓'), 'Bon: „Graf Schimmel erkannt ✓“', tx.slice(0, 30));
 check((await outside('Shop')).length === 0, 'Bon: alles im Bild', await outside('Shop'));
 await shot('4_graf_bon');

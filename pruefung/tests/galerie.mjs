@@ -22,8 +22,8 @@ for (const [w, h, t] of [[720, 1280, 'p'], [1280, 720, 'l']]) {
   await p.waitForFunction(() => window.__game && window.__game.scene.isActive('Galerie') && window.__galerie, null, { timeout: 20000 }).catch(() => console.log('GALERIE NOT FOUND'));
   await p.waitForTimeout(800);
   const n = await p.evaluate(() => window.__galerie.count());
-  want = want ?? 13;
-  check(n === want, `${t}: Galerie zeigt alle ${want} Figurenbilder (Jacki 5, Oma Hanne 2, Graf Schimmel 4 mit Käsemeister, Inspektor Pingel 2)`, String(n));
+  want = want ?? 15;
+  check(n === want, `${t}: Galerie zeigt alle ${want} Figurenbilder (Jacki 7 mit jubelt und troestet, Oma Hanne 2, Graf Schimmel 4 mit Käsemeister, Inspektor Pingel 2)`, String(n));
   const keys = await p.evaluate(() => window.__game.textures.getTextureKeys().filter((k) => k.startsWith('fig_')).length);
   check(keys >= want, `${t}: Bilder der Figuren sind gezeichnet`, String(keys));
   const size = await p.evaluate(() => { const t = window.__game.textures.get('fig_jacki_freut').source[0]; return [t.width, t.height]; });

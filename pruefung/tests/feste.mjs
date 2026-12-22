@@ -3,6 +3,7 @@
 // node tests/feste.mjs <port|land> <de|en|es|ru>   (URL= für einen anderen Build)
 // Der Kalender ist festgelegt: Die Seite sieht eine verschobene Uhr (Europe/Berlin). Die Regeln prüft tests/feste.ts ohne Browser.
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
+import { nachFeier, ganzerBon } from './_feier.mjs';
 const [fmt = 'port', L = 'de'] = process.argv.slice(2);
 const VW = fmt === 'port' ? 720 : 1280, VH = fmt === 'port' ? 1280 : 720;
 const tag = `F${fmt[0]}_${L}`;
@@ -110,7 +111,7 @@ async function dayTools(s) {
     },
     finish: async (served = 6, missed = 0) => {
       await g(`s.stats.served = ${served}; s.stats.missed = ${missed}; s.stats.soured = 0; s.items.concat(s.shelves.flatMap(sh => sh.items)).forEach(i => { i.sour = false; }); s.timeLeft = 0.05;`);
-      await p.waitForFunction(() => window.__game.scene.isActive('Shop'), null, { timeout: 20000 }).catch(() => console.log('LADEN NOT FOUND'));
+      await nachFeier(p);
       await p.waitForTimeout(900);
     },
   };
@@ -210,7 +211,7 @@ sv = await s.sv();
 const codes = (sv.stock && sv.stock[mainId]) || [];
 check(codes.length > 0 && codes.every(c => Math.floor(c / 100) % 10 === 3), 'Festware im Regal wird mit +300 gespeichert', JSON.stringify(codes));
 check(sv.fest.n.ware === 2 && sv.fest.n.kunden >= 6 && (sv.fest.n.sterne ?? 0) >= 1, 'Nach dem Tag: 2 Festware, die Bestellungen und die Sterne sind gezählt', JSON.stringify(sv.fest.n));
-tx = await s.texts('Shop');
+tx = await ganzerBon(p);
 check(tx.includes(T.sold(T.gingerbread)) && (await s.btn()).scene === 'Shop', 'Der Bon zeigt die verkaufte Festware, oben am Bon steht der Knopf', JSON.stringify(tx.filter(x => x.includes(T.gingerbread))));
 await s.shot('4_bon');
 // Am nächsten Tag liegt die Festware wieder im Regal.

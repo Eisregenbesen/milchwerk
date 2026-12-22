@@ -5,6 +5,7 @@
 // einer Blase. Erster Helfer und erster Sortierer im Laden. Mit `?titel` bleibt die alte Morgentafel und Jacki schweigt.
 //   node tests/lehrjahr.mjs <port|land> <de|en|es|ru>     Bilder nach /tmp/t (Lj<p|l>_<sprache>_*.png). Endet mit „ALLES OK“.
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
+import { nachFeier } from './_feier.mjs';
 const [fmt = 'port', L = 'de'] = process.argv.slice(2);
 const TALL = { width: 720, height: 1280 }, WIDE = { width: 1280, height: 720 };
 const VP = fmt === 'port' ? TALL : WIDE;
@@ -142,6 +143,7 @@ check((await story()).moments.includes('tag1') && (await story()).notes.includes
 // Den Tag abkürzen. Genug Taler, damit der erste Ausbau bezahlbar ist.
 await p.evaluate(`(() => { const s = ${S0}; window.__save().taler += 300; s.timeLeft = 0.3; })()`);
 await waitFor(async () => (await active()).includes('Shop'), 6000);
+await nachFeier(p);
 await p.waitForTimeout(1600);
 const sh = await p.evaluate(() => {
   const s = window.__game.scene.getScene('Shop');
@@ -340,6 +342,7 @@ await press('Game', T.shift);
 await p.waitForTimeout(300);
 await p.evaluate(() => { const s = window.__game.scene.getScene('Game'); s.timeLeft = 0.3; });
 await waitFor(async () => (await active()).includes('Shop'), 6000);
+await nachFeier(p);
 await p.waitForTimeout(800);
 let q = await shopState();
 check(q.coach === 'helfer' && q.b && q.b.target && Math.abs(q.b.target.x - q.spots['tab:helfer'].x) < 2, 'Ab 4 Sternen: Jacki zeigt auf den Reiter „Helfer“', q);

@@ -4,6 +4,7 @@
 // außerhalb des Bilds oder über einem anderen. 3. Der unterste Knopf steht im unteren Fünftel, also am Daumen. 4. Kein Fehler im Spiel.
 // Dazu ein Tipp auf „Nächster Tag“ unten im Laden: Er muss den Tag starten. Endet mit „ALLES OK“.
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
+import { nachFeier } from './_feier.mjs';
 const GERAETE = process.argv.slice(2).length ? process.argv.slice(2) : ['360x640', '360x780', '360x800', '412x915', '768x1024'];
 const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
 const fails = [];
@@ -65,6 +66,7 @@ for (const g of GERAETE) {
   // Der große Knopf unten im Laden startet den Tag
   await go('Shop', TAG);
   await p.waitForTimeout(1200);
+  await nachFeier(p);
   const at = await p.evaluate(() => { const G = window.__game; const s = G.scene.getScene('Shop'); const r = G.canvas.getBoundingClientRect(); const k = r.width / G.scale.width;
     const c = s.children.list.filter((o) => o.type === 'Container' && o.list.some((x) => x.text === 'Nächster Tag')).pop(); return c && { x: r.left + c.x * k, y: r.top + c.y * k }; });
   if (at) await p.touchscreen.tap(at.x, at.y);

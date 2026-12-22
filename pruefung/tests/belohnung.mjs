@@ -2,8 +2,9 @@
 //   node tests/belohnung.mjs <port|land>     (URL= für einen anderen Build, BILD=1 legt Bilder vom Flug nach /tmp/t)
 // 1. Spieltag: verdienen mit Flug, Reihenfolge Spielstand, Landung, Zahl; viele Flüge auf einmal; nichts bleibt liegen.
 // 2. Karte: Kasse abholen und Waren einsammeln. 3. Bauhof: Kiste verkaufen. 4. Milchwache: Beute. 5. „Weniger Bewegung“: ein Stück.
-// 6. Szenenwechsel mitten im Flug ohne Fehler und ohne verlorenes Geld. Endet mit „ALLES OK“.
+// 6. Szenenwechsel mitten im Flug ohne Fehler und ohne verlorenes Geld. 7. Kauf im Laden, Ring bei jedem Tipp. Endet mit „ALLES OK“.
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
+import { nachFeier } from './_feier.mjs';
 import { readFileSync } from 'fs';
 const [fmt = 'port'] = process.argv.slice(2);
 const [VW, VH] = fmt === 'port' ? [360, 780] : [780, 360];
@@ -100,6 +101,23 @@ await p.evaluate(() => { const s = window.__game.scene.getScene('Battle'); s.beu
 await p.waitForTimeout(400); await bild('wache');
 check(await until(() => { const s = window.__game.scene.getScene('Battle'); return s.kasse.shown === Math.floor(s.src.taler()) || s.kasse.shown === s.src.taler(); }), 'Milchwache: Die Beute kommt in der Kasse an');
 check((await stat()).stueck - a.stueck >= 3, 'Milchwache: Münzen sind geflogen');
+// ---------- 7. Kauf im Laden und Antwort auf jeden Tipp (seit 0.96) ----------
+const leer = { rank: 13, total: 12, done: false, sahne: 0, stadt: 85, sorted: 214, tidy: 120, wrong: 3, served: 61, bonusSales: 22, missed: 2, soured: 3, made: 0, homemadeSold: 0, leftSour: 0, earned: 1240, bestCombo: 18, stars: 0, bonus: 120,
+  penalty: 6, lost: 0, rent: 0, closed: false, bankrupt: false, pfand: 4, untidy: 0, kasse: 9, korb: 0, wishes: 0, wishTotal: 0, inspect: 0, goal: 900, goalBonus: 90, bioSold: 0, bioSour: 0, seal: 0, won: false, xp: 340, newSorts: [], auto: 88 };
+await go('Shop', leer); await nachFeier(p);
+const kauf = await p.evaluate(() => { const s = window.__game.scene.getScene('Shop'); return { taler: window.__save().taler, at: s.spots['u:glocke'] ?? Object.entries(s.spots).find(([k]) => k.startsWith('u:'))[1], u: JSON.stringify(window.__save().upgrades) }; });
+a = await stat();
+{ const [x, y] = await tapAt(kauf.at.x, kauf.at.y); await p.mouse.click(x, y); }
+await p.waitForTimeout(500); await bild('kauf');
+z = await stat();
+const da = await p.evaluate(() => ({ taler: window.__save().taler, u: JSON.stringify(window.__save().upgrades) }));
+check(da.taler < kauf.taler && da.u !== kauf.u, 'Ausbauen: Der Kauf ist sofort verbucht', { vor: kauf.taler, nach: da.taler });
+check(z.kauf === a.kauf + 1 && z.flug === a.flug + 1, 'Ausbauen: Die Taler fliegen zur gekauften Zeile', { a, z });
+check(z.tipp === a.tipp + 1, 'Ein Tipp gibt einen Ring', { a: a.tipp, z: z.tipp });
+await p.waitForTimeout(1900);
+check(await rest('Shop') === 0 && await p.evaluate(() => window.__game.scene.getScene('Cursor').children.list.filter((o) => o.visible && o.texture?.key.startsWith('tipp_')).length === 0), 'Danach ist nichts davon übrig');
+await p.evaluate(() => window.__game.scene.getScene('Shop').scene.restart(window.__game.scene.getScene('Shop').stats)); await p.waitForTimeout(500);
+check((await stat()).kauf === z.kauf, 'Ohne neuen Kauf leuchtet nichts auf');
 // ---------- 5. Weniger Bewegung ----------
 await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('milchwerk-save-v2')); s.calm = true; localStorage.setItem('milchwerk-save-v2', JSON.stringify(s)); });
 await p.reload();

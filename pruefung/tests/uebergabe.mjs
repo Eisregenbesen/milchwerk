@@ -8,6 +8,7 @@
 // 3. Alte Stände: Wer schon gebaut hat, bekommt keine Übergabe, nur den Wegweiser mit Jacki. Mit `?titel` gibt es keine.
 //   node tests/uebergabe.mjs <port|land> <de|en|es|ru>     Bilder nach /tmp/t (U<p|l>_<sprache>_*.png). Endet mit „ALLES OK“.
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
+import { nachFeier } from './_feier.mjs';
 const [fmt = 'port', L = 'de'] = process.argv.slice(2);
 const VP = fmt === 'port' ? { width: 720, height: 1280 } : { width: 1280, height: 720 };
 const tag = `U${fmt[0]}_${L}`;
@@ -98,6 +99,7 @@ await press('Game', T.shift);
 await p.waitForTimeout(400);
 await p.evaluate(() => { const s = window.__game.scene.getScene('Game'); s.stats.served = 8; s.stats.missed = 0; s.stats.soured = 0; s.items.concat(s.shelves.flatMap((sh) => sh.items)).forEach((i) => { i.sour = false; }); s.timeLeft = 0.05; });
 await waitFor(async () => (await active()).includes('Shop'), 8000);
+await nachFeier(p);
 await p.waitForTimeout(1800);
 let s = await sv();
 check(s.miles.includes('hof-sterne') && s.story.handover === 0, 'Der Hofladen ist geschafft, die Übergabe hat noch nicht begonnen', { stars: s.stars, hand: s.story.handover });

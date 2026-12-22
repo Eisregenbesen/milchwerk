@@ -1,5 +1,5 @@
 // Belohnungen für Erfolge (0.60): Schmuck für Jacki und den Hofladen.
-// 1. Alter Stand ohne Schmuck: Beim Start auf der Karte fahren die verdienten Stücke als Tafel ein, genau einmal.
+// 1. Alter Stand ohne Schmuck: Beim Start auf der Karte sagt ein Schild die verdienten Stücke an, genau einmal.
 // 2. Erfolge → „Schmuck“ (mit rotem Punkt für Neues): Kacheln je Art, gesperrte Stücke sagen, ab wie vielen Erfolgen.
 //    Hut, Halsschmuck, Markise und Schild anlegen: Jacki in der Vorschau und der Hofladen auf der Karte ändern sich sofort.
 //    „Zurück“ führt zu den Erfolgen, der Punkt ist weg. Kein Text ragt hinaus, keine fehlenden Übersetzungen.
@@ -46,8 +46,17 @@ const toMap = async () => {
   if ((await active()).includes('Menu')) await p.evaluate(() => window.__game.scene.getScene('Menu').scene.start('Map'));
   await mapReady();
 };
-/** Texte der Erfolgs-Tafeln oben (Tiefe 7000), auch die, die noch warten. */
-const toastTexts = (scene) => p.evaluate((sc) => window.__game.scene.getScene(sc).children.list.filter((o) => o.type === 'Container' && o.depth === 7000).flatMap((c) => c.list.filter((t) => t.type === 'Text').map((t) => t.text)), scene);
+/** Texte des Schilds, das gerade zu sehen ist (seit 0.96 kommt eins nach dem anderen). */
+const toastTexts = (scene) => p.evaluate((sc) => window.__game.scene.getScene(sc).children.list.filter((o) => o.name === 'meldung').flatMap((c) => c.list.filter((t) => t.type === 'Text').map((t) => t.text)), scene);
+/** Sammelt die Texte aller Schilder ein, bis keins mehr wartet oder `bis` erscheint. */
+const alleToasts = async (scene, bis = '') => {
+  const out = [];
+  await waitFor(async () => {
+    out.push(...(await toastTexts(scene)));
+    return (bis && out.includes(bis)) || !(await p.evaluate((sc) => window.__feier.laeuft(window.__game.scene.getScene(sc)), scene));
+  }, 25000);
+  return [...new Set(out)];
+};
 /** Texte ab einer Tiefe, die über den Bildrand ragen. */
 const outside = (scene, depth) => p.evaluate(([sc, depth]) => {
   const s = window.__game.scene.getScene(sc);
@@ -88,16 +97,17 @@ const n = s.erfolge.length;
 const want = await p.evaluate((n) => window.__schmuck.rewardsAt(n), n);
 check(n >= 30 && want >= 10, 'Stand mit mindestens 30 Erfolgen', { n, want });
 check(s.look && s.look.hut === '' && s.look.hals === 'glocke' && s.look.markise === 'rot' && s.look.schild === 'fleck', 'alter Stand trägt das Gewohnte', s.look);
-check(s.look.told === want, 'alle verdienten Stücke sind angesagt', { told: s.look.told, want });
 const head = await tr('Neue Belohnungen');
-let tt = await toastTexts('Map');
-check(tt.includes(head) && tt.includes(await tr('{0} Stücke im Schmuck', want)), 'Tafel oben: neue Belohnungen mit Zahl', tt);
-await p.waitForTimeout(1200);
+let tt = await alleToasts('Map', head);
+s = await sv();
+check(s.look.told === want, 'alle verdienten Stücke sind angesagt', { told: s.look.told, want });
+check(tt.includes(head) && tt.includes(await tr('{0} Stücke im Schmuck', want)), 'Schild: neue Belohnungen mit Zahl', tt);
+await p.waitForTimeout(400);
 await shot('1_tafel');
 check((await p.evaluate(() => window.__game.scene.getScene('Map').hofTexture())) === 'tb_map_hof', 'Hofladen auf der Karte wie gewohnt', await p.evaluate(() => window.__game.scene.getScene('Map').hofTexture()));
 await p.goto(URL0); await p.waitForTimeout(1400);
 await toMap();
-tt = await toastTexts('Map');
+tt = await alleToasts('Map');
 check(!tt.includes(head) && !tt.some((t) => t.startsWith((head || 'x').slice(0, 4)) && t !== head), 'nach neuem Laden keine Tafel mehr', tt);
 
 // ---------- 2. Erfolge → Schmuck ----------
@@ -173,7 +183,7 @@ await seed(oldSave(12), URL0 + '?titel');
 await waitFor(() => p.evaluate(() => window.__game.scene.isActive('Menu')), 15000);
 await p.evaluate(() => window.__game.scene.getScene('Menu').scene.start('Map'));
 await mapReady();
-tt = await toastTexts('Map');
+tt = await alleToasts('Map');
 s = await sv();
 check(!tt.includes(head) && s.look.told === 0, 'mit ?titel keine Tafel und nichts angesagt', { tt, told: s.look.told });
 

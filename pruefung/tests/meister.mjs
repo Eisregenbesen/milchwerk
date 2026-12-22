@@ -11,6 +11,7 @@
 // 6. Mit `?titel` gibt es keinen Knopf im Laden. Keine fehlenden Übersetzungen, keine Seitenfehler.
 //   node tests/meister.mjs <port|land> <de|en|es|ru>     Bilder nach /tmp/t (Me<p|l>_<sprache>_*.png). Endet mit „ALLES OK“.
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
+import { nachFeier, ganzerBon } from './_feier.mjs';
 const [fmt = 'port', L = 'de'] = process.argv.slice(2);
 const VP = fmt === 'port' ? { width: 720, height: 1280 } : { width: 1280, height: 720 };
 const VR = { width: VP.height, height: VP.width };
@@ -110,7 +111,7 @@ const toShop = async () => {
 /** Spielt den Prüfungstag zu Ende, mit diesen Zahlen. */
 const endExamDay = async (stats) => {
   await p.evaluate(([stats]) => { const s = window.__game.scene.getScene('Game'); s.running = true; Object.assign(s.stats, stats); s.endDay(false); }, [stats]);
-  await waitFor(() => p.evaluate(() => window.__game.scene.isActive('Shop')), 6000);
+  await nachFeier(p);
   await p.waitForTimeout(1400);
 };
 const startExam = async (id) => {
@@ -179,9 +180,10 @@ await endExamDay({ served: 14, bonusSales: 3, soured: 0, missed: 0 });
 s = await sv();
 check((s.meister.done.dorf ?? []).join() === 'frisch' && s.meister.tries === 1, 'Frische-Prüfung bestanden und gespeichert', s.meister);
 check((await stored()).meister.done.dorf?.[0] === 'frisch', 'auch im gespeicherten Stand');
-let bon = await texts('Shop');
+let bon = await ganzerBon(p);
 check(bon.includes(await mt('Frische-Prüfung')) && bon.includes(await mt('Bestanden')), 'Bon: Zeile „Frische-Prüfung … Bestanden“', bon);
-check(await p.evaluate(() => window.__meister.state.celebrated === 'bestanden'), 'Band „Meisterprüfung bestanden!“ oben');
+check(await p.evaluate(() => window.__meister.state.celebrated === 'bestanden'), 'Schild „Meisterprüfung bestanden!“');
+check(await p.evaluate(() => window.__game.scene.getScene('Shop').children.list.some((o) => o.name === 'meister_band')), 'das Schild ist nach der Feier zu sehen');
 check(new RegExp(`^(${esc(await mt('Meisterprüfung'))}\\s+)?1/3$`).test(await examBtn()), 'Knopf zeigt jetzt 1/3', await examBtn());
 check(!(await layout('Shop')).length, 'Bon mit Prüfung: alles im Bild', await layout('Shop'));
 await shot('7_bon');
@@ -207,7 +209,7 @@ console.log('== Ordnungsprüfung und Pokal ==');
 await startExam('ordnung');
 await endExamDay({ served: 12, bonusSales: 11, soured: 0, missed: 0 });
 s = await sv();
-check((s.meister.done.dorf ?? []).length === 2 && (await texts('Shop')).includes(await mt('Verpatzt')), 'eine Bestellung ohne Bonus: verpatzt', s.meister.done);
+check((s.meister.done.dorf ?? []).length === 2 && (await ganzerBon(p)).includes(await mt('Verpatzt')), 'eine Bestellung ohne Bonus: verpatzt', s.meister.done);
 await startExam('ordnung');
 await endExamDay({ served: 12, bonusSales: 12, soured: 0, missed: 0 });
 s = await sv();

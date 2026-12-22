@@ -5,6 +5,7 @@
 // Dieser Test lädt das Spiel ohne `?titel`, also so, wie es beim Spielen startet. Alle älteren Tests hängen `?titel` an die
 // Adresse: Dann beginnt das Spiel immer im Titelbild, wie vor 0.41.
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
+import { nachFeier } from './_feier.mjs';
 const [fmt = 'port', L = 'de'] = process.argv.slice(2);
 const VW = fmt === 'port' ? 720 : 1280, VH = fmt === 'port' ? 1280 : 720;
 const tag = `Me${fmt[0]}_${L}`;
@@ -201,7 +202,7 @@ await p.evaluate(`${M}.openMenu(false)`); await p.waitForTimeout(300);
 await tap(await hub('menu', 'weiter')); await on('Game');
 await beginDay();
 await p.evaluate(() => { const s = window.__game.scene.getScene('Game'); s.stats.served = 6; s.stats.missed = 0; s.stats.soured = 0; s.items.concat(s.shelves.flatMap(sh => sh.items)).forEach(i => { i.sour = false; }); s.timeLeft = 0.05; });
-await on('Shop'); await p.waitForTimeout(900);
+await on('Shop'); await nachFeier(p); await p.waitForTimeout(900);
 const eb = await buttons('Shop');
 check(eb.some(x => new RegExp(T.map).test(x.text)) && !eb.some(x => x.text === T.menu), 'nach dem Tag heißt der Knopf unten links "Karte"', eb.map(x => `${x.text}:${x.k}`).join(' | ').slice(0, 300));
 check(eb.filter(x => new RegExp(T.map).test(x.text)).every(x => x.k >= 0.72), 'und ist gut lesbar');

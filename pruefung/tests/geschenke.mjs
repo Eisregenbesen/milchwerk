@@ -10,6 +10,7 @@
 // 5. Neu laden: alles bleibt. 6. Hofladen: Geschenke auf der Fensterbank, links neben den Pflanzen, nicht über dem Lieferwagen.
 //   node tests/geschenke.mjs <port|land> <de|en|es|ru>     Bilder nach /tmp/t (Gs<p|l>_<sprache>_*.png). Endet mit „ALLES OK“.
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
+import { nachFeier } from './_feier.mjs';
 const [fmt = 'port', L = 'de'] = process.argv.slice(2);
 const VW = fmt === 'port' ? 720 : 1280, VH = fmt === 'port' ? 1280 : 720;
 const tag = `Gs${fmt[0]}_${L}`;
@@ -209,7 +210,7 @@ await p.waitForTimeout(1500);
 check((await bubbles()).length === 0, 'Während des Tages keine Post');
 const endDay = async () => {
   await p.evaluate(`(() => { const s = ${G}; s.stats.served = 8; s.stats.missed = 0; s.stats.soured = 0; s.items.concat(s.shelves.flatMap(sh => sh.items)).forEach(i => { i.sour = false; }); s.timeLeft = 0.05; })()`);
-  await p.waitForFunction(() => window.__game.scene.isActive('Shop'), null, { timeout: 20000 }).catch(() => console.log('LADEN NOT FOUND'));
+  await nachFeier(p);
 };
 await endDay();
 check((await live()).zahl.tage === TAGE + 1, 'Ein Tag mehr gezählt');
@@ -221,7 +222,7 @@ await p.evaluate(() => { window.__shiftDays = 1; });
 check((await bubbles()).length === 0, 'Nächster Kalendertag, aber mitten im Tag: keine Post');
 await endDay();
 check((await live()).zahl.tage === TAGE + 2, 'Noch ein Tag gezählt');
-bub = await waitBubble(5000);
+bub = await waitBubble(20000);
 const postText2 = await gt('Post für dich! {0} hat dir etwas geschickt.', gustav);
 check(bub.length === 1 && bub[0].text === postText2 && bub[0].scene === 'Shop', 'Nach dem Tag im Laden: „Post für dich!“ von Opa Gustav', bub.map((x) => [x.scene, x.text]));
 check((await texts('Shop', 5000)).out.length === 0, 'Die Blase passt ins Bild (Laden)', (await texts('Shop', 5000)).out);

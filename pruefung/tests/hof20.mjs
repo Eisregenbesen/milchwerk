@@ -6,6 +6,7 @@
 // 4. Mit `?titel` steht der Endspurt des Hofladens als Seite auf der alten Morgentafel.
 //   node tests/hof20.mjs <port|land> <de|en|es|ru>     Bilder nach /tmp/t (H20<p|l>_<sprache>_*.png). Endet mit „ALLES OK“.
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
+import { nachFeier } from './_feier.mjs';
 const [fmt = 'port', L = 'de'] = process.argv.slice(2);
 const VP = fmt === 'port' ? { width: 720, height: 1280 } : { width: 1280, height: 720 };
 const tag = `H20${fmt[0]}_${L}`;
@@ -62,6 +63,7 @@ const startNew = () => p.evaluate(() => window.__game.scene.getScene('Game').sta
 const finish = async (served = 8) => {
   await p.evaluate(`(() => { const s = window.__game.scene.getScene('Game'); s.stats.served = ${served}; s.stats.missed = 0; s.stats.soured = 0; s.items.concat(s.shelves.flatMap(sh => sh.items)).forEach(i => { i.sour = false; }); s.timeLeft = 0.05; })()`);
   await waitFor(async () => (await active()).includes('Shop'), 8000);
+  await nachFeier(p);
   await p.waitForTimeout(1800);
 };
 const base = { music: 0, sound: 0, lang: L };

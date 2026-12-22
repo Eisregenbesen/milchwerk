@@ -213,6 +213,9 @@ run tempo_handy node tests/tempo.mjs port handy
 run belohnung_port node tests/belohnung.mjs port
 run belohnung_land node tests/belohnung.mjs land
 run ganz node tests/ganz.mjs
+# Der Tagesabschluss als kleine Feier, Rufe im Laden, Schilder auf freiem Platz (seit 0.96); „lang“ ist ein langes Handy (360 × 780)
+for f in port land; do for l in de en es ru; do run feiern_${f}_$l node tests/feiern.mjs $f $l; done; done
+run feiern_lang_de node tests/feiern.mjs lang de
 run schrift node tests/schrift.mjs
 run regeln_story bash -c 'npx esbuild tests/story.ts --bundle --platform=node --outfile=/tmp/story.cjs --log-level=error && node /tmp/story.cjs'
 # Regeln ohne Browser (wenige Sekunden): Aufstellung auf der Karte und der neue Kreislauf (0.34).

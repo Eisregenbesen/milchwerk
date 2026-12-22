@@ -3,6 +3,7 @@
 // node tests/feste2.mjs <port|land> <de|en|es|ru>   (URL= für einen anderen Build)
 // Der Kalender ist festgelegt: Die Seite sieht eine verschobene Uhr (Europe/Berlin). Die Regeln prüft tests/feste.ts ohne Browser.
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
+import { nachFeier } from './_feier.mjs';
 const [fmt = 'port', L = 'de'] = process.argv.slice(2);
 const VW = fmt === 'port' ? 720 : 1280, VH = fmt === 'port' ? 1280 : 720;
 const tag = `G${fmt[0]}_${L}`;
@@ -117,7 +118,7 @@ async function dayTools(s) {
     },
     finish: async (served = 6, missed = 0) => {
       await g(`s.stats.served = ${served}; s.stats.missed = ${missed}; s.stats.soured = 0; s.items.concat(s.shelves.flatMap(sh => sh.items)).forEach(i => { i.sour = false; }); s.timeLeft = 0.05;`);
-      await p.waitForFunction(() => window.__game.scene.isActive('Shop'), null, { timeout: 20000 }).catch(() => console.log('LADEN NOT FOUND'));
+      await nachFeier(p);
       await p.waitForTimeout(900);
     },
   };
