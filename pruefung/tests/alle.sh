@@ -205,6 +205,15 @@ run regeln_titelbild bash -c 'npx esbuild tests/titelbild.ts --bundle --platform
 for f in port land; do for l in de en es ru; do run titel_${f}_$l node tests/titel.mjs $f $l; done; done
 # Neues Logo überall (seit 0.91): Teile des Titelbilds als große Bilder für App-Symbol, Startbild, Feature-Grafik und Web-App-Symbole
 run teile node tests/teile.mjs
+# Flüssiger (seit 0.92): gemerkte Formen malen dasselbe Bild wie Phasers eigener Weg, Texte und Bilder gehen nur bei Änderungen in die Grafikkarte
+run tempo_port node tests/tempo.mjs port
+run tempo_land node tests/tempo.mjs land
+run tempo_handy node tests/tempo.mjs port handy
+# Belohnungen (seit 0.93): Münzen fliegen in die Kasse, dann zählt sie hoch
+run belohnung_port node tests/belohnung.mjs port
+run belohnung_land node tests/belohnung.mjs land
+run ganz node tests/ganz.mjs
+run schrift node tests/schrift.mjs
 run regeln_story bash -c 'npx esbuild tests/story.ts --bundle --platform=node --outfile=/tmp/story.cjs --log-level=error && node /tmp/story.cjs'
 # Regeln ohne Browser (wenige Sekunden): Aufstellung auf der Karte und der neue Kreislauf (0.34).
 run regeln_layout bash -c 'npx esbuild tests/layout.ts --bundle --platform=node --outfile=/tmp/layout.cjs --log-level=error && node /tmp/layout.cjs'

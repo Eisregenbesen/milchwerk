@@ -19,7 +19,8 @@ concurrency:
 jobs:
   teil:
     name: Teil ${{ matrix.teil }}
-    runs-on: ubuntu-latest
+    # ARM-Rechner: auch kostenlos für öffentliche Projekte, aber vier volle Kerne. Auf ubuntu-latest waren viele Tests nur aus Zeitnot rot.
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -36,8 +37,11 @@ jobs:
         run: |
           # Die Tests erwarten das Spiel unter /home/user/milchwerk und Chrome unter /usr/bin/google-chrome
           sudo mkdir -p /home/user && sudo ln -s "$GITHUB_WORKSPACE/pruefung" /home/user/milchwerk
-          google-chrome --version
           cd pruefung && npm ci --no-audit --no-fund
+          # Chrome gibt es für diese Rechner nicht fertig, deshalb Chromium passend zu playwright-core
+          npx playwright-core install --with-deps chromium > /tmp/pw.txt 2>&1 || { tail -20 /tmp/pw.txt; exit 1; }
+          sudo ln -sfn "$(node -e "import('playwright-core').then((m) => console.log((m.chromium || m.default.chromium).executablePath()))")" /usr/bin/google-chrome
+          /usr/bin/google-chrome --version; lscpu | grep 'Model name'
           node spiel-aus-docs.mjs ../docs/index.html dist-single/index.html
 
       - name: Prüfen

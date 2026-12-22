@@ -45,11 +45,13 @@ if (!only || only === 'tut') {
   await seed({}); // frisch, damit newGame nicht nötig ist
   await clickBtn('Spiel starten|Start game|Empezar a jugar|Начать игру', 'Menu'); await p.waitForTimeout(1500); await shot('tut1');
   const st = () => p.evaluate(`(() => { const s = ${S}; const sh = s.shelves[0]; return { tut: s.tut, items: s.items.map(i => ({ x: i.x, y: i.y })), slot0: s.slotPos(sh, 0), order: s.orders.filter(Boolean).map(o => ({ x: o.box.x, y: o.box.y }))[0], trash: { x: s.trashImg.x, y: s.trashImg.y } }; })()`);
+  // Auf langsamen Rechnern (GitHub) kommt die nächste Ware später als nach der festen Wartezeit: warten, bis eine da ist.
+  const ware = () => p.waitForFunction(`${S}.items && ${S}.items.length > 0`, null, { timeout: 15000 });
   const drag = async (a0, c0) => { const a = await pg(a0), c = await pg(c0); await p.mouse.move(a.x, a.y); await p.mouse.down(); await p.mouse.move(c.x, c.y, { steps: 8 }); await p.mouse.up(); await p.waitForTimeout(900); };
-  let s = await st(); await drag(s.items[0], s.slot0); await shot('tut2');
-  s = await st(); await drag(s.items[0], { x: s.slot0.x - 10, y: s.slot0.y }); await p.waitForTimeout(500); s = await st(); await shot('tut4');
+  await ware(); let s = await st(); await drag(s.items[0], s.slot0); await shot('tut2');
+  await ware(); s = await st(); await drag(s.items[0], { x: s.slot0.x - 10, y: s.slot0.y }); await p.waitForTimeout(500); s = await st(); await shot('tut4');
   { const q = await pg(s.order); await p.mouse.click(q.x, q.y); } await p.waitForTimeout(1400); await shot('tut5');
-  s = await st(); await drag(s.items[0], s.trash); await shot('tut6');
+  await ware(); s = await st(); await drag(s.items[0], s.trash); await shot('tut6');
   console.log('tut step at end', (await st()).tut);
 }
 if (!only || only === 'game') {

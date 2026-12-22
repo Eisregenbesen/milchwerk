@@ -18,11 +18,13 @@ const done = await fertig(640, 599);
 await p.mouse.click(done.x, done.y); await p.waitForTimeout(300);
 await p.mouse.click(640 - 215, 552); await p.waitForTimeout(1300); await shot('tut1');
 const st = () => p.evaluate(`(() => { const s = ${S}; const sh = s.shelves[0]; return { tut: s.tut, items: s.items.map(i => ({ x: i.x, y: i.y })), slot0: s.slotPos(sh, 0) }; })()`);
+// Auf langsamen Rechnern (GitHub) kommt die nächste Ware später als nach der festen Wartezeit: warten, bis eine da ist.
+const ware = () => p.waitForFunction(`${S}.items && ${S}.items.length > 0`, null, { timeout: 15000 });
 const drag = async (a, c) => { await p.mouse.move(a.x, a.y); await p.mouse.down(); await p.mouse.move(c.x, c.y, { steps: 8 }); await p.mouse.up(); await p.waitForTimeout(900); };
-let s = await st(); await drag(s.items[0], s.slot0); await shot('tut2');
-s = await st(); await drag(s.items[0], { x: s.slot0.x - 10, y: s.slot0.y }); await p.waitForTimeout(500); await shot('tut4');
+await ware(); let s = await st(); await drag(s.items[0], s.slot0); await shot('tut2');
+await ware(); s = await st(); await drag(s.items[0], { x: s.slot0.x - 10, y: s.slot0.y }); await p.waitForTimeout(500); await shot('tut4');
 await p.mouse.click(580 + 108, 66 + 75); await p.waitForTimeout(1400); await shot('tut5');
-s = await st(); await drag(s.items[0], { x: 77, y: 640 }); await shot('tut6');
+await ware(); s = await st(); await drag(s.items[0], { x: 77, y: 640 }); await shot('tut6');
 // 2) Später Supermarkt-Tag
 const base = { day: 14, taler: 900, upgrades: { regal: 1, produkt: 6, glocke: 2, band: 1 }, stock: { vollmilch: [3, 5, 7], kakao: [4, 6], joghurt: [5, 106], butter: [2, 4] }, mode: 'markt', started: true, eventDay: 14, eventId: 'strom', regular: null, streak: 2, sahne: 5, totalEarned: 4300, music: 0, sound: 0, branch: 2, erfolge: ['tag1', 'sterne3', 'umzug'], tutDone: true, lang: L, perks: { herz: 1 }, sahneSpent: 3 };
 await p.evaluate((s) => localStorage.setItem('milchwerk-save-v2', JSON.stringify(s)), base);
