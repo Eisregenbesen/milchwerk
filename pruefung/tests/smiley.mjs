@@ -30,7 +30,7 @@ const game = {
   v: 3, mode: 'hof', day: 9, stars: 14, seen: 7, know: 7, news: 7, taler: 777, started: true, tutDone: true, sahne: 5, erfolge: ['erster'], lang: L, music: 0, sound: 0,
   upgrades: {}, stock: {}, shops: {}, story: { prolog: 'gesehen', later: 0, moments: MOMENTS, notes: [], cards: [], handover: 0 },
 };
-await p.evaluate(([k, s]) => { localStorage.clear(); localStorage.setItem(k, JSON.stringify(s)); }, [KEY, game]);
+await p.evaluate(([k, s]) => { localStorage.clear(); localStorage.setItem(k, JSON.stringify(s)); Storage.prototype.setItem = () => {}; }, [KEY, game]);
 await p.goto(URLT);
 await waitFor(() => p.evaluate(() => window.__game && window.__game.scene.isActive('Menu')), 8000);
 await p.waitForTimeout(500);

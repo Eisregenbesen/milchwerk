@@ -24,7 +24,7 @@ const errs = [];
 p.on('pageerror', e => { errs.push(String(e)); console.log('PAGEERROR', (e.stack || '').split('\n').slice(0, 8).join(' | ').slice(0, 900)); });
 p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
 await p.goto('file:///home/user/milchwerk/dist-single/index.html?titel');
-await p.evaluate(() => { localStorage.clear(); localStorage.setItem('milchwerk-save-v2', JSON.stringify({ lang: 'de', music: 0, sound: 0, tutDone: true, pad: Number(new URLSearchParams(location.search).get('pad') || 5) })); });
+await p.evaluate(() => { localStorage.clear(); localStorage.setItem('milchwerk-save-v2', JSON.stringify({ lang: 'de', music: 0, sound: 0, tutDone: true, pad: Number(new URLSearchParams(location.search).get('pad') || 5) })); Storage.prototype.setItem = () => {}; });
 await p.reload(); await p.waitForTimeout(1500);
 await p.screenshot({ path: '/tmp/t/c_menu.png' });
 const ptr = () => p.evaluate(`(() => { const m = window.__game.input.mousePointer; const c = window.__game.scene.getScene('Cursor').img; return { x: Math.round(m.x), y: Math.round(m.y), cur: c.visible, cx: Math.round(c.x), cy: Math.round(c.y), css: window.__game.canvas.style.cursor }; })()`);

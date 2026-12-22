@@ -1,4 +1,5 @@
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
+import { laden } from './_laden.mjs';
 const L = process.argv[2] || 'de';
 const VW = +(process.env.VW || 720), VH = +(process.env.VH || 1280);
 const tag = process.env.TAG || 'P';
@@ -10,7 +11,7 @@ p.on('pageerror', e => { errs.push(String(e)); console.log('PAGEERROR', (e.stack
 p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
 await p.goto('file:///home/user/milchwerk/dist-single/index.html?titel');
 const shot = (n) => p.screenshot({ path: `/tmp/t/${tag}_${L}_${n}.png` });
-const seed = async (s) => { await p.evaluate((s) => { localStorage.clear(); localStorage.setItem('milchwerk-save-v2', JSON.stringify(s)); }, { music: 0, sound: 0, lang: L, ...s }); await p.reload(); await p.waitForTimeout(1300); };
+const seed = (s) => laden(p, 'milchwerk-save-v2', { music: 0, sound: 0, lang: L, ...s });
 const S = `window.__game.scene.getScene('Game')`;
 // Klickt den Knopf, dessen Text den Ausdruck enthält (in der obersten aktiven Szene).
 const clickBtn = async (re, sceneKey) => {

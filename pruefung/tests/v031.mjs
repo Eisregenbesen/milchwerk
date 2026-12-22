@@ -17,7 +17,7 @@ const S = `window.__game.scene.getScene('Game')`;
 const base = { v: 3, shops: {}, stadt: 0, news: 15, miles: [], music: 0, sound: 0, lang: L, started: true, tutDone: true, sahne: 0, sahneSpent: 0, perks: {}, erfolge: [], seen: 15, wishSeen: true, friends: {},
   level: 8, xp: 4000, streak: 0, totalEarned: 0, newSorts: [], regular: null, tillAt: 0 };
 const load = async (extra) => {
-  await p.evaluate((s) => { localStorage.clear(); localStorage.setItem('milchwerk-save-v2', JSON.stringify(s)); }, { ...base, ...extra });
+  await p.evaluate((s) => { localStorage.clear(); localStorage.setItem('milchwerk-save-v2', JSON.stringify(s)); Storage.prototype.setItem = () => {}; }, { ...base, ...extra });
   await p.reload();
   await p.waitForFunction(() => window.__game && window.__game.scene.isActive('Menu'), null, { timeout: 30000 });
   await p.waitForTimeout(400);

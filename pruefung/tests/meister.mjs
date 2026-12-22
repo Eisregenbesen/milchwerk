@@ -11,6 +11,7 @@
 // 6. Mit `?titel` gibt es keinen Knopf im Laden. Keine fehlenden Übersetzungen, keine Seitenfehler.
 //   node tests/meister.mjs <port|land> <de|en|es|ru>     Bilder nach /tmp/t (Me<p|l>_<sprache>_*.png). Endet mit „ALLES OK“.
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
+import { laden } from './_laden.mjs';
 import { nachFeier, ganzerBon } from './_feier.mjs';
 const [fmt = 'port', L = 'de'] = process.argv.slice(2);
 const VP = fmt === 'port' ? { width: 720, height: 1280 } : { width: 1280, height: 720 };
@@ -32,7 +33,7 @@ const KEY = 'milchwerk-save-v2';
 const shot = (n) => p.screenshot({ path: `/tmp/t/${tag}_${n}.png` });
 const page = (o) => p.evaluate((o) => { const r = window.__game.canvas.getBoundingClientRect(); const k = r.width / window.__game.scale.width; return { x: r.left + o.x * k, y: r.top + o.y * k }; }, o);
 const tap = async (o, ms = 500) => { const q = await page(o); await p.mouse.click(q.x, q.y); await p.waitForTimeout(ms); };
-const seed = async (s, url = URL0) => { await p.evaluate(([k, s]) => { localStorage.clear(); localStorage.setItem(k, JSON.stringify(s)); }, [KEY, s]); await p.goto(url); await p.waitForTimeout(1500); };
+const seed = (s, url = URL0) => laden(p, KEY, s, { url, ms: 1500 });
 const waitFor = async (fn, ms = 5000) => { const t0 = Date.now(); let v; while (Date.now() - t0 < ms) { v = await fn(); if (v) return v; await p.waitForTimeout(150); } return v; };
 const mt = (de, ...a) => p.evaluate(([de, a]) => window.__meister.mt(de, ...a), [de, a]);
 const sv = () => p.evaluate(() => JSON.parse(JSON.stringify(window.__save())));

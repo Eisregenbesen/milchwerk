@@ -17,7 +17,7 @@ let bad = 0, good = 0;
 const ok = (c, m) => { if (c) good++; else { bad++; console.log('FEHLER', m); } };
 
 await p.goto(TOWN + '?demo=4');
-await p.evaluate(() => { localStorage.clear(); localStorage.setItem('milchwerk-save-v2', JSON.stringify({ music: 0, sound: 0, lang: 'de', started: true })); });
+await p.evaluate(() => { localStorage.clear(); localStorage.setItem('milchwerk-save-v2', JSON.stringify({ music: 0, sound: 0, lang: 'de', started: true })); Storage.prototype.setItem = () => {}; });
 await p.reload();
 await p.waitForFunction(() => window.__game && window.__game.scene.isActive('Town'), null, { timeout: 20000 });
 await p.waitForTimeout(1200);

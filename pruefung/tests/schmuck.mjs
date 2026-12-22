@@ -7,6 +7,7 @@
 // 4. Mit `?titel` fahren keine Tafeln für Stücke ein.
 //   node tests/schmuck.mjs <port|land> <de|en|es|ru>     Bilder nach /tmp/t (Sm<p|l>_<sprache>_*.png). Endet mit „ALLES OK“.
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
+import { laden } from './_laden.mjs';
 const [fmt = 'port', L = 'de'] = process.argv.slice(2);
 const VP = fmt === 'port' ? { width: 720, height: 1280 } : { width: 1280, height: 720 };
 const tag = `Sm${fmt[0]}_${L}`;
@@ -27,7 +28,7 @@ const tap = async (o, ms = 450) => { const q = await page(o); await p.mouse.clic
 const active = () => p.evaluate(() => window.__game.scene.getScenes(true).map((s) => s.scene.key).filter((k) => k !== 'Cursor'));
 const sv = () => p.evaluate(() => JSON.parse(JSON.stringify(window.__save())));
 const stored = () => p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
-const seed = async (s, url = URL0) => { await p.evaluate(([k, s]) => { localStorage.clear(); localStorage.setItem(k, JSON.stringify(s)); }, [KEY, s]); await p.goto(url); await p.waitForTimeout(1400); };
+const seed = (s, url = URL0) => laden(p, KEY, s, { url, ms: 1400 });
 const waitFor = async (fn, ms = 4000) => { const t0 = Date.now(); let v; while (Date.now() - t0 < ms) { v = await fn(); if (v) return v; await p.waitForTimeout(150); } return v; };
 const tr = (de, ...a) => p.evaluate(([de, a]) => window.__schmuck.tr(de, ...a), [de, a]);
 const btn = (scene, re) => p.evaluate(([sc, re]) => {

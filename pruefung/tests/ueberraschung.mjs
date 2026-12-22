@@ -55,7 +55,7 @@ const page = (o) => p.evaluate((o) => { const r = window.__game.canvas.getBoundi
 const tap = async (o, ms = 500) => { const q = await page(o); await p.mouse.click(q.x, q.y); await p.waitForTimeout(ms); };
 const ut = (de, ...a) => p.evaluate(([de, a]) => window.__ueberraschung.ut(de, ...a), [de, a]);
 const load = async (s, query = '') => {
-  await p.evaluate(([k, s]) => { localStorage.clear(); localStorage.setItem(k, JSON.stringify(s)); }, [KEY, s]);
+  await p.evaluate(([k, s]) => { localStorage.clear(); localStorage.setItem(k, JSON.stringify(s)); Storage.prototype.setItem = () => {}; }, [KEY, s]);
   await p.goto('about:blank'); await p.goto(URL0 + query);
   await p.waitForFunction(() => !!window.__game && window.__game.scene.getScenes(true).some((s) => ['Map', 'Menu', 'Prolog'].includes(s.scene.key)), null, { timeout: 60000 });
   await p.waitForTimeout(1000);

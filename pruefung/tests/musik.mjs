@@ -40,7 +40,7 @@ const done = v3({ mode: 'dorf', stars: 12, seen: 6, stadt: 40000, taler: 900, sa
 const load = async (s, url = URL0) => {
   await p.goto('about:blank');
   await p.goto(url);
-  await p.evaluate(([k, s]) => { localStorage.clear(); if (s) localStorage.setItem(k, JSON.stringify(s)); }, [KEY, s]);
+  await p.evaluate(([k, s]) => { localStorage.clear(); if (s) localStorage.setItem(k, JSON.stringify(s)); Storage.prototype.setItem = () => {}; }, [KEY, s]);
   await p.goto('about:blank'); await p.goto(url);
   await p.waitForFunction(() => !!window.__game && window.__game.scene.getScenes(true).some((s) => ['Map', 'Menu', 'Prolog'].includes(s.scene.key)), null, { timeout: 60000 });
 };

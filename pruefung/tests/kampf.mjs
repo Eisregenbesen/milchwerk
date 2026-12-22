@@ -28,7 +28,7 @@ const shop = (o) => ({ day: 1, stars: 30, seen: 15, taler: 0, upgrades: { h_leit
 // Seit 0.59 gilt auch der Kapitel-Moment der Wache als gesehen (er käme vor der Einführung); ihn prüft `tests/kapitel.mjs`.
 const STORY = { prolog: 'gesehen', later: 0, moments: ['tag1', 'kauf', 'helfer', 'sortierer', 'sortierer-greift', 'ordnung', 'eil', 'joghurt', 'gross', 'ereignis', 'khelfer', 'noergler', 'schnapper', 'stamm', 'pfand', 'kuehl', 'mittag', 'angebot', 'vor', 'kontrolle', 'doppel', 'wache'], notes: [], cards: [], handover: 99 };
 const v3 = (o) => ({ v: 3, mode: 'hof', shops: {}, stadt: 0, know: 15, news: 15, miles: ['hof-sterne'], started: true, sahne: 0, sahneSpent: 0, perks: {}, erfolge: [], tutDone: true, won: false, marktOpen: false, wishSeen: true, hubSeen: true, music: 0, sound: 0, lang: L, story: STORY, ...shop({}), ...o });
-const seed = async (s) => { await p.evaluate(([k, s]) => { localStorage.clear(); localStorage.setItem(k, JSON.stringify(s)); }, [KEY, s]); await p.reload(); await p.waitForFunction(() => !!window.__game && window.__game.scene.getScenes(true).some(s => s.scene.key === 'Map' || s.scene.key === 'Menu'), null, { timeout: 30000 }).catch(() => console.log('START NOT FOUND')); await p.waitForTimeout(900); };
+const seed = async (s) => { await p.evaluate(([k, s]) => { localStorage.clear(); localStorage.setItem(k, JSON.stringify(s)); Storage.prototype.setItem = () => {}; }, [KEY, s]); await p.reload(); await p.waitForFunction(() => !!window.__game && window.__game.scene.getScenes(true).some(s => s.scene.key === 'Map' || s.scene.key === 'Menu'), null, { timeout: 30000 }).catch(() => console.log('START NOT FOUND')); await p.waitForTimeout(900); };
 const live = () => p.evaluate(`(() => { const s = window.__save(); return JSON.parse(JSON.stringify({ kampf: s.city.kampf, stadt: s.stadt, sahne: s.sahne, miles: s.miles, stock: s.city.stock, board: s.city.board.filter(Boolean), built: s.city.built })); })()`);
 const start = async (key, data) => { await p.evaluate(([k, d]) => { void window.__game.scene.getScenes(true).find(s => s.scene.key !== 'Cursor').scene.start(k, d); }, [key, data]); await p.waitForTimeout(900); };
 const active = () => p.evaluate(`window.__game.scene.getScenes(true).map(s => s.scene.key).filter(k => k !== 'Cursor')`);
@@ -52,6 +52,7 @@ const T = {
   dailyGo: { de: 'Herausfordern', en: 'Challenge', es: 'Desafiar', ru: 'Бросить вызов' }[L],
   dailyChest: { de: 'Tagestruhe', en: 'Daily chest', es: 'Cofre del día', ru: 'Сундук дня' }[L],
   door: { de: 'Zur Milchwache', en: 'To the Milk Guard', es: 'A la guardia lechera', ru: 'К молочной страже' }[L],
+  kachel: { de: 'Milchwache', en: 'Milk Guard', es: 'Guardia lechera', ru: 'Молочная стража' }[L],
   haus: { de: 'Wachhaus', en: 'Guardhouse', es: 'Casa de la guardia', ru: 'Караульня' }[L],
   need: { de: 'sobald das Wachhaus steht', en: 'once the guardhouse stands', es: 'cuando esté la casa de la guardia', ru: 'когда будет построена караульня' }[L],
   thieves: { de: 'Milchdiebe sind unterwegs!', en: 'Milk thieves are about!', es: '¡Hay ladrones de leche!', ru: 'Молочные воришки рядом!' }[L],
@@ -133,7 +134,8 @@ check(!!menuAt, 'Die Karte ist das Hauptmenü: Oben links steht „Menü“');
 await tap(menuAt); await p.waitForTimeout(700);
 const torBtn = await p.evaluate(`${M}.hubBtns.find(b => b.kind === 'tor' && b.id === 'wachhaus') || null`);
 mt = await mapTexts();
-check(!!torBtn && mt.includes(T.door), 'Im Menü der Karte gibt es den Schnellknopf zur Wache', JSON.stringify(torBtn));
+// Seit 0.99.3 eine Kachel mit dem Bild des Wachhauses und kurzem Namen.
+check(!!torBtn && mt.includes(T.kachel), 'Im Menü der Karte führt eine Kachel zur Wache', JSON.stringify([torBtn, mt]).slice(0, 400));
 await shot('2c_menue');
 
 // ---------- 4. Die Szene: Einführung, erster Kampf ----------

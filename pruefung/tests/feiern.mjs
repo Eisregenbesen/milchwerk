@@ -31,7 +31,7 @@ const MOMENTS = ['tag1', 'kauf', 'helfer', 'sortierer', 'sortierer-greift', 'ord
 const base = { v: 3, mode: 'hof', day: 5, stars: 6, seen: 3, taler: 300, stadt: 60, started: true, tutDone: true, sahne: 0, erfolge: [], lang: L, music: 0, sound: 0, upgrades: {}, stock: {}, shops: {}, zahl: { kombo: 12, besterTag: 100 },
   story: { prolog: 'gesehen', later: 0, moments: MOMENTS, notes: ['grundlagen'], cards: [], handover: 99 } };
 const seed = async (s, url = URL0) => {
-  await p.goto(url); await G(([k, s]) => { localStorage.clear(); localStorage.setItem(k, JSON.stringify(s)); }, [KEY, s]); await p.goto(url);
+  await p.goto(url); await G(([k, s]) => { localStorage.clear(); localStorage.setItem(k, JSON.stringify(s)); Storage.prototype.setItem = () => {}; }, [KEY, s]); await p.goto(url);
   await wait(() => window.__game?.scene.getScenes(true).some((s) => ['Menu', 'Map'].includes(s.scene.key)), null, 60000); await p.waitForTimeout(500);
 };
 const go = (k, d = {}) => G(([k, d]) => window.__game.scene.getScenes(true).find((s) => s.scene.key !== 'Cursor').scene.start(k, d), [k, d]);

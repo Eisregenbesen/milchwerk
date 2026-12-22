@@ -44,7 +44,7 @@ for (const M of order) {
   const s = { v: 3, mode: M, shops, stadt: 3000, know: 15, news: 15, miles: [], started: true, sahne: 0, sahneSpent: 0, perks: {}, erfolge: [], tutDone: true, won: false, marktOpen: true, music: 0, sound: 0, lang: L,
     ...shop({ stars: 12, seen: 13, day: 20, taler: 5000, level: 6, xp: 2000, wishSeen: true, upgrades: { regal: 1 }, eventDay: 20, eventId: 'hitze',
       stock: Object.fromEntries((ids[M] || []).map((id, i) => [id, [[2, 4, 6], [3, 7], [5, 6, 8, 9], [4], [1, 5, 9]][i % 5]])) }) };
-  await p.evaluate((s) => { localStorage.clear(); localStorage.setItem('milchwerk-save-v2', JSON.stringify(s)); }, s);
+  await p.evaluate((s) => { localStorage.clear(); localStorage.setItem('milchwerk-save-v2', JSON.stringify(s)); Storage.prototype.setItem = () => {}; }, s);
   await p.reload(); await p.waitForTimeout(1500);
   await p.evaluate(() => window.__game.scene.getScene('Menu').scene.start('Game'));
   await p.waitForFunction(() => { const g = window.__game.scene.getScene('Game'); return g && g.sys.settings.status === 5 && g.textures.exists('bg_game'); }, null, { timeout: 20000 }).catch(() => console.log('LADEN NOT FOUND'));

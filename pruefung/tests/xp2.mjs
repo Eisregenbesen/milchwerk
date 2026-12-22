@@ -1,4 +1,5 @@
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
+import { laden } from './_laden.mjs';
 const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 const p = await (await b.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
 const errs = [];
@@ -6,7 +7,7 @@ p.on('pageerror', e => { errs.push(String(e)); });
 p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
 await p.goto('file:///home/user/milchwerk/dist-single/index.html?titel');
 const L = process.argv[2] || 'de';
-const seed = async (s) => { await p.evaluate((s) => { localStorage.clear(); localStorage.setItem('milchwerk-save-v2', JSON.stringify(s)); }, { music: 0, sound: 0, lang: L, tutDone: true, started: true, mode: 'hof', day: 4, taler: 300, stock: { vollmilch: [3, 5, 7] }, ...s }); await p.reload(); await p.waitForTimeout(1000); };
+const seed = (s) => laden(p, 'milchwerk-save-v2', { music: 0, sound: 0, lang: L, tutDone: true, started: true, mode: 'hof', day: 4, taler: 300, stock: { vollmilch: [3, 5, 7] }, ...s }, { ms: 1000 });
 const sv = () => p.evaluate(`JSON.parse(localStorage.getItem('milchwerk-save-v2'))`);
 const S = `window.__game.scene.getScene('Game')`;
 const start = async () => { await p.mouse.click(640, 545); await p.waitForTimeout(900); const btn = await p.evaluate(`(() => { const s = ${S}; const c = s.children.list.find(o => o.type === 'Container' && o.depth === 4002); return { x: c.x, y: c.y }; })()`); await p.mouse.click(btn.x, btn.y); await p.waitForTimeout(600); };

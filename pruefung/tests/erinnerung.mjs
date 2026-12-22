@@ -86,7 +86,7 @@ async function session(device) {
     tap: async (o) => { const q = await h.page(o); await p.mouse.click(q.x, q.y); },
     load: async (s, extra = {}) => {
       await p.goto(URL0);
-      await p.evaluate(([k, s, rk, extra]) => { localStorage.clear(); if (s) localStorage.setItem(k, JSON.stringify(s)); for (const [a, v] of Object.entries(extra)) localStorage.setItem(a, v); }, [KEY, s, RKEY, extra]);
+      await p.evaluate(([k, s, rk, extra]) => { localStorage.clear(); if (s) localStorage.setItem(k, JSON.stringify(s)); Storage.prototype.setItem = () => {}; for (const [a, v] of Object.entries(extra)) localStorage.setItem(a, v); }, [KEY, s, RKEY, extra]);
       await p.goto('about:blank'); await p.goto(URL0);
       await p.waitForFunction(() => !!window.__game && window.__game.scene.getScenes(true).some((s) => ['Map', 'Menu', 'Prolog'].includes(s.scene.key)), null, { timeout: 60000 });
     },

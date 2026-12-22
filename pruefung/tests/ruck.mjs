@@ -25,7 +25,7 @@ const open = async (vw, vh, url) => {
     made: { kuhweide: 6, schreinerei: 3 }, stock: { rohmilch: 20 }, ruf: { level: 2, xp: 0 }, firstOrders: 3, orders: [],
     tally: { orders: 5, ordersWith: {}, delivered: {}, made: {}, rush: 0 }, rush: {}, fresh: {}, crew: {}, crewOff: [], works: {},
     wishes: [{ id: 900, kind: 'bewohner', items: { rohmilch: 2 } }], wishId: 901 };
-  await p.evaluate(([s]) => { localStorage.clear(); localStorage.setItem('milchwerk-save-v2', JSON.stringify(s)); }, [v3({ mode: 'markt', stadt: 40000, taler: 9000, miles: ['hof-sterne', 'dorf-sterne', 'markt-sterne'], shops: { hof: shop({ taler: 3000 }), dorf: shop({ upgrades: {}, taler: 4000 }) }, city })]);
+  await p.evaluate(([s]) => { localStorage.clear(); localStorage.setItem('milchwerk-save-v2', JSON.stringify(s)); Storage.prototype.setItem = () => {}; }, [v3({ mode: 'markt', stadt: 40000, taler: 9000, miles: ['hof-sterne', 'dorf-sterne', 'markt-sterne'], shops: { hof: shop({ taler: 3000 }), dorf: shop({ upgrades: {}, taler: 4000 }) }, city })]);
   await p.reload(); await p.waitForTimeout(1300);
   await p.evaluate(() => window.__game.scene.getScenes(true).find(s => s.scene.key !== 'Cursor').scene.start('Map'));
   await p.waitForFunction(() => window.__game.scene.isActive('Map') && window.__game.scene.getScene('Map').sys.settings.status === 5, null, { timeout: 20000 });
@@ -58,7 +58,7 @@ const open = async (vw, vh, url) => {
 // ---------- Bauhof ----------
 {
   const { ctx, p } = await open(450, 800, process.env.FILE || 'file:///home/user/milchwerk/dist-bauhof/bauhof.html');
-  await p.evaluate(() => { localStorage.clear(); localStorage.setItem('milchwerk-save-v2', JSON.stringify({ music: 0, sound: 0, lang: 'de' })); });
+  await p.evaluate(() => { localStorage.clear(); localStorage.setItem('milchwerk-save-v2', JSON.stringify({ music: 0, sound: 0, lang: 'de' })); Storage.prototype.setItem = () => {}; });
   await p.reload(); await p.waitForTimeout(1500);
   const S = `window.__game.scene.getScene('Bauhof')`;
   const cdp = await ctx.newCDPSession(p);

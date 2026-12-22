@@ -11,7 +11,7 @@ const errs = [];
 p.on('pageerror', e => { errs.push(String(e)); console.log('PAGEERROR', (e.stack || '').split('\n').slice(0, 6).join(' | ').slice(0, 700)); });
 p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
 await p.goto(FILE);
-await p.evaluate((L) => { localStorage.clear(); localStorage.setItem('milchwerk-save-v2', JSON.stringify({ music: 0, sound: 0, lang: L })); }, L);
+await p.evaluate((L) => { localStorage.clear(); localStorage.setItem('milchwerk-save-v2', JSON.stringify({ music: 0, sound: 0, lang: L })); Storage.prototype.setItem = () => {}; }, L);
 await p.reload(); await p.waitForTimeout(1500);
 const shot = (n) => p.screenshot({ path: `/tmp/t/${tag}_${L}_${n}.png` });
 const S = `window.__game.scene.getScene('Bauhof')`;

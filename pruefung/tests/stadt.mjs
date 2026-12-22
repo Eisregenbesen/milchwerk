@@ -26,7 +26,7 @@ const M = `window.__game.scene.getScene('Map')`;
 const KEY = 'milchwerk-save-v2';
 const full = (o) => ({ day: 1, stars: 30, seen: 15, taler: 0, upgrades: { h_leitung: 1 }, stock: {}, eventDay: 0, eventId: '', regular: null, streak: 0, totalEarned: 0, xp: 0, level: 0, newSorts: [], tillAt: Date.now(), ...o });
 const base = (city, o = {}) => ({ v: 3, mode: 'bahnhof', shops: { hof: full(), dorf: full(), markt: full(), bio: full(), gross: full(), feinkost: full() }, stadt: 900000, know: 15, news: 15, miles: [], started: true, sahne: 0, sahneSpent: 0, perks: {}, erfolge: [], tutDone: true, won: false, marktOpen: true, music: 0, sound: 0, lang: L, wishSeen: true, ...full({}), city, ...o });
-const seedRaw = async (s) => { await p.evaluate(([k, s]) => { localStorage.clear(); localStorage.setItem(k, JSON.stringify(s)); }, [KEY, s]); await p.reload(); await p.waitForTimeout(1300); };
+const seedRaw = async (s) => { await p.evaluate(([k, s]) => { localStorage.clear(); localStorage.setItem(k, JSON.stringify(s)); Storage.prototype.setItem = () => {}; }, [KEY, s]); await p.reload(); await p.waitForTimeout(1300); };
 const seed = (city, o) => seedRaw(base(city, o));
 const sv = () => p.evaluate(`JSON.parse(localStorage.getItem('${KEY}'))`);
 const active = () => p.evaluate(() => window.__game.scene.getScenes(true).map(s => s.scene.key).filter(k => k !== 'Cursor').join(','));

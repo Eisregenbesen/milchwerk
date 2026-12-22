@@ -55,7 +55,7 @@ const beginDay = async () => {
   await p.waitForFunction(() => window.__game.scene.getScene('Game').running === true, null, { timeout: 15000 }).catch(() => console.log('SCHICHT NOT FOUND'));
 };
 const load = async (s, url = URL0) => {
-  await p.evaluate(([k, s]) => { localStorage.clear(); if (s) localStorage.setItem(k, JSON.stringify(s)); }, [KEY, s]);
+  await p.evaluate(([k, s]) => { localStorage.clear(); if (s) localStorage.setItem(k, JSON.stringify(s)); Storage.prototype.setItem = () => {}; }, [KEY, s]);
   await p.goto('about:blank'); await p.goto(url);
   await p.waitForFunction(() => !!window.__game && window.__game.scene.getScenes(true).some((s) => ['Map', 'Menu', 'Prolog'].includes(s.scene.key)), null, { timeout: 60000 });
 };
@@ -145,6 +145,11 @@ await mapReady();
 await p.waitForFunction(`${M}.time.now > 2500`, null, { timeout: 40000 }).catch(() => 0);
 check((await cardId()) === null && (await p.evaluate(() => window.__save().hubSeen)) === true, 'beim nächsten Start kommt der Hinweis nicht wieder');
 
+// Runde Knöpfe (seit 0.99.3): rechts der eigene Markt und die Übersicht, gleich groß. Nur mit der Maus stehen darüber „+“ und „−“, am Handy
+// zoomt man mit zwei Fingern (das prüft zoom.mjs).
+const rund = await p.evaluate(`${M}.children.list.filter(o => o.type === 'Container' && o.input && o.visible && o.width === o.height && o.depth === 101 && o.x > ${M}.scale.width / 2).map(o => ({ y: Math.round(o.y), d: o.width, t: o.list.find(c => c.type === 'Text')?.text ?? '' })).sort((a, b) => b.y - a.y)`);
+check(rund.length === 4 && rund[0].d === rund[1].d && rund[2].d < rund[1].d && rund.map(o => o.t).join('') === '+−', 'rechts stehen zwei große runde Knöpfe, mit der Maus darüber „+“ und „−“', JSON.stringify(rund));
+
 // 3. Das Menü der Karte: alles aus dem Titelbild.
 const at = await p.evaluate(`${M}.menuAt`);
 check(!!at && (await buttons('Map')).some(x => x.text === T.menu && Math.abs(x.x - at.x) < 2), 'oben links steht "Menü" statt "Zurück"', JSON.stringify(at));
@@ -152,13 +157,27 @@ await tap(at); await p.waitForTimeout(500);
 check((await cardId()) === 'menu', 'ein Tipp öffnet das Menü');
 ct = await cardTexts();
 const btns = await p.evaluate(`${M}.hubBtns`);
-check(['weiter', 'sahne', 'erfolge', 'slots', 'settings'].every(id => btns.some(x => x.kind === 'menu' && x.id === id)), 'Weiterspielen, Sahne-Laden, Erfolge, Spielstand, Einstellungen', btns.map(x => x.id).join(','));
-check(ct.includes('Milchwerk') && ct.some(t => /0\.\d\d/.test(t)) && ct.some(t => t.includes('★ 12 / 30')) && ct.some(t => /\+8\s?%/.test(t)), 'Titel, Version, Sterne und Sahne-Punkte stehen auf dem Blatt', JSON.stringify(ct));
+check(['weiter', 'tages', 'raetsel', 'sahne', 'notizbuch', 'erfolge', 'schmuck', 'statistik', 'slots', 'settings', 'rueckmeldung'].every(id => btns.some(x => x.kind === 'menu' && x.id === id)), 'Weiterspielen, drei Spiele, Jackis Buch mit vier Kacheln, unten Spielstand, Einstellungen, Rückmeldung', btns.map(x => x.id).join(','));
+check(ct.includes('Milchwerk') && ct.some(t => /0\.\d\d/.test(t)) && ct.some(t => t.includes('★ 12 / 30')) && ct.includes('4') && ct.some(t => /^\d+\/\d\d$/.test(t)), 'Titel, Version, Sterne, vier freie Sahne-Punkte und der Stand der Erfolge stehen auf dem Blatt', JSON.stringify(ct));
+// Die Kacheln stehen in zwei Reihen, jede mit einem Bild, das es wirklich gibt.
+const kachel = await p.evaluate(`${M}.card.parts[1].list.filter(o => o.type === 'Container' && o.input && o.list.some(c => c.type === 'Image' && c.texture.key !== '__MISSING') && o.list.some(c => c.type === 'Text') && o.height > 100).map(o => ({ y: Math.round(o.y), x: Math.round(o.x), w: o.width, bild: o.list.find(c => c.type === 'Image').texture.key }))`);
+check(kachel.length === 7 && new Set(kachel.map(k => k.y)).size === 2 && new Set(kachel.map(k => k.bild)).size === 7 && !kachel.some(k => k.bild === 'lock'), 'Sieben Kacheln in zwei Reihen, jede mit eigenem Bild', JSON.stringify(kachel));
 const mb = (await buttons('Map', 200)).filter(x => x.depth < 5000);
 check(mb.length >= 6 && mb.every(x => x.k >= 0.72), 'die Schrift der Knöpfe bleibt gut lesbar', mb.map(x => `${x.text}:${x.k}`).join(' | '));
 const sheet = await p.evaluate(`(() => { const s = ${M}.card.parts[1]; return { y: s.y, H: window.__game.scale.height, bar: ${M}.bar }; })()`);
-check(btns.every(x => x.y > sheet.y + 110 && x.y < sheet.H - 60), 'alle Knöpfe liegen auf dem Blatt', JSON.stringify(sheet));
+check(btns.every(x => x.y > sheet.y + 110 && x.y < sheet.H - 40), 'alle Knöpfe liegen auf dem Blatt', JSON.stringify(sheet));
 await shot('3_menue');
+// Schmuck: seit 0.99.3 ein eigener Eingang (vorher nur über die Erfolge)
+await tap(await hub('menu', 'schmuck')); await p.waitForTimeout(300);
+check(await p.evaluate(() => window.__schmuck.state.open), 'Jackis Schmuck öffnet sich über der Karte');
+await press('Map', T.done, 5000); await p.waitForTimeout(300);
+check((await cardId()) === 'menu' && !(await p.evaluate(() => window.__schmuck.state.open)), 'danach steht wieder das Menü da');
+// Rückmeldung: die Tafel aus HTML
+await tap(await hub('menu', 'rueckmeldung')); await p.waitForTimeout(300);
+check(await p.evaluate(() => window.__rueckmeldung.isOpen()), 'Rückmeldung öffnet sich');
+await p.keyboard.press('Escape'); await p.waitForTimeout(400);
+if (await p.evaluate(() => window.__rueckmeldung.isOpen())) { await p.evaluate(() => [...document.querySelectorAll('button')].pop()?.click()); await p.waitForTimeout(300); }
+check(!(await p.evaluate(() => window.__rueckmeldung.isOpen())), 'und lässt sich schließen');
 // Erfolge
 await tap(await hub('menu', 'erfolge'));
 check((await buttons('Map', 5000)).some(x => new RegExp(T.done).test(x.text)), 'Erfolge öffnen sich über der Karte');
@@ -236,17 +255,17 @@ check((await p.evaluate(() => window.__door)) === 1 && (await cardId()) === null
 await tap(at); await p.waitForTimeout(500);
 check(!!(await hub('tor', 'schreinerei')), 'im Menü steht derselbe Eingang');
 const fits = await p.evaluate(`${M}.hubBtns`);
-check(fits.every(x => x.y < sheet.H - 60) && new Set(fits.map(x => Math.round(x.y))).size >= 4, 'auch mit Eingang liegen alle Knöpfe auf dem Blatt', fits.map(x => `${x.id}:${Math.round(x.y)}`).join(','));
+check(fits.every(x => x.y < sheet.H - 40) && new Set(fits.map(x => Math.round(x.y))).size === 4, 'auch mit Eingang liegen alle Knöpfe auf dem Blatt, in vier Reihen', fits.map(x => `${x.id}:${Math.round(x.y)}`).join(','));
 await shot('10_menue_eingang');
 await tap(await hub('tor', 'schreinerei'));
 check((await p.evaluate(() => window.__door)) === 2, 'auch von dort führt er hinein');
-// Zwei Eingänge: Das Blatt wird im Hochformat höher, kein Knopf rutscht unter "Zurück".
+// Zwei Eingänge: Die Kacheln rücken zusammen, keine liegt über einer anderen.
 await p.evaluate(`(() => { window.__town.doors.baeckerei = { label: () => 'Hinein 2', go: () => {} }; })()`);
 await tap(at); await p.waitForTimeout(500);
 const two = await p.evaluate(`${M}.hubBtns`);
-const backBtn = (await buttons('Map', 200)).filter(x => x.depth < 5000 && new RegExp(`^${T.back}$`).test(x.text)).sort((a, z) => z.y - a.y)[0];
-const lowest = Math.max(...two.map(x => x.y));
-check(two.filter(x => x.kind === 'tor').length === 2 && !!backBtn && backBtn.y - lowest >= (fmt === 'port' ? 72 : 60) && backBtn.y < sheet.H - 30, 'zwei Eingänge passen mit allen Knöpfen auf das Blatt', `unterster ${Math.round(lowest)}, Zurück ${backBtn && Math.round(backBtn.y)}`);
+const breit = await p.evaluate(`${M}.card.parts[1].list.filter(o => o.type === 'Container' && o.input && o.height > 100).map(o => ({ x: o.x, y: Math.round(o.y), w: o.width, t: o.list.find(c => c.type === 'Text').scaleX }))`);
+const enge = breit.some((k, i) => breit.some((q, j) => j > i && q.y === k.y && Math.abs(q.x - k.x) < (q.w + k.w) / 2));
+check(two.filter(x => x.kind === 'tor').length === 2 && breit.length === 9 && !enge && breit.every(k => k.t >= 0.55), 'zwei Eingänge passen mit allen Kacheln auf das Blatt', JSON.stringify(breit));
 await shot('10b_zwei_eingaenge');
 await p.evaluate(`(() => { delete window.__town.doors.baeckerei; ${M}.closeCard(false); })()`);
 await p.evaluate(`(() => { delete window.__town.doors.schreinerei; ${M}.buildTags(); ${M}.apply(); })()`);

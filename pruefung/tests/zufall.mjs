@@ -194,7 +194,7 @@ const KERN = (k) => {
 };
 
 await p.goto(URL0);
-await p.evaluate(([k, s]) => { localStorage.clear(); if (s) localStorage.setItem(k, JSON.stringify(s)); }, [KEY, STAENDE[stand]]);
+await p.evaluate(([k, s]) => { localStorage.clear(); if (s) localStorage.setItem(k, JSON.stringify(s)); Storage.prototype.setItem = () => {}; }, [KEY, STAENDE[stand]]);
 await p.reload(); await bereit(); await p.waitForTimeout(500); await einbauen();
 let z = +start0 * 31 + 7;
 const rnd = () => { z = (z * 1664525 + 1013904223) >>> 0; return z / 4294967296; };

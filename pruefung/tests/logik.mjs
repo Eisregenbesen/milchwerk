@@ -48,7 +48,7 @@ const boot = async () => {
 };
 const shop = (o) => ({ day: 1, stars: 0, seen: 15, taler: 0, upgrades: {}, stock: {}, eventDay: 0, eventId: '', regular: null, streak: 0, totalEarned: 0, xp: 0, level: 0, newSorts: [], tillAt: 0, ...o });
 const v3 = (o) => ({ v: 3, mode: 'hof', shops: {}, stadt: 0, know: 1, news: 15, miles: [], started: true, sahne: 0, sahneSpent: 0, perks: {}, erfolge: [], tutDone: true, won: false, marktOpen: false, music: 0, sound: 0, lang: L, ...shop({}), ...o });
-const seed = async (s) => { await p.evaluate(([k, s]) => { localStorage.clear(); localStorage.setItem(k, JSON.stringify(s)); }, [KEY, s]); await boot(); };
+const seed = async (s) => { await p.evaluate(([k, s]) => { localStorage.clear(); localStorage.setItem(k, JSON.stringify(s)); Storage.prototype.setItem = () => {}; }, [KEY, s]); await boot(); };
 const start = async (key, data) => {
   await p.evaluate(([k, d]) => { window.__game.scene.getScenes(true).find((s) => s.scene.key !== 'Cursor').scene.start(k, d); }, [key, data]);
   await p.waitForFunction((k) => window.__game.scene.isActive(k), key, { timeout: 60000 });
@@ -251,7 +251,7 @@ await run('dicht', async () => {
 
 await run('kaputt', async () => {
   const raw = '{"v":3,"mode":"hof","stars":14,"taler":1234,"day":9,';
-  await p.evaluate(([k, raw]) => { localStorage.clear(); localStorage.setItem(k, raw); }, [KEY, raw]);
+  await p.evaluate(([k, raw]) => { localStorage.clear(); localStorage.setItem(k, raw); Storage.prototype.setItem = () => {}; }, [KEY, raw]);
   await boot();
   await p.evaluate(() => { const s = window.__save(); s.day = 1; });
   const kept = await p.evaluate(([k, raw]) => Object.keys(localStorage).filter((x) => localStorage.getItem(x) === raw && x !== k), [KEY, raw]);

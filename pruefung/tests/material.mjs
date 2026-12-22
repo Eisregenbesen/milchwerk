@@ -2,6 +2,7 @@
 // Symbole ★ ♥ ✓ in einer eigenen kleinen Schrift, Knöpfe aus Holz, Blätter aus Pappe mit Klebestreifen, runde Messingknöpfe.
 //   node tests/material.mjs <port|land> <de|en|es|ru>     Bilder nach /tmp/t (Mt<p|l>_<sprache>_*.png). Endet mit „ALLES OK“.
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
+import { laden } from './_laden.mjs';
 const [fmt = 'port', L = 'de'] = process.argv.slice(2);
 const VW = fmt === 'port' ? 720 : 1280, VH = fmt === 'port' ? 1280 : 720;
 const tag = `Mt${fmt[0]}_${L}`;
@@ -23,7 +24,7 @@ const shop = (o) => ({ day: 1, stars: 30, seen: 15, taler: 0, upgrades: { h_leit
 const v3 = (o) => ({ v: 3, mode: 'hof', shops: {}, stadt: 0, know: 15, news: 15, miles: ['hof-sterne'], started: true, sahne: 0, sahneSpent: 0, perks: {}, erfolge: [], tutDone: true, won: false, marktOpen: false, wishSeen: true, hubSeen: true, lastAt: Date.now(), music: 0, sound: 0, lang: L, story: { prolog: 'gesehen', moments: [], notes: [], cards: [], handover: 99 }, ...shop({}), ...o });
 const goals = (n) => Array.from({ length: 7 }, (_, i) => i < n);
 const city = { goals: goals(0), shipped: ['hof'], rankMin: 0, feste: [], built: { kuhweide: 1, schreinerei: 1, bauernhaus: 3 }, lots: ['kuhweide', 'bauernhaus', 'schreinerei', 'bauernhaus', 'bauernhaus'] };
-const seed = async (s) => { await p.evaluate(([k, s]) => { localStorage.clear(); localStorage.setItem(k, JSON.stringify(s)); }, [KEY, s]); await p.reload(); await p.waitForTimeout(1300); };
+const seed = (s) => laden(p, KEY, s);
 const mapReady = async () => { await p.waitForFunction(() => window.__game.scene.isActive('Map') && window.__game.scene.getScene('Map').sys.settings.status === 5, null, { timeout: 20000 }).catch(() => console.log('KARTE NOT FOUND')); await p.waitForTimeout(900); };
 
 await seed(v3({ city }));
