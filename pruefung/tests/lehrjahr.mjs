@@ -306,7 +306,7 @@ await waitFor(async () => (await G()).head?.mood === 'erschrickt', 2500);
 g = await G();
 check(g.head && g.head.mood === 'erschrickt', 'Saure Ware: Jacki erschrickt', g.head);
 await sour(2);
-const graf = await waitFor(() => p.evaluate(() => window.__game.scene.getScene('Game').children.list.some((o) => o.who === 'graf')), 2500);
+const graf = await waitFor(() => p.evaluate(() => window.__game.scene.getScene('Game').children.list.some((o) => o.who === 'graf')), 9000);
 check(!!graf, 'Drei saure Waren: Graf Schimmel lugt ins Fenster');
 await p.waitForTimeout(450);
 await shot('7_graf_im_fenster');

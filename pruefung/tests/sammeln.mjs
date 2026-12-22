@@ -58,7 +58,8 @@ const ready = async () => {
 };
 const load = async (s, query = '') => {
   await p.goto(URL0 + query);
-  await p.evaluate(([k, s]) => { localStorage.clear(); localStorage.setItem(k, JSON.stringify(s)); }, [KEY, s]);
+  // Das Spiel auf der alten Seite darf den neuen Stand nicht mehr überschreiben, bevor sie weg ist.
+  await p.evaluate(([k, s]) => { localStorage.clear(); localStorage.setItem(k, JSON.stringify(s)); Storage.prototype.setItem = () => {}; }, [KEY, s]);
   await p.goto('about:blank'); await p.goto(URL0 + query);
   await ready();
 };
