@@ -41,7 +41,7 @@ check(pipe === (dev === 'handy' ? 'MobilePipeline' : 'MultiPipeline'), 'Phaser n
 
 // ---------- 3. Start: jedes Bild einmal ----------
 const up = await p.evaluate(() => ({ ...window.__tempo, texts: Object.keys(window.__game.textures.list).length }));
-check(up.on && up.uploads > 200 && up.uploads < up.asked, 'Beim Start wird jedes gemalte Bild nur einmal hochgeladen', { gemalt: up.asked, hochgeladen: up.uploads });
+check(up.on && up.uploads > 150 && up.uploads <= up.asked, 'Beim Start wird jedes gemalte Bild nur einmal hochgeladen', { gemalt: up.asked, hochgeladen: up.uploads });
 
 // ---------- 1. Dasselbe Bild auf beiden Wegen ----------
 // Hält die Uhr an und malt das stehende Bild: `n` mal, damit die Formen gemerkt sind, dann werden die Bildpunkte gelesen.

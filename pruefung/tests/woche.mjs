@@ -199,7 +199,7 @@ const seasons = [['sommer', 'sonnenschirm', 2], ['herbst', 'kuerbisse', 5], ['wi
 for (const [se, id, day] of seasons) {
   await p.evaluate(`(() => { window.__town.clock = () => new Date(2026, 11, ${day}, 12); const m = ${M}; m.exitBuild(); m.enterBuild(); })()`); await p.waitForTimeout(500);
   const got = await bar();
-  const tex = await p.evaluate(`window.__game.textures.getTextureKeys().some(k => k.includes('${id}'))`);
+  const tex = await p.evaluate(`!!${M}.bilder.paket.bild['deko_${id}']`);
   check(got.includes(id) && got.filter(x => ['narzissen', 'sonnenschirm', 'kuerbisse', 'schneemann'].includes(x)).length === 1 && tex, `${se}: in der Leiste steht ${id}, mit Bild`, got.join());
   await s.shot(`4_leiste_${se}`);
 }

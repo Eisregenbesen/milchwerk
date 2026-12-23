@@ -189,7 +189,7 @@ check((await active()) === 'Map', '„Zur Karte“ im Laden führt auf die Stadt
 // Der Laden schickt mit einem Ziel auf die Karte („Zur Karte: Großmarkt wartet“): Sie zeigt gleich diesen Markt.
 await p.evaluate(() => void window.__game.scene.getScene('Map').scene.start('Map', { look: 'gross' }));
 await p.waitForTimeout(900);
-{ const v = (await probe()).view; const at = await p.evaluate(`${M}.t.quarters[4].at`); check(Math.abs(v.x - at.x) < 3 && Math.abs(v.y - (at.y - 68)) < 3 && !(await p.evaluate(`!!${M}.card`)), 'Mit einem Ziel zeigt die Karte gleich diesen Markt', `${Math.round(v.x)}/${Math.round(v.y)} statt ${at.x}/${at.y - 68}`); }
+{ const v = (await probe()).view; const at = await p.evaluate(`${M}.t.quarters[4].at`); check(Math.abs(v.x - (at.x + 74)) < 3 && Math.abs(v.y - (at.y - 74)) < 3 && !(await p.evaluate(`!!${M}.card`)), 'Mit einem Ziel zeigt die Karte gleich diesen Markt', `${Math.round(v.x)}/${Math.round(v.y)} statt ${at.x}/${at.y - 68}`); }
 
 // ---------- 8. Pleite: Ein Markt beginnt wieder bei null Sternen, sein Viertel bleibt erschlossen und die Gebäude stehen ----------
 await seed({ built: { bauernhaus: 2 }, lots: lotsOf(38, 'bauernhaus', 'bauernhaus') }, { miles: ['hof-sterne', 'dorf-sterne', 'markt-sterne', 'bio-sterne', 'gross-sterne', 'feinkost-sterne'] });

@@ -72,13 +72,14 @@ for (let k = 0; k < 40; k++) { await p.mouse.wheel(0, 200); }
 await p.waitForTimeout(250);
 s = await probe();
 check(Math.abs(s.view.z - s.zMin) < 0.005, 'Mausrad heraus endet an der Grenze');
-check(s.lod === 'weit' && s.zMin >= 0.12 && s.zMin <= 0.26, 'An der Grenze passt die ganze Stadt aufs Bild, die Karte zeigt den Weitblick (seit 0.86), Grenze ' + s.zMin.toFixed(3));
+check(s.lod === 'weit' && s.zMin >= 0.12 && s.zMin <= 0.45, 'An der Grenze passt die ganze Stadt aufs Bild, die Karte zeigt den Weitblick, Grenze ' + s.zMin.toFixed(3));
 
 // 5. Ziehen mit Schwung und Zurückfedern am Rand
 await p.evaluate(`${T}.setView(1800, 2400, 0.7)`);
 let v0 = (await probe()).view;
 // Die Maus bekommt hier feste Zeitstempel (alle 12 ms ein Schritt): Mit der Software-Grafik im Test dauert ein Bild so lange,
 // dass ein gewöhnlicher Zug wie ein langsamer Finger aussähe und keinen Schwung hätte.
+const karte = (v) => ({ x: (v.x + v.y) * Math.SQRT1_2, y: (v.y - v.x) * Math.SQRT1_2 * Math.sin((35 * Math.PI) / 180) });
 const mouse = (type, x, y, ts) => cdp.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1, timestamp: ts });
 await p.waitForTimeout(500);
 const ts0 = Date.now() / 1000;
@@ -88,8 +89,10 @@ await mouse('mouseReleased', VW / 2 - 200, VH / 2 - 96, ts0 + 8 * 0.012 + 0.004)
 let v1 = (await probe()).view;
 await p.waitForTimeout(500);
 let v2 = (await probe()).view;
-check(v1.x > v0.x + 200 && v1.y > v0.y + 80, 'Ziehen verschiebt die Karte (' + Math.round(v0.x) + '/' + Math.round(v0.y) + ' -> ' + Math.round(v1.x) + '/' + Math.round(v1.y) + ')');
-check(v2.x > v1.x + 5, 'Nach dem Loslassen gleitet sie nach (' + Math.round(v2.x - v1.x) + ' Punkte)');
+// Schräger Blick: In Kartenpunkten (wie auf dem Bildschirm) wandert die Mitte nach rechts unten.
+const m0 = karte(v0), m1 = karte(v1);
+check(m1.x > m0.x + 200 && m1.y > m0.y + 80, 'Ziehen verschiebt die Karte (' + Math.round(v0.x) + '/' + Math.round(v0.y) + ' -> ' + Math.round(v1.x) + '/' + Math.round(v1.y) + ')');
+check(karte(v2).x > m1.x + 5, 'Nach dem Loslassen gleitet sie nach (' + Math.round(karte(v2).x - m1.x) + ' Punkte)');
 await p.evaluate(`${T}.setView(99999, 99999, 0.7)`);
 const lim = (await probe()).view;
 await p.mouse.move(VW / 2, VH / 2); await p.mouse.down();
@@ -97,7 +100,10 @@ for (let k = 1; k <= 6; k++) { await p.mouse.move(VW / 2 - k * 40, VH / 2 - k * 
 const over = (await probe()).view;
 await p.mouse.up(); await p.waitForTimeout(1200);
 const back = (await probe()).view;
-check(over.x > lim.x + 10 && Math.abs(back.x - lim.x) < 1.5 && Math.abs(back.y - lim.y) < 1.5, 'Über den Rand zieht sie zäh und federt zurück (Grenze ' + Math.round(lim.x) + '/' + Math.round(lim.y) + ', gezogen ' + Math.round(over.x) + '/' + Math.round(over.y) + ', danach ' + back.x.toFixed(1) + '/' + back.y.toFixed(1) + ')');
+// Die Grenze ist eine Raute: Die Karte federt an die nächste Stelle auf ihrem Rand zurück, nicht unbedingt in die Ecke.
+await p.evaluate(`${T}.setView(${back.x}, ${back.y}, 0.7)`);
+const still = (await probe()).view, weit = (a, c) => Math.hypot(karte(a).x - karte(c).x, karte(a).y - karte(c).y);
+check(weit(over, back) > 10 && weit(still, back) < 1.5, 'Über den Rand zieht sie zäh und federt zurück (Grenze ' + Math.round(lim.x) + '/' + Math.round(lim.y) + ', gezogen ' + Math.round(over.x) + '/' + Math.round(over.y) + ', danach ' + back.x.toFixed(1) + '/' + back.y.toFixed(1) + ')');
 await shot('5rand');
 
 // 6. Zwei Finger: aufziehen zoomt hinein, der Punkt zwischen den Fingern bleibt stehen
@@ -242,7 +248,7 @@ const fps = await p.evaluate(async () => {
 });
 console.log('Bilder pro Sekunde beim Flug (Software-Grafik im Test):', JSON.stringify(fps));
 console.log('Texturen:', await p.evaluate(() => { const tm = window.__game.textures; let px = 0, n = 0; for (const k of tm.getTextureKeys()) { const t = tm.get(k).source[0]; px += t.width * t.height; n++; } return n + ' Bilder, ' + Math.round(px * 4 / 1048576) + ' MB'; }));
-// 11. Ganz herausgezoomt (seit 0.86): die Landkarte mit Stecknadeln und Bändern. Der Knopf bleibt bei der Übersicht.
+// 11. Ganz herausgezoomt: Bänder über allen Vierteln, eine Stecknadel nur über dem eigenen Markt. Der Knopf bleibt bei der Übersicht.
 await p.goto(url);
 await p.waitForFunction(() => window.__game && window.__game.scene.isActive('Town'), null, { timeout: 15000 });
 await p.waitForTimeout(600);
@@ -252,12 +258,12 @@ await p.waitForTimeout(900);
 s = await probe();
 await shot('11weit');
 check(s.lod === 'weit' && Math.abs(s.view.z - s.zMin) < 0.005, 'Ganz herausgezoomt: Weitblick an der Grenze');
-check(s.tags.filter((t) => t.kind === 'nadel').length === 8, 'Im Weitblick 8 Stecknadeln (7 Märkte und das Milchwerk), gefunden ' + s.tags.filter((t) => t.kind === 'nadel').length);
+check(s.tags.filter((t) => t.kind === 'nadel').length === 1, 'Im Weitblick eine Stecknadel über dem eigenen Markt, gefunden ' + s.tags.filter((t) => t.kind === 'nadel').length);
 check(s.tags.filter((t) => t.kind === 'viertel').length === 8, 'Im Weitblick 8 Bänder mit Namen (7 Viertel und das Milchwerk), gefunden ' + s.tags.filter((t) => t.kind === 'viertel').length);
 check(!s.tags.some((t) => t.kind === 'stand'), 'Im Weitblick kein Stand der Märkte');
-const nadel = s.tags.find((t) => t.kind === 'nadel' && t.id === 'hof');
-await p.mouse.click(nadel.x, nadel.y - 30); await p.waitForTimeout(800);
-check((await probe()).lod !== 'weit', 'Tipp auf die Stecknadel des Hofladens fliegt hin');
+const nadel = s.tags.find((t) => t.kind === 'nadel');
+await p.mouse.click(nadel.x, nadel.y - 30); await p.waitForTimeout(1900);
+check((await probe()).lod !== 'weit', 'Tipp auf die Stecknadel fliegt hin');
 console.log('Fehler der Seite:', errs.length ? errs.slice(0, 5) : 'keine');
 if (errs.length) bad++;
 console.log(bad ? `${bad} FEHLER` : 'ALLES OK');

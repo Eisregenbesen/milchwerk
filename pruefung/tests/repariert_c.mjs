@@ -1,5 +1,5 @@
 // Repariertes auf der Stadtkarte (Durchsicht nach 0.99.5), jeder Fehler erst nachgestellt und dann behoben. Die Regeln dazu: `repariert_c.ts`.
-//  weit      Beginnt die Karte ganz herausgezoomt (neu geladen, gedreht), liegt gleich die Landkarte da, nicht die Landschaft.
+//  weit      Beginnt die Karte ganz herausgezoomt (neu geladen, gedreht), liegt gleich die ganze Stadt da, ohne Lücken.
 //  abbruch   Bricht das Handy eine Berührung ab (Wischgeste vom Rand, Anruf), öffnet sich kein Gebäude. Ein echter Tipp öffnet es.
 //  graf      Graf Schimmel steht nach vielen schnellen Tipps wieder auf dem Boden.
 //  blatt     Das offene Blatt eines Betriebs zeigt neue Ware von selbst, und der Knopf sammelt sie ein.
@@ -86,7 +86,7 @@ const seed = async (s, { at = 0, view = null } = {}) => {
 };
 const turn = async () => { const v = p.viewportSize(); await p.setViewportSize({ width: v.height, height: v.width }); await p.waitForTimeout(200); await ready(); };
 /** Rückt ein Gebäude ins Bild und gibt den Bildpunkt darauf zurück. */
-const house = async (id, z = 1.1) => { const at = await g(`const h = s.houses.find((x) => x.p.id === '${id}'); s.setView(h.img.x, h.img.y / s.tilt, ${z}); const q = s.toScreen(h.img.x, h.img.y / s.tilt); return { x: q.x, y: q.y - 25 };`); await frames(); return at; };
+const house = async (id, z = 1.1) => { const at = await g(`const h = s.houses.find((x) => x.p.id === '${id}'), at = s.hits.find((x) => x.p === h.p).at; s.setView(at.x, at.y, ${z}); const q = s.toScreen(at.x, at.y); return { x: q.x, y: q.y - 25 };`); await frames(); return at; };
 /** Texte auf dem offenen Blatt, und ob der Knopf dazu gedrückt werden kann. */
 const TEXTS = `const out = []; const walk = (o, x, y) => { x += o.x; y += o.y; if (o.type === 'Text' && o.text) { const k = o.parentContainer; out.push({ t: o.text, on: k?.getData?.('enabled') ?? null, x: k?.input ? k.x + (k.parentContainer?.x ?? 0) : x, y: k?.input ? k.y + (k.parentContainer?.y ?? 0) : y }); } o.list?.forEach((c) => walk(c, x, y)); }; (s.card?.parts ?? []).forEach((o) => walk(o, 0, 0));`;
 const T = {
@@ -100,14 +100,14 @@ await p.goto(URL0);
 
 await run('weit', async () => {
   await seed(town(), { view: { x: 1824, y: 2300, z: 0.17 } });
-  const karte = `const k = s.probe().karte; return k.a === 1 && k.baked && k.rests ? k : null;`;
-  // Die Landkarte war früher erst nach der ersten Bewegung da. Die Karte rührt hier niemand an.
-  check(!!(await until(karte, 15000)), 'Ganz herausgezoomt geladen: Die Landkarte liegt von selbst da', await g(`return [s.probe().karte, s.view.z];`));
+  const karte = `const b = s.boden; return s.view.z < 0.4 && b.aufgebaut && s.bilder.aufgebaut && b.grob.every((q) => q.bild && q.bild.alpha > 0.99) && s.houses.every((h) => h.ding.koerper) ? s.view.z : null;`;
+  // Die Karte rührt hier niemand an.
+  check(!!(await until(karte, 15000)), 'Ganz herausgezoomt geladen: Die ganze Stadt liegt von selbst da', await g(`return [s.boden.aufgebaut, s.bilder.aufgebaut, s.view.z];`));
   await shot('weit');
   await turn();
-  check(!!(await until(karte, 15000)), 'Nach dem Drehen auch', await g(`return [s.probe().karte, s.view.z];`));
+  check(!!(await until(karte, 15000)), 'Nach dem Drehen auch', await g(`return [s.boden.aufgebaut, s.bilder.aufgebaut, s.view.z];`));
   await seed(town(), { view: { x: 1824, y: 2300, z: 0.9 } });
-  check(await g(`const k = s.probe().karte; return k.a === 0 && !k.rests;`), 'Nah geladen zeigt sie weiter die Landschaft');
+  check(!!(await until(`return s.boden.aufgebaut && [...s.boden.fein].some((q) => q.bild && q.zuletzt === s.boden.takt);`, 15000)), 'Nah geladen liegt der feine Boden da');
 });
 
 await run('abbruch', async () => {
@@ -140,10 +140,11 @@ await run('graf', async () => {
   await g(`s.probeGraf();`);
   await frames();
   // Zehn schnelle Tipps, jeder mitten im Hüpfer davor.
-  await g(`for (let k = 0; k < 10; k++) { s.grafTalk(); for (let j = 0; j < 6; j++) for (const t of s.tweens.getTweensOf(s.graf.img)) t.update(16); }`);
-  const up = await g(`return s.graf.fy * s.tilt - s.graf.img.y;`);
-  await until(`return s.tweens.getTweensOf(s.graf.img).length === 0;`);
-  const end = await g(`return s.graf.fy * s.tilt - s.graf.img.y;`);
+  const y0 = await g(`return s.graf.img.y;`);
+  const up = await g(`let up = 0; for (let k = 0; k < 10; k++) { s.grafTalk(); for (let j = 0; j < 6; j++) { s.stepLife(0.016); up = Math.max(up, ${y0} - s.graf.img.y); } } return up;`);
+  await until(`return s.graf.hop === 0;`);
+  await frames();
+  const end = await g(`return ${y0} - s.graf.img.y;`);
   check(up > 0 && up <= 6.01, 'Graf Schimmel hüpft bei jedem Tipp gleich hoch', up);
   check(Math.abs(end) < 0.01, 'Nach vielen schnellen Tipps steht er wieder auf dem Boden', end);
 });
@@ -300,7 +301,7 @@ await run('eier', async () => {
   // Karfreitag, 26. März 2027, 20 Uhr
   const at = Date.UTC(2027, 2, 26, 19);
   await seed(town({ ...shop({ taler: 9000, tillAt: at }), city: city({ rampAt: at }) }), { at });
-  const eggs = `s.hunt.eggs.filter((e) => !e.gone && e.o.active)`;
+  const eggs = `s.hunt.eggs.filter((e) => !e.gone && s.bilder.dinge.has(e.o))`;
   const n0 = await g(`return ${eggs}.length;`);
   check(n0 === 5, 'Karfreitag: fünf Eier sind versteckt', n0);
   // Zwei davon gefunden, drei bleiben liegen.
@@ -322,8 +323,8 @@ await run('eier', async () => {
     document.dispatchEvent(new Event('visibilitychange'));
   }, 12 * HOUR);
   const da = await until(`return ${eggs}.length === 5;`, 20000);
-  const neu = await g(`return { n: ${eggs}.length, at: ${eggs}.map((e) => [e.x, e.fy].join()), offen: window.__fest.festHunt().open.length, liegt: ${eggs}.every((e) => s.objLayer.list.includes(e.o) && s.stands.some((x) => x.o === e.o)), stands: s.stands.filter((x) => x.o.name === 'osterei').length };`);
-  check(!!da && neu.offen === 5 && neu.liegt && neu.stands === 5, 'Am nächsten Tag liegen fünf neue Eier auf derselben offenen Karte, die alten sind weg', neu);
+  const neu = await g(`return { n: ${eggs}.length, at: ${eggs}.map((e) => [e.x, e.fy].join()), offen: window.__fest.festHunt().open.length, dinge: [...s.bilder.dinge].filter((d) => d.etikett === 'osterei').length };`);
+  check(!!da && neu.offen === 5 && neu.dinge === 5, 'Am nächsten Tag liegen fünf neue Eier auf derselben offenen Karte, die alten sind weg', neu);
   check(neu.at.some((x) => !alt.at.includes(x)), 'An neuen Plätzen', { alt: alt.at, neu: neu.at });
   // Sie sind nur im nahen Zoom zu sehen und lassen sich finden.
   await g(`s.closeCard(false); s.setView(s.view.x, s.view.y, 0.6);`);
