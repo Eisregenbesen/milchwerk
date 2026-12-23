@@ -141,15 +141,16 @@ if (teil.includes('a')) {
 
   // ---------- 2. Morgentafel ----------
   console.log('== Morgen ==');
-  await load(hof({ day: 5, stars: 13 }));
+  // Die kleinen Helfer sind hier schon da: Ihre Belohnungen kämen sonst zuerst (`tests/einstieg.mjs`).
+  await load(hof({ day: 5, stars: 13, da: ['khelfer'] }));
   await inDenLaden();
   let g = await G();
   check(g.neu.length === 1 && g.neu[0].includes(await name('ordnung')) && g.lektion === 'ordnung', 'Sechs Sachen warten, eine kommt: Ordnungsbonus', g);
-  check(!g.kann.ordnung && !g.event && (await sv()).lern.da.length === 0, 'Gemerkt ist sie noch nicht, ein Tagesereignis gibt es auch nicht', g);
+  check(!g.kann.ordnung && !g.event && !(await sv()).lern.da.includes('ordnung'), 'Gemerkt ist sie noch nicht, ein Tagesereignis gibt es auch nicht', g);
   await shot('5_morgen');
   await los();
   let s = await sv();
-  check(s.lern.da.join() === 'ordnung' && s.lern.tag === 'hof:5:ordnung' && !(await G()).kann.eil, '„Schicht starten“ merkt sie sich, die anderen gelten noch nicht', s.lern);
+  check(s.lern.da.join() === 'kh-uhr,kh-hanne,kh-regen,ordnung' && s.lern.tag === 'hof:5:ordnung' && !(await G()).kann.eil, '„Schicht starten“ merkt sie sich, die anderen gelten noch nicht', s.lern);
   // Neu geladen, bevor der Tag vorbei ist: Es bleibt bei der einen.
   s.lern = { ...s.lern };
   await load(s);
@@ -189,7 +190,7 @@ if (teil.includes('a')) {
     }
     return out;
   });
-  check(alle.length === 16 && alle.every((x) => x.bild && x.gross && x.passt && x.px >= 24), 'Alle 16 Lektionen: Bild da, Name passt auf die Tafel', alle.filter((x) => !(x.bild && x.gross && x.passt && x.px >= 24)));
+  check(alle.length === 18 && alle.every((x) => x.bild && x.gross && x.passt && x.px >= 24), 'Alle 18 Lektionen: Bild da, Name passt auf die Tafel', alle.filter((x) => !(x.bild && x.gross && x.passt && x.px >= 24)));
 }
 
 if (teil.includes('b')) {

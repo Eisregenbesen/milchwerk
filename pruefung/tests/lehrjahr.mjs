@@ -185,7 +185,7 @@ await p.evaluate(() => window.__game.scene.getScenes(true).find((s) => s.scene.k
 await p.waitForTimeout(1500);
 await press('Game', T.shift);
 await p.waitForTimeout(400);
-const ALL = ['khelfer', 'ereignis', 'doppel', 'angebot', 'eil', 'gross', 'noergler', 'schnapper', 'stamm', 'vor', 'pfand', 'kuehl', 'mittag', 'kontrolle', 'ordnung', 'joghurt'];
+const ALL = ['kh-uhr', 'ereignis', 'doppel', 'angebot', 'eil', 'gross', 'noergler', 'schnapper', 'stamm', 'vor', 'pfand', 'kuehl', 'mittag', 'kontrolle', 'ordnung', 'joghurt'];
 const got = [];
 const force = (id) => p.evaluate((id) => {
   const s = window.__game.scene.getScene('Game');
@@ -224,7 +224,7 @@ while (got.length < ALL.length && rounds++ < 80) {
   g = await G();
   if (!g.active) { check(false, 'Spieltag endete vor allen Momenten', await active()); break; }
   if (!g.talk) {
-    const todo = ALL.find((id) => !got.includes(id) && !['khelfer', 'ereignis', 'doppel', 'angebot'].includes(id));
+    const todo = ALL.find((id) => !got.includes(id) && !['kh-uhr', 'ereignis', 'doppel', 'angebot'].includes(id));
     if (!todo) { await p.waitForTimeout(300); continue; }
     // Damit der Tag nicht vorher endet: Uhr zurückdrehen.
     await p.evaluate(() => { const s = window.__game.scene.getScene('Game'); if (s.timeLeft < 50) s.timeLeft = 80; });
@@ -255,6 +255,13 @@ while (got.length < ALL.length && rounds++ < 80) {
     // Blättern bis zur letzten Seite, dann die Handlung.
     for (let k = 0; k < 4 && g.b && g.b.page < g.b.pages - 1; k++) { await tap(g.b.center, 300); g = await G(); }
     check(g.talk === 'joghurt', 'Joghurtbereiter wartet auf die Handlung', g.talk);
+    await settle();
+    // Auf jeder Milch liegt andere Ware (kommt bei vollen Lieferungen vor): Der Finger zeigt trotzdem auf eine, die man greifen kann.
+    await p.evaluate(() => {
+      const s = window.__game.scene.getScene('Game'), milch = ['vollmilch', 'fettarm'], fremd = s.products.find((q) => !milch.includes(q.id));
+      s.items.filter((i) => i.st === 'pile' && milch.includes(i.product.id)).forEach((m) => s.spawn(fremd, 6, m.x + 20, m.y + 6, m.x + 20, m.y + 6, 0));
+    });
+    await p.waitForTimeout(700);
     await settle();
     g = await G();
     if (g.b && g.b.source) await drag(g.b.source, g.b.target);
@@ -295,7 +302,7 @@ await p.waitForTimeout(400);
 await force('sortierer-greift');
 await p.waitForTimeout(5000);
 check(!(await story()).moments.includes('sortierer-greift'), 'Am Abend erklärt: kein zweites Mal im Spieltag', (await story()).moments);
-await seed(v3({ day, stars: 26, seen: 14, know: 14, news: 14, level: 6, xp: 1900, taler: 500, upgrades: { s_milch: 1 }, eventDay: day, eventId: 'schule', story: { ...STORY(['tag1', 'kauf', 'helfer', ...ALL]), handover: 99 } }));
+await seed(v3({ day, stars: 26, seen: 14, know: 14, news: 14, level: 6, xp: 1900, taler: 500, upgrades: { s_milch: 1 }, eventDay: day, eventId: 'schule', story: { ...STORY(['tag1', 'kauf', 'helfer', 'khelfer', ...ALL]), handover: 99 } }));
 await p.evaluate(() => window.__game.scene.getScenes(true).find((s) => s.scene.key !== 'Cursor').scene.start('Game'));
 await p.waitForTimeout(1500);
 await press('Game', T.shift);
