@@ -72,7 +72,7 @@ for (let k = 0; k < 40; k++) { await p.mouse.wheel(0, 200); }
 await p.waitForTimeout(250);
 s = await probe();
 check(Math.abs(s.view.z - s.zMin) < 0.005, 'Mausrad heraus endet an der Grenze');
-check(s.lod === 'weit' && s.zMin >= 0.12 && s.zMin <= 0.45, 'An der Grenze passt die ganze Stadt aufs Bild, die Karte zeigt den Weitblick, Grenze ' + s.zMin.toFixed(3));
+check(s.lod === 'mittel' && s.zMin >= 0.49 && s.zMin <= 0.6, 'An der Grenze stehen noch Häuser im Bild, nicht die ganze Stadt, Grenze ' + s.zMin.toFixed(3));
 
 // 5. Ziehen mit Schwung und Zurückfedern am Rand
 await p.evaluate(`${T}.setView(1800, 2400, 0.7)`);
@@ -248,8 +248,8 @@ const fps = await p.evaluate(async () => {
 });
 console.log('Bilder pro Sekunde beim Flug (Software-Grafik im Test):', JSON.stringify(fps));
 console.log('Texturen:', await p.evaluate(() => { const tm = window.__game.textures; let px = 0, n = 0; for (const k of tm.getTextureKeys()) { const t = tm.get(k).source[0]; px += t.width * t.height; n++; } return n + ' Bilder, ' + Math.round(px * 4 / 1048576) + ' MB'; }));
-// 11. Ganz herausgezoomt: Bänder über allen Vierteln, eine Stecknadel nur über dem eigenen Markt. Der Knopf bleibt bei der Übersicht.
-await p.goto(url);
+// 11. Nur die Vorschau zoomt mit `?weit` ganz heraus: Bänder über allen Vierteln, eine Stecknadel nur über dem eigenen Markt.
+await p.goto(url + '&weit');
 await p.waitForFunction(() => window.__game && window.__game.scene.isActive('Town'), null, { timeout: 15000 });
 await p.waitForTimeout(600);
 await p.mouse.move(VW / 2, VH / 2);
