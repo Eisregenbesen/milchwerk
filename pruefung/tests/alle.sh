@@ -154,6 +154,8 @@ for f in port land; do for l in de en es ru; do run erinnerung_${f}_$l node test
 run regeln_erinnerung bash -c 'npx esbuild tests/erinnerung.ts --bundle --platform=node --outfile=/tmp/erinnerung.cjs --log-level=error && TZ=Europe/Berlin node /tmp/erinnerung.cjs'
 # Mehr Deko und Läden einrichten (seit 0.68)
 for f in port land; do for l in de en es ru; do run einrichtung_${f}_$l node tests/einrichtung.mjs $f $l; done; done
+for f in port land; do for l in de en es ru; do run regal_${f}_$l node tests/regal.mjs $f $l; done; done
+run regal_lang_de node tests/regal.mjs lang de
 run regeln_einrichtung bash -c 'npx esbuild tests/einrichtung.ts --bundle --platform=node --outfile=/tmp/einrichtung.cjs --log-level=error && node /tmp/einrichtung.cjs'
 # Version 0.69: Meisterprüfungen und Tages-Challenge (Ideen 10 und 11)
 for f in port land; do for l in de en es ru; do run meister_${f}_$l node tests/meister.mjs $f $l; done; done

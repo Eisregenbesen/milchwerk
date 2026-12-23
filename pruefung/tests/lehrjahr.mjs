@@ -151,13 +151,13 @@ const sh = await p.evaluate(() => {
   const s = window.__game.scene.getScene('Shop');
   const b = window.__story.bubbles().find((x) => x.scene === s);
   const jacki = s.children.list.filter((o) => o.who === 'jacki').length;
-  return { stars: s.stats.stars, jacki, coach: s.coachOn, spots: s.spots, b: b && { text: b.text.text, pages: b.pages.length, target: b.target, skip: b.skipAt() } };
+  return { stars: s.stats.stars, jacki, coach: s.coachOn, wahl: s.wahl, spots: s.spots, b: b && { text: b.text.text, pages: b.pages.length, target: b.target, skip: b.skipAt() } };
 });
 check(sh.stars === 3, 'Erster Tag mit drei Sternen', sh.stars);
 check(sh.jacki >= 1, 'Am Abend jubelt Jacki neben den Sternen', sh.jacki);
 check(sh.coach === 'kauf' && !!sh.b, 'Erster Kauf: Jacki erklärt Sterne', sh.coach);
-const cheapest = sh.spots['u:kombo'];
-check(sh.b && sh.b.target && cheapest && Math.abs(sh.b.target.x - cheapest.x) < 2 && Math.abs(sh.b.target.y - cheapest.y) < 10, 'Finger zeigt auf den günstigsten Ausbau (Flinke Finger)', { target: sh.b && sh.b.target, cheapest });
+const cheapest = sh.wahl === 'u:kombo' && sh.spots.kauf;
+check(sh.b && sh.b.target && cheapest && Math.abs(sh.b.target.x - cheapest.x) < 2 && Math.abs(sh.b.target.y - cheapest.y) < 10, 'Der günstigste Ausbau (Flinke Finger) ist gewählt, der Finger zeigt auf den Kaufknopf', { target: sh.b && sh.b.target, cheapest });
 check(!!(sh.b && sh.b.skip), 'Erster Kauf: Überspringen da');
 check(!(await bubbleOutside()).length, 'Blase im Laden passt ins Bild', await bubbleOutside());
 await shot('4_abend_erster_kauf');
@@ -360,7 +360,7 @@ await p.setViewportSize(VP);
 await p.waitForTimeout(1200);
 
 // ---------- 4. Erster Helfer und erster Sortierer im Laden ----------
-const shopState = () => p.evaluate(() => { const s = window.__game.scene.getScene('Shop'); const b = window.__story.bubbles().find((x) => x.scene === s); return { tab: s.tab, coach: s.coachOn, spots: s.spots, b: b && { target: b.target, text: b.text.text } }; });
+const shopState = () => p.evaluate(() => { const s = window.__game.scene.getScene('Shop'); const b = window.__story.bubbles().find((x) => x.scene === s); return { tab: s.tab, coach: s.coachOn, wahl: s.wahl, spots: s.spots, b: b && { target: b.target, text: b.text.text } }; });
 await seed(v3({ day: 6, stars: 4, seen: 3, know: 3, news: 3, level: 1, xp: 200, taler: 2000, story: STORY(['tag1', 'kauf', 'khelfer']) }));
 await p.evaluate(() => window.__game.scene.getScene('Menu').scene.start('Game'));
 await p.waitForTimeout(1500);
@@ -378,7 +378,7 @@ check(q.coach === 'helfer' && q.b && q.b.target && Math.abs(q.b.target.x - q.spo
 await shot('9_helfer_reiter');
 if (q.b && q.b.target) await tap(q.b.target, 700);
 q = await shopState();
-check(q.tab === 'helfer' && q.b && q.b.target && q.spots['h:kasse'] && Math.abs(q.b.target.y - q.spots['h:kasse'].y) < 10, 'Dann zeigt sie auf die Kassenkraft', q);
+check(q.tab === 'helfer' && q.b && q.b.target && q.wahl === 'h:kasse' && Math.abs(q.b.target.y - q.spots.kauf.y) < 10, 'Dann ist die Kassenkraft gewählt, und sie zeigt auf den Kaufknopf', q);
 await shot('10_helfer_kasse');
 if (q.b && q.b.target) await tap(q.b.target, 900);
 q = await shopState();
@@ -393,7 +393,7 @@ q = await shopState();
 check(q.coach === 'sortierer' && q.b && q.b.target && Math.abs(q.b.target.x - q.spots['tab:sortierer'].x) < 2, 'Am nächsten Abend zeigt Jacki auf den Reiter „Sortierer“', q);
 if (q.b && q.b.target) await tap(q.b.target, 900);
 q = await shopState();
-check(q.tab === 'sortierer' && q.b && q.b.target && q.spots['s:milch'] && Math.abs(q.b.target.y - q.spots['s:milch'].y) < 10, 'Dann zeigt sie auf den Sortierer', q);
+check(q.tab === 'sortierer' && q.b && q.b.target && q.wahl === 't:milch' && Math.abs(q.b.target.y - q.spots.kauf.y) < 10, 'Dann ist der Milch-Sortierer gewählt, und sie zeigt auf den Kaufknopf', q);
 await shot('11_sortierer');
 if (q.b && q.b.target) await tap(q.b.target, 900);
 q = await shopState();
