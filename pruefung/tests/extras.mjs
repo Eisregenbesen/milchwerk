@@ -129,7 +129,7 @@ const bub2 = await bubble(900);
 const at2 = await carriers();
 check(!!bub && bub.alpha === 1 && !!bub2 && bub.x === bub2.x && bub.y === bub2.y && JSON.stringify(at1) === JSON.stringify(at2), 'Die Sprechblase ist zu sehen, und wer einen Wunsch hat, bleibt stehen', JSON.stringify([bub, bub2, at1, at2]));
 await shot('3blase');
-// Seit 0.XX endet das Herauszoomen vor dem Weitblick: Auch an der Grenze sieht man, wer sich etwas wünscht.
+// Seit 0.99.10 endet das Herauszoomen vor dem Weitblick: Auch an der Grenze sieht man, wer sich etwas wünscht.
 const view0 = (await probe()).view;
 await p.evaluate(`${M}.setView(${view0.x}, ${view0.y}, ${M}.zMin)`); await p.waitForTimeout(450);
 check((await probe()).lod === 'mittel', 'An der Zoom-Grenze stehen noch Häuser im Bild, kein Weitblick', (await probe()).lod);

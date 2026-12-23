@@ -239,7 +239,7 @@ run regeln_heute bash -c 'npx esbuild tests/heute.ts --bundle --platform=node --
 for l in de en es ru; do for t in a b; do run lehrplan_port_${l}_$t node tests/lehrplan.mjs port $l $t; done; done
 run lehrplan_land_en_a node tests/lehrplan.mjs land en a; run lehrplan_land_de_b node tests/lehrplan.mjs land de b; run lehrplan_handy_ru_a node tests/lehrplan.mjs handy ru a; run lehrplan_handy_es_b node tests/lehrplan.mjs handy es b
 run regeln_lehrplan bash -c 'npx esbuild tests/lehrplan.ts --bundle --platform=node --outfile=/tmp/lehrplan.cjs --log-level=error && node /tmp/lehrplan.cjs'
-# Einstieg für neue Spieler (seit 0.XX): Helfer als Belohnung, Karten erst später, Hinweis „Tippen für weiter“
+# Einstieg für neue Spieler (seit 0.99.10): Helfer als Belohnung, Karten erst später, Hinweis „Tippen für weiter“
 for f in port land; do for l in de en es ru; do run einstieg_${f}_$l node tests/einstieg.mjs $f $l; done; done
 for l in de ru; do run einstieg_handy_$l node tests/einstieg.mjs handy $l; done
 # Tageskarten (seit 0.99.5): drei Karten vor der Schicht, eine kommt mit in den Tag

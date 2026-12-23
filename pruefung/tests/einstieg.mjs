@@ -1,4 +1,4 @@
-// Einstieg für neue Spieler (seit 0.XX), im Browser:
+// Einstieg für neue Spieler (seit 0.99.10), im Browser:
 // a: Erster Tag ohne Helfer und ohne Karten; unter Jackis Worten steht klein, wie es weitgeht („Du bist dran!“, „Tippen für weiter“), ohne
 //    etwas zu verdecken. Drei Sterne: Abends kündigt ein Schild die Belohnung an, am Morgen steht sie auf der Tafel, Jacki erklärt sie, und
 //    nur dieser eine Knopf steht im Laden. Ohne Erfolg kommt sie für die gesammelten Sterne. Die Tafel der Erfolge nennt die Belohnungen.
@@ -92,6 +92,11 @@ if (teil.includes('a')) {
   await p.waitForTimeout(700);
   await shot('1_abend');
   for (let k = 0; k < 6 && (await texts('Shop', 5000)).length; k++) await tap(fmt === 'land' ? { x: 250, y: 250 } : { x: 360, y: 210 }, 500);
+  // Wer weitertippt, solange „Erfolg geschafft“ noch steht (Kauf, Reiter: Der Laden baut sich neu auf), sieht die Belohnung trotzdem.
+  const muster = await p.evaluate(() => window.__schmuck.tr('Musterladen'));
+  const erfolg = await waitFor(() => p.evaluate((n) => { const c = window.__game.scene.getScene('Shop')?.children.getByName('meldung'); return !!c && c.alpha > 0.9 && c.list.some((o) => o.text === n); }, muster), 15000);
+  await p.evaluate(() => { const s = window.__game.scene.getScene('Shop'); s.scene.restart(s.stats); });
+  check(erfolg, `Zuerst steht dort „${muster}“`);
   const schild = await waitFor(() => p.evaluate(() => { const c = window.__game.scene.getScene('Shop')?.children.getByName('belohnung'); return c && c.alpha > 0.9 ? { t: c.list.filter((o) => o.type === 'Text').map((o) => o.text), bild: c.list.some((o) => o.type === 'Image' && /^kh_uhr/.test(o.texture.key)), k: Math.min(...c.list.filter((o) => o.type === 'Text').map((o) => o.scale)) } : null; }), 25000);
   check(!!schild && schild.t[0] === await lt('Deine Belohnung') && schild.t[1] === await lt('Bald im Laden: {0}', await name('kh-uhr')) && schild.bild && schild.k > 0.6, 'Drei Sterne am ersten Tag: Abends kündigt ein Schild den ersten Helfer an', schild);
   await shot('2_schild');

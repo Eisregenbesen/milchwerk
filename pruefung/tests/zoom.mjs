@@ -1,4 +1,4 @@
-// Zoom-Grenze (0.51, von 0.86 bis 0.99.9 offen, seit 0.XX wieder da): Kein Weg führt unter die Grenze. Man sieht das eigene Viertel und
+// Zoom-Grenze (0.51, von 0.86 bis 0.99.9 offen, seit 0.99.10 wieder da): Kein Weg führt unter die Grenze. Man sieht das eigene Viertel und
 // seine Nachbarn, nie die ganze Karte und nie den Weitblick. Der Knopf mit der Karte öffnet die Übersicht (Hinfliegen, Einsammeln).
 // Mausrad, Tasten, Controller, zwei Finger und der Knopf, in vier Sprachen.
 //   node tests/zoom.mjs <port|land>     Bilder nach /tmp/t (Z<p|l>_*.png). Endet mit „ALLES OK“.

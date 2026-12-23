@@ -1,5 +1,5 @@
 // Repariertes auf der Stadtkarte (Durchsicht nach 0.99.5), jeder Fehler erst nachgestellt und dann behoben. Die Regeln dazu: `repariert_c.ts`.
-//  weit      Beginnt die Karte ganz herausgezoomt (neu geladen, gedreht), liegt gleich die ganze Stadt da, ohne Lücken.
+//  weit      Beginnt die Karte so weit herausgezoomt, wie es geht (neu geladen, gedreht), liegen Boden und Häuser gleich da, ohne Lücken.
 //  abbruch   Bricht das Handy eine Berührung ab (Wischgeste vom Rand, Anruf), öffnet sich kein Gebäude. Ein echter Tipp öffnet es.
 //  graf      Graf Schimmel steht nach vielen schnellen Tipps wieder auf dem Boden.
 //  blatt     Das offene Blatt eines Betriebs zeigt neue Ware von selbst, und der Knopf sammelt sie ein.
@@ -100,9 +100,9 @@ await p.goto(URL0);
 
 await run('weit', async () => {
   await seed(town(), { view: { x: 1824, y: 2300, z: 0.17 } });
-  const karte = `const b = s.boden; return s.view.z < 0.4 && b.aufgebaut && s.bilder.aufgebaut && b.grob.every((q) => q.bild && q.bild.alpha > 0.99) && s.houses.every((h) => h.ding.koerper) ? s.view.z : null;`;
+  const karte = `const b = s.boden; return s.view.z < 0.6 && b.aufgebaut && s.bilder.aufgebaut && b.grob.every((q) => q.bild && q.bild.alpha > 0.99) && s.houses.every((h) => h.ding.koerper) ? s.view.z : null;`;
   // Die Karte rührt hier niemand an.
-  check(!!(await until(karte, 15000)), 'Ganz herausgezoomt geladen: Die ganze Stadt liegt von selbst da', await g(`return [s.boden.aufgebaut, s.bilder.aufgebaut, s.view.z];`));
+  check(!!(await until(karte, 15000)), 'So weit heraus, wie es geht, geladen: Boden und Häuser liegen von selbst da', await g(`return [s.boden.aufgebaut, s.bilder.aufgebaut, s.view.z];`));
   await shot('weit');
   await turn();
   check(!!(await until(karte, 15000)), 'Nach dem Drehen auch', await g(`return [s.boden.aufgebaut, s.bilder.aufgebaut, s.view.z];`));
