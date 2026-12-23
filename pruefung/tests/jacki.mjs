@@ -75,6 +75,9 @@ await p.waitForTimeout(300);
 check((await probe()).alpha > 0.5, 'In der Viertel-Ansicht ist sie zu sehen', await probe());
 await shot('2_viertel');
 // ---------- 2. Tippen ----------
+// An einer freien Stelle ihres Wegs: Neben dem Dorfladen und dem Supermarkt läge das Schild des Markts über ihr, und ein Tipp ginge dorthin.
+await p.evaluate(() => { const m = window.__game.scene.getScene('Map'); m.jacki.s = 2400; m.jacki.wait = 9; });
+await p.waitForTimeout(200);
 await lookAt(1.3);
 await p.evaluate(() => { const m = window.__game.scene.getScene('Map'); m.jacki.wait = 3; });
 j = await probe();
