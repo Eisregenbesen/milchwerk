@@ -7,8 +7,9 @@
 // 4. Graf Schimmel schleicht verkleidet durchs Fenster, übersteht das Drehen, Antippen erkennt ihn (seit 0.76 ohne Taler,
 //    Zeile auf dem Bon).
 //    Bemerkt ihn niemand, schleicht er weiter, ohne dass es etwas kostet.
-// 5. Meisterprüfung ohne Besuch, Tages-Challenge ohne alles, kein bunter Tag an Tagen mit Neuem, mit `?titel` ohne alles.
-// 6. Keine fehlenden Übersetzungen, keine Seitenfehler.
+// 5. Nach dem Finale kommt er als Käsemeister: ohne Verkleidung, mit freundlichem Gruß, und bei drei sauren Waren kichert niemand.
+// 6. Meisterprüfung ohne Besuch, Tages-Challenge ohne alles, kein bunter Tag an Tagen mit Neuem, mit `?titel` ohne alles.
+// 7. Keine fehlenden Übersetzungen, keine Seitenfehler.
 //   node tests/ueberraschung.mjs <port|land> <de|en|es|ru>   Bilder nach /tmp/t (U<p|l>_<sprache>_*.png). Endet mit „ALLES OK“.
 // Die Uhr der Seite steht auf Mitte November (kein Fest, kein Schnee im Fenster). Die Regeln prüft tests/ueberraschung.ts.
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
@@ -269,7 +270,74 @@ check(has(tx, await ut('Graf Schimmel erkannt')) && has(tx, '✓'), 'Bon: „Gra
 check((await outside('Shop')).length === 0, 'Bon: alles im Bild', await outside('Shop'));
 await shot('4_graf_bon');
 
-// ---------- 5. Meisterprüfung, Tages-Challenge, ?titel ----------
+// ---------- 5. Nach dem Finale: Der Graf kommt als Käsemeister (Idee 7 aus der Durchsicht nach 0.99.5) ----------
+console.log(`== Käsemeister (Tag ${days.v_graf}) ==`);
+await load({ ...save(days.v_graf), story: { ...STORY, moments: [...STORY.moments, 'finale'] } });
+await startDay();
+await quiet();
+/** Graf-Figuren im Fenster, dazu Verkleidung und saurer Joghurt. */
+const grafen = () => g(`return { figuren: s.children.list.filter(o => o.who === 'graf' && o.active).map(o => o.mood), verkleidet: s.children.list.filter(o => o.name === 'graf_verkleidet').length };`);
+// Drei saure Waren: Niemand kichert mehr, aber Jacki erschrickt deutlich.
+const sauer = () => g(`
+  s.items.concat(s.shelves.flatMap(sh => sh.items)).forEach(i => { i.sour = false; }); s.grafDone = false; s.headHop = false; s.deliveryIn = 999;
+  const laut = []; const react = s.react; s.react = (...a) => { laut.push(a); react.apply(s, a); };
+  s.shelves.flatMap(sh => sh.items).slice(0, 3).forEach(i => s.makeSour(i)); delete s.react;
+  const r = { sauer: s.sourNow(), laut: laut.length, hop: laut.some(a => a[0] === 'erschrickt' && a[1] > 2000 && a[2]), mood: s.head.mood, graf: s.children.list.some(o => o.who === 'graf') };
+  s.shelves.flatMap(sh => sh.items).forEach(i => { i.sour = false; }); return r;`);
+let sa = await sauer();
+check(sa.sauer === 3 && sa.hop && sa.mood === 'erschrickt' && !sa.graf, 'Drei saure Waren: Jacki erschrickt, der Graf lugt und kichert nicht mehr', sa);
+await g(`s.visitAt = 0;`);
+await p.waitForFunction(() => { const s = window.__game.scene.getScene('Game'); return s.visitState === 1 && s.grafParts.length === 1 && s.grafParts[0].y < 9999; }, null, { timeout: 10000, polling: 50 });
+await g(`s.grafLeft = 60; s.timeLeft = Math.max(s.timeLeft, 60);`);
+tx = await texts('Game');
+check(has(tx, await ut('Der Käsemeister ist da! Tipp ihn an!')) && !has(tx, await ut('Wer schleicht denn da? Tipp ihn an!')), 'Der Käsemeister meldet sich an', tx.filter((x) => x.length > 8).slice(0, 8));
+await p.waitForTimeout(900);
+const klein = () => g(`return s.children.list.filter(o => o.type === 'Text' && o.depth === 3000 && o.scaleX < 0.8).map(o => o.text + ' ' + o.scaleX.toFixed(2));`);
+check((await klein()).length === 0, 'Sein Satz bleibt gut lesbar', await klein());
+let gf = await grafen();
+check(gf.figuren.join() === 'kaese' && gf.verkleidet === 0, 'Er steht mit Kochmütze am Fenster, ohne Verkleidung und sauren Joghurt', gf);
+check((await outside('Game')).length === 0, 'Käsemeister: alles im Bild', await outside('Game'));
+await shot('5_kaesemeister');
+check((await g(`return s.grafDone;`)) === true && (await g(`s.grafDone = false; s.visitState = 0; s.grafParts.forEach(o => o.destroy()); s.grafParts = []; s.visitArrive(); return s.grafDone;`)) === false, 'Sein Besuch schaltet das Warnzeichen nicht ab');
+await g(`s.grafLeft = 60;`);
+await p.setViewportSize({ width: VH, height: VW }); await p.waitForTimeout(1700);
+gr = await state(); gf = await grafen();
+check(gr.vs === 1 && gr.graf > 0 && gr.parts === 1 && gf.figuren.join() === 'kaese' && gf.verkleidet === 0, 'Gedreht: Der Käsemeister steht noch da', { gr, gf });
+await shot('5_kaesemeister_gedreht');
+await p.setViewportSize({ width: VW, height: VH }); await p.waitForTimeout(1700);
+before = await state();
+// Angetippt am Rand, nicht in der Mitte
+const km = await g(`const f = s.grafParts[0]; return { x: f.x - f.displayWidth * 0.3, y: f.y + f.displayHeight * 0.1 };`);
+await tap(km, 400);
+after = await state(); tx = await texts('Game');
+check(after.vs === 2 && after.earned === before.earned && after.hearts === before.hearts, 'Antippen bringt keine Taler', { before, after });
+check(has(tx, await ut('Guten Tag! Mein Käse stinkt heute prächtig!')) && !has(tx, await ut('Erwischt! Graf Schimmel ärgert sich.')), 'Er grüßt freundlich', tx.filter((x) => x.length > 8).slice(0, 8));
+check((await grafen()).figuren.join() === 'kaese' && (await klein()).length === 0, 'Er ärgert sich nicht, sein Gruß ist gut lesbar', await klein());
+await shot('5_kaesemeister_gruss');
+await p.waitForFunction(() => !window.__game.scene.getScene('Game').children.list.some((o) => o.who === 'graf' && o.active), null, { timeout: 8000 });
+// Wer gleich tippt, sieht nur den Gruß: Die Ansage steht an derselben Stelle und muss vorher weg.
+await g(`s.visitState = 0; s.visitAt = 0;`);
+await p.waitForFunction(() => Math.abs(window.__game.scene.getScene('Game').grafParts[0]?.angle ?? 0) > 0.2, null, { timeout: 5000, polling: 30 });
+const vorTipp = await texts('Game');
+await tap(await g(`const f = s.grafParts[0]; return { x: f.x, y: f.y };`), 100);
+tx = await texts('Game');
+check(has(vorTipp, await ut('Der Käsemeister ist da! Tipp ihn an!')) && has(tx, await ut('Guten Tag! Mein Käse stinkt heute prächtig!')) && !has(tx, await ut('Der Käsemeister ist da! Tipp ihn an!')), 'Gleich angetippt: Ansage und Gruß stehen nicht übereinander', tx.filter((x) => x.length > 8).slice(0, 8));
+await shot('5_kaesemeister_gleich');
+await p.waitForFunction(() => !window.__game.scene.getScene('Game').children.list.some((o) => o.who === 'graf' && o.active), null, { timeout: 8000 });
+// Beim nächsten Mal tippt ihn niemand an.
+await g(`s.visitState = 0; s.visitAt = 0;`);
+await p.waitForFunction(() => window.__game.scene.getScene('Game').visitState === 1, null, { timeout: 5000, polling: 30 });
+await g(`s.grafLeft = 0.05;`);
+await p.waitForFunction(() => window.__game.scene.getScene('Game').visitState === 3, null, { timeout: 5000, polling: 30 });
+tx = await texts('Game');
+check(has(tx, await ut('{0} muss weiter. Bis bald!', await ut('Graf Schimmel'))) && !has(tx, await ut('Graf Schimmel ist weitergeschlichen.')), 'Ohne Antippen verabschiedet er sich', tx.filter((x) => x.length > 8).slice(0, 8));
+await finish();
+tx = await ganzerBon(p);
+check(has(tx, await ut('Besuch vom Käsemeister')) && !has(tx, await ut('Graf Schimmel erkannt')), 'Bon: „Besuch vom Käsemeister ✓“', tx.slice(0, 30));
+check((await outside('Shop')).length === 0, 'Bon: alles im Bild', await outside('Shop'));
+await shot('5_kaesemeister_bon');
+
+// ---------- 6. Meisterprüfung, Tages-Challenge, ?titel ----------
 console.log('== Sondertage und ?titel ==');
 await load(save(days.beides));
 await p.evaluate(() => window.__meister.sondertag.startPruefung('frisch'));
@@ -297,7 +365,7 @@ await p.waitForTimeout(1500);
 sd = await state();
 check(sd.bunt === '' && sd.who === '' && (await count('bunt_icon_' + planned.bunt)) === 0, 'Mit ?titel: keine Überraschungen (ältere Prüfläufe bleiben, wie sie waren)', [sd.bunt, sd.who]);
 
-// ---------- 6. Übersetzungen und Fehler ----------
+// ---------- 7. Übersetzungen und Fehler ----------
 const missing = await p.evaluate(() => [...window.__i18n.missing, ...window.__i18n.checkTable()]);
 check(missing.length === 0, 'Keine fehlenden Übersetzungen', missing.slice(0, 10));
 check(errs.length === 0, 'Keine Seitenfehler', errs.slice(0, 5));

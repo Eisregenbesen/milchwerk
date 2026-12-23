@@ -1,10 +1,11 @@
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
+import { bereit } from './_laden.mjs';
 const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 const WIDE = { width: 915, height: 412 }, TALL = { width: 412, height: 915 };
 const p = await (await b.newContext({ viewport: TALL })).newPage();
 const errs = []; p.on('pageerror', e => { errs.push(String(e)); console.log('PAGEERROR', (e.stack || '').slice(0, 600)); });
 await p.goto('file:///home/user/milchwerk/dist-single/index.html?titel');
-await p.evaluate(() => { localStorage.clear(); localStorage.setItem('milchwerk-save-v2', JSON.stringify({ music: 0, sound: 0, lang: 'de' })); Storage.prototype.setItem = () => {}; }); await p.reload(); await p.waitForTimeout(1300);
+await p.evaluate(() => { localStorage.clear(); localStorage.setItem('milchwerk-save-v2', JSON.stringify({ music: 0, sound: 0, lang: 'de' })); Storage.prototype.setItem = () => {}; }); await p.reload(); await bereit(p, 1300);
 const S = `window.__game.scene.getScene('Game')`;
 const pt = (x, y) => p.evaluate(([x, y]) => { const r = window.__game.canvas.getBoundingClientRect(); const k = r.width / window.__game.scale.width; return { x: r.left + x * k, y: r.top + y * k }; }, [x, y]);
 await p.evaluate(() => { const m = window.__game.scene.getScene('Menu'); }); 

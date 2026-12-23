@@ -1,4 +1,5 @@
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
+import { bereit } from './_laden.mjs';
 const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 const p = await (await b.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
 const errs = [];
@@ -9,7 +10,7 @@ const ls = () => p.evaluate(`(() => { const o = {}; for (const k of Object.keys(
 const lang = process.argv[2] || 'de';
 // Alter Spielstand (ohne Slots) liegt in Platz 1
 await p.evaluate((lang) => { localStorage.clear(); localStorage.setItem('milchwerk-save-v2', JSON.stringify({ day: 7, taler: 432, upgrades: { regal: 1 }, stock: {}, mode: 'hof', started: true, music: 0, sound: 0, erfolge: ['tag1', 'sterne3'], tutDone: true, sahne: 0, lang })); Storage.prototype.setItem = () => {}; }, lang);
-await p.reload(); await p.waitForTimeout(1500);
+await p.reload(); await bereit(p, 1500);
 const top = 360 - (196 + 3 * 92) / 2;
 const rowY = (n) => top + 106 + (n - 1) * 92 + 40;
 await p.mouse.click(1280 - 490, 40); await p.waitForTimeout(500);
@@ -47,7 +48,7 @@ await p.mouse.click(640 + 290, rowY(1)); await p.waitForTimeout(300);
 await p.mouse.click(640 + 290, rowY(1)); await p.waitForTimeout(700);
 console.log('after delete 1 (active)', await ls());
 await p.screenshot({ path: `/tmp/t/sl_${lang}_7menu.png` });
-await p.reload(); await p.waitForTimeout(1200);
+await p.reload(); await bereit(p, 1200);
 console.log('after reload', await ls());
 console.log('missing', await p.evaluate(`[...window.__i18n.missing]`), 'errors', errs);
 await b.close();

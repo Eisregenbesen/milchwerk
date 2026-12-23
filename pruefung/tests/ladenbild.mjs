@@ -3,6 +3,7 @@
 // „klein“ ist ein Handy mit 360 Punkten Breite: Dort muss alles noch lesbar sein.
 // Dazu die Galerie-Seiten Waren und Kundschaft. Endet mit „ALLES OK“, wenn es keine Fehler im Browser gab.
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
+import { bereit } from './_laden.mjs';
 const [fmt = 'port', name = 'nachher', only = ''] = process.argv.slice(2);
 const [VW, VH] = fmt === 'port' ? [720, 1280] : fmt === 'klein' ? [360, 640] : [1280, 720];
 const BASE = process.env.URL || 'file:///home/user/milchwerk/dist-single/index.html';
@@ -27,7 +28,7 @@ for (const M of order) {
     ...shop({ stars: 12, seen: 13, day: 20, taler: 5000, level: 6, xp: 2000, wishSeen: true, upgrades: { regal: 1 }, ...(process.env.EVENT ? { eventDay: 20, eventId: process.env.EVENT } : {}),
       stock: Object.fromEntries((ids[M] || []).map((id, i) => [id, [[2, 4, 6], [3, 7], [5, 6, 8, 9], [4], [1, 5, 9]][i % 5]])) }) };
   await p.evaluate((s) => { localStorage.clear(); localStorage.setItem('milchwerk-save-v2', JSON.stringify(s)); Storage.prototype.setItem = () => {}; }, s);
-  await p.reload(); await p.waitForTimeout(1500);
+  await p.reload(); await bereit(p, 1500);
   await p.evaluate(() => window.__game.scene.getScene('Menu').scene.start('Game')); await p.waitForTimeout(900);
   for (let k = 0; k < 5; k++) {
     const c = await p.evaluate(`(() => { const s = ${S}; const c = s.children.list.find(o => o.type === 'Container' && o.depth === 4002 && o.input); if (!c) return null; const r = window.__game.canvas.getBoundingClientRect(); const k = r.width / window.__game.scale.width; return { x: r.left + c.x * k, y: r.top + c.y * k }; })()`);

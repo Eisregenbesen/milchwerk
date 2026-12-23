@@ -3,6 +3,7 @@
 // node tests/chronik.mjs <port|land> <de|en|es|ru>   (URL= für einen anderen Build)
 // Die Regeln allein prüft tests/kreis.ts ohne Browser.
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
+import { bereit } from './_laden.mjs';
 const [fmt = 'port', L = 'de'] = process.argv.slice(2);
 const VW = fmt === 'port' ? 720 : 1280, VH = fmt === 'port' ? 1280 : 720;
 const tag = `C${fmt[0]}_${L}`;
@@ -27,7 +28,7 @@ const v3 = (o) => ({ v: 3, mode: 'hof', shops: {}, stadt: 0, know: 15, news: 15,
 // Die Uhr der Karte (Jahreszeit, Abendstimmung) steht in den Einstellungen der Karte. Nach jedem Neuladen wird sie neu gestellt.
 let now = '2026-12-02T12:00:00';
 const clock = async (iso) => { now = iso; await p.evaluate((iso) => { window.__town.clock = () => new Date(iso); }, iso); };
-const seed = async (s) => { await p.evaluate(([k, s]) => { localStorage.clear(); localStorage.setItem(k, JSON.stringify(s)); Storage.prototype.setItem = () => {}; }, [KEY, s]); await p.reload(); await p.waitForTimeout(1300); await clock(now); };
+const seed = async (s) => { await p.evaluate(([k, s]) => { localStorage.clear(); localStorage.setItem(k, JSON.stringify(s)); Storage.prototype.setItem = () => {}; }, [KEY, s]); await p.reload(); await bereit(p, 1300); await clock(now); };
 const live = () => p.evaluate(`(() => { const s = window.__save(); return JSON.parse(JSON.stringify({ city: s.city, stadt: s.stadt, erfolge: s.erfolge })); })()`);
 const stored = () => p.evaluate(`JSON.parse(localStorage.getItem('${KEY}'))`);
 const mapReady = async () => { await p.waitForFunction(() => window.__game.scene.isActive('Map') && window.__game.scene.getScene('Map').sys.settings.status === 5, null, { timeout: 20000 }).catch(() => console.log('KARTE NOT FOUND')); await p.waitForTimeout(600); };

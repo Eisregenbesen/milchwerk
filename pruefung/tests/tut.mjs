@@ -1,4 +1,5 @@
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
+import { bereit as szeneDa } from './_laden.mjs';
 // node tut.mjs <hof|markt> [untidy]
 const [mode, untidy] = process.argv.slice(2);
 const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
@@ -8,7 +9,7 @@ p.on('pageerror', e => errs.push(String(e)));
 p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
 await p.goto('file:///home/user/milchwerk/dist-single/index.html?titel');
 await p.evaluate(() => localStorage.clear());
-await p.reload(); await p.waitForTimeout(900);
+await p.reload(); await szeneDa(p, 900);
 await p.screenshot({ path: `/tmp/t/t_menu.png` });
 await p.mouse.click(mode === 'markt' ? 640 + 215 : 640 - 215, 552); await p.waitForTimeout(1200);
 const S = `window.__game.scene.getScene('Game')`;

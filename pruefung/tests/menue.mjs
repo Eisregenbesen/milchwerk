@@ -206,6 +206,21 @@ await tap(await hub('menu', 'sahne')); await on('Sahne');
 check((await active()) === 'Sahne', 'der Sahne-Laden öffnet sich aus dem Menü', await active());
 await press('Sahne', `^${T.back}$`); await mapReady();
 check((await active()) === 'Map', 'und führt zurück auf die Karte', await active());
+// Die goldene Zahl steht da, solange es etwas zu kaufen gibt. Ist alles gekauft, ist sie weg, und der Sahne-Laden sagt es (Idee 9 aus der Durchsicht nach 0.99.5).
+const marke = async () => { await p.evaluate(`${M}.openMenu(false)`); await p.waitForTimeout(300); return p.evaluate(() => window.__town.menu().items.find((i) => i.id === 'sahne').marke ?? null); };
+check((await marke())?.text === '4', 'Vier freie Sahne-Punkte: goldene Zahl an der Kachel', JSON.stringify(await marke()));
+const perks0 = await p.evaluate(() => { const s = window.__save(); const alt = { perks: { ...s.perks }, sahne: s.sahne, spent: s.sahneSpent }; Object.assign(s, { perks: { start: 3, frisch: 2, geduld: 3, sorte: 3, herz: 1 }, sahne: 37, sahneSpent: 30 }); return alt; });
+check((await marke()) === null, 'Alles gekauft: keine Zahl mehr, auch mit 7 freien Punkten');
+await shot('5_sahne_kachel');
+await tap(await hub('menu', 'sahne')); await on('Sahne');
+await p.waitForTimeout(500);
+const voll = await p.evaluate(() => { const s = window.__game.scene.getScene('Sahne'); return s.children.list.filter((o) => o.type === 'Text').map((o) => ({ s: o.text, k: o.scaleX, b: o.getBounds() })).map((o) => ({ s: o.s, k: o.k, drin: o.b.x >= 0 && o.b.right <= s.scale.width })); });
+const zeile = async (de, n) => { const t = await p.evaluate(([de, n]) => window.__funde.tr(de, n), [de, n]); return voll.find((o) => o.s.replace(/\n/g, ' ') === t); };
+const z1 = await zeile('Alles gekauft! Du hast {0} Sahne-Punkte.', 37), z2 = await zeile('Deine Sahne-Punkte bringen {0}\u00a0% mehr Einnahmen. Jeder neue bringt 2\u00a0% dazu.', 74);
+check(!!z1 && !!z2 && [z1, z2].every((z) => z.k >= 0.8 && z.drin), 'Der Sahne-Laden sagt freundlich, dass alles gekauft ist und die Punkte weiter wirken', JSON.stringify(voll.map((o) => o.s)));
+await shot('5_sahne_voll');
+await p.evaluate((alt) => { const s = window.__save(); Object.assign(s, { perks: alt.perks, sahne: alt.sahne, sahneSpent: alt.spent }); }, perks0);
+await press('Sahne', `^${T.back}$`); await mapReady();
 // Weiterspielen, Pause, Tag abbrechen
 await p.evaluate(`${M}.openMenu(false)`); await p.waitForTimeout(300);
 await tap(await hub('menu', 'weiter')); await on('Game');

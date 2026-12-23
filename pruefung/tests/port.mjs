@@ -1,5 +1,5 @@
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
-import { laden } from './_laden.mjs';
+import { laden, bereit } from './_laden.mjs';
 const L = process.argv[2] || 'de';
 const VW = +(process.env.VW || 720), VH = +(process.env.VH || 1280);
 const tag = process.env.TAG || 'P';
@@ -69,11 +69,11 @@ if (!only || only === 'panels') {
   await seed({ day: 15, taler: 900, upgrades: { regal: 1, glocke: 2 }, level: 3, xp: 700, stock: {}, mode: 'markt', started: true, sahne: 5, totalEarned: 4300, branch: 1, erfolge: ['tag1', 'sterne3', 'umzug'], tutDone: true, perks: { herz: 1 }, sahneSpent: 3, marktOpen: true });
   await p.evaluate(() => { const m = window.__game.scene.getScene('Menu'); }); 
   await clickBtn(L === 'de' ? '^Einstellungen' : L === 'en' ? '^Settings' : L === 'es' ? '^Ajustes' : '^Настройки', 'Menu'); await p.waitForTimeout(500); await shot('settings');
-  await p.reload(); await p.waitForTimeout(1200);
+  await p.reload(); await bereit(p, 1200);
   await clickBtn('\\d+/75', 'Menu'); await p.waitForTimeout(500); await shot('erfolge');
-  await p.reload(); await p.waitForTimeout(1200);
+  await p.reload(); await bereit(p, 1200);
   await clickBtn(L === 'de' ? '^Spielstand' : L === 'en' ? '^Save slot' : L === 'es' ? '^Partida' : '^Сохранение', 'Menu'); await p.waitForTimeout(500); await shot('slots');
-  await p.reload(); await p.waitForTimeout(1200);
+  await p.reload(); await bereit(p, 1200);
   await p.evaluate(() => { window.__game.scene.getScene('Menu').scene.start('Sahne'); }); await p.waitForTimeout(900); await shot('sahne');
   await p.evaluate(() => { window.__game.scene.getScene('Sahne').scene.start('Game'); }); await p.waitForTimeout(900);
   await startBtn(); await p.waitForTimeout(800);

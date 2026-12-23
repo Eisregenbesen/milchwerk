@@ -178,6 +178,9 @@ run regeln_ueberraschung bash -c 'npx esbuild tests/ueberraschung.ts --bundle --
 # Kundschaft geht mit Tüte heim, kleine Helfer zum Antippen
 for f in port land; do for l in de en es ru; do run kundschaft_${f}_$l node tests/kundschaft.mjs $f $l; done; done
 run regeln_kundschaft bash -c 'npx esbuild tests/kundschaft.ts --bundle --platform=node --outfile=/tmp/kundschaft.cjs --log-level=error && node /tmp/kundschaft.cjs'
+# Der Bestellzettel zeigt, was noch fehlt, und beim Antippen leuchtet die passende Ware (Idee 2 aus der Durchsicht nach 0.99.5); „handy“ und ru mit großer Schrift
+for f in port land; do for l in de en es ru; do TMO=600 run bestellzettel_${f}_$l node tests/bestellzettel.mjs $f $l; done; done
+for l in de es ru; do TMO=600 run bestellzettel_handy_$l node tests/bestellzettel.mjs handy $l; done
 # Mehr Klang (Idee 8 nach 0.77): Umgebung auf der Karte, Regler „Umgebung“, zweites Lied je Ort; mit de zusätzlich offline gerechnet
 for f in port land; do for l in de en es ru; do TMO=900 run klang_${f}_$l node tests/klang.mjs $f $l; done; done
 run regeln_klang bash -c 'npx esbuild tests/klang.ts --bundle --platform=node --outfile=/tmp/klang.cjs --log-level=error && node /tmp/klang.cjs'
@@ -225,9 +228,11 @@ run belohnung_port node tests/belohnung.mjs port
 run belohnung_land node tests/belohnung.mjs land
 # Sammeln: Tagesgeschenk, Puzzle mit Jackis Fotos, Lohn für volle Album-Blätter; „handy“ ist ein schmales Handy mit 360 × 780
 for l in de en es ru; do for f in port land handy; do for t in a b; do run sammeln_${f}_${l}_$t node tests/sammeln.mjs $f $l $t; done; done; done
-# Der Zettel „Heute“ (seit 0.99.2): Aussehen und Texte überall (a), Wege und Belohnungen einmal je Sprache (b, c)
+# Der Zettel „Heute“ (seit 0.99.2): Aussehen und Texte überall (a), Wege und Belohnungen einmal je Sprache (b, c), Fest und voller Zettel (d)
 for l in de en es ru; do for f in port land handy; do run zettel_${f}_${l}_a node tests/zettel.mjs $f $l a; done; done
 for t in b c; do run zettel_port_de_$t node tests/zettel.mjs port de $t; run zettel_land_en_$t node tests/zettel.mjs land en $t; run zettel_handy_es_$t node tests/zettel.mjs handy es $t; run zettel_land_ru_$t node tests/zettel.mjs land ru $t; done
+for f in port land handy; do for l in es ru; do run zettel_${f}_${l}_d node tests/zettel.mjs $f $l d; done; done; run zettel_port_de_d node tests/zettel.mjs port de d; run zettel_land_en_d node tests/zettel.mjs land en d
+run regeln_heute bash -c 'npx esbuild tests/heute.ts --bundle --platform=node --outfile=/tmp/heute.cjs --log-level=error && node /tmp/heute.cjs'
 # Neues kommt einzeln (seit 0.99.4): je Morgen eine neue Sache, je Abend eine Erklärung, ruhiges Titelbild am Anfang
 for l in de en es ru; do for t in a b; do run lehrplan_port_${l}_$t node tests/lehrplan.mjs port $l $t; done; done
 run lehrplan_land_en_a node tests/lehrplan.mjs land en a; run lehrplan_land_de_b node tests/lehrplan.mjs land de b; run lehrplan_handy_ru_a node tests/lehrplan.mjs handy ru a; run lehrplan_handy_es_b node tests/lehrplan.mjs handy es b
@@ -258,4 +263,20 @@ run regeln_kampf bash -c 'npx esbuild tests/kampf.ts --bundle --platform=node --
 # Aufräum-Rätsel ohne Uhr (Idee 10 nach 0.91)
 for f in port land; do for l in de en es ru; do run raetsel_${f}_$l node tests/raetsel.mjs $f $l; done; done
 run regeln_raetsel bash -c 'npx esbuild tests/raetsel.ts --bundle --platform=node --outfile=/tmp/raetsel.cjs --log-level=error && node /tmp/raetsel.cjs'
+# Fehler aus der Durchsicht von 0.99.5 (behoben in 0.XX), ein Test je Paket.
+# a: Spielstand sichern, Pausen, Tafeln, alte Browser; b: Laden; c: Stadtkarte; d: Bauhof und Milchwache; e: Rätsel, Tages-Challenge, Geschichte, Ton; f: Zettel, Feste, Sammeln, Erfolge; g: Bilder
+for f in port land; do for l in de en es ru; do TMO=600 run repariert_a_${f}_${l}_1 node tests/repariert_a.mjs $f $l zeiger,doppelt,vollbild,speicher,tages,code; TMO=600 run repariert_a_${f}_${l}_2 node tests/repariert_a.mjs $f $l holen,weg,sehen,ohnegl,rund; done; done
+run regeln_repariert_a bash -c 'npx esbuild tests/repariert_a.ts --bundle --platform=node --outfile=/tmp/repariert_a.cjs --log-level=error && node /tmp/repariert_a.cjs'
+for f in port land; do TMO=900 run repariert_b_${f}_de node tests/repariert_b.mjs $f de; done
+for f in port land; do for l in en es ru; do TMO=900 run repariert_b_${f}_$l node tests/repariert_b.mjs $f $l pleite,jaeger,schule,kontrolle; done; done
+run regeln_repariert_b bash -c 'npx esbuild tests/repariert_b.ts --bundle --platform=node --outfile=/tmp/repariert_b.cjs --log-level=error && node /tmp/repariert_b.cjs'
+for f in port land; do for l in de en es ru; do TMO=600 run repariert_c_${f}_${l}_1 node tests/repariert_c.mjs $f $l weit,abbruch,graf,blatt,brett,voll; TMO=600 run repariert_c_${f}_${l}_2 node tests/repariert_c.mjs $f $l wunsch,tausch,kasse,jacki,eule,eier; done; done
+run regeln_repariert_c bash -c 'npx esbuild tests/repariert_c.ts --bundle --platform=node --outfile=/tmp/repariert_c.cjs --log-level=error && TZ=Europe/Berlin node /tmp/repariert_c.cjs'
+for f in port land; do for l in de en es ru; do for t in bauhof wache; do run repariert_d_${t}_${f}_$l node tests/repariert_d.mjs $f $l $t; done; done; done
+run regeln_repariert_d bash -c 'npx esbuild tests/repariert_d.ts --bundle --platform=node --outfile=/tmp/repariert_d.cjs --log-level=error && node /tmp/repariert_d.cjs'
+for f in port land; do for l in de en es ru; do for t in a b c; do run repariert_e_${f}_${l}_$t node tests/repariert_e.mjs $f $l $t; done; done; done
+for f in port land; do run repariert_e_${f}_de_d node tests/repariert_e.mjs $f de d; done
+for f in port land; do for l in de en es ru; do TMO=600 run repariert_f_${f}_$l node tests/repariert_f.mjs $f $l; done; done
+run regeln_repariert_f bash -c 'npx esbuild tests/repariert_f.ts --bundle --platform=node --outfile=/tmp/repariert_f.cjs --log-level=error && TZ=Europe/Berlin node /tmp/repariert_f.cjs'
+run repariert_g_port node tests/repariert_g.mjs port de; run repariert_g_land node tests/repariert_g.mjs land en
 echo ALLDONE

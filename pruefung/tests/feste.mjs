@@ -151,7 +151,7 @@ check(bt && bt.scene === 'Menu' && bt.x > 0 && bt.x < VW && bt.y > 0 && bt.y < V
 check((await s.count('Menu', 'fest_bulb')) >= 15 && (await s.count('Menu', 'fest_flake')) >= 8, 'Titelbild: Lichterketten am Brett und Schnee am Himmel', `${await s.count('Menu', 'fest_bulb')} Lichter, ${await s.count('Menu', 'fest_flake')} Flocken`);
 let tx = await s.texts('Menu');
 let ze = await s.z.zeile('fest');
-check(ze && !ze.fertig && /\b0\b.*\b4\b/.test(ze.unter) && ze.unter.includes('16') && tx.includes(String(bt.zahl)), 'Auf dem Zettel steht das Fest: 0 von 4 Aufgaben, noch 16 Tage; der Knopf zählt es mit', JSON.stringify([ze, bt]));
+check(ze && !ze.fertig && /\b0\b.*\b4\b/.test(ze.unter) && ze.unter.includes('16') && tx.includes(String(bt.zahl)), 'Auf dem Zettel steht das Fest: 0 von 4 Aufgaben, noch 16 Tage; der Knopf hat seine Zahl', JSON.stringify([ze, bt]));
 await s.shot('1_titel');
 await s.z.los('fest');
 let pn = await s.panel();
@@ -269,7 +269,7 @@ await p.evaluate(`${M}.exitBuild()`); await p.waitForTimeout(600);
 await s.shot('6_baum');
 // Tafel auf der Karte: alles geschafft
 ze = await s.z.zeile('fest');
-check(ze && ze.fertig, 'Auf dem Zettel hat das Fest einen Haken', JSON.stringify(ze));
+check(ze && ze.fertig, 'Auf dem Zettel ist das Fest fertig', JSON.stringify(ze));
 await s.z.los('fest');
 pn = await s.panel();
 check(pn.open && pn.rows.every(r => r.done) && has(pn.texts, T.tree), 'Tafel auf der Karte: alle Aufgaben mit Haken, das Geschenk ist da', JSON.stringify(pn.rows));
