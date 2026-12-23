@@ -2,12 +2,12 @@
 // 1. Heimweg: Wer bedient ist, geht im Fenster mit voller Tüte los (dieselbe Person, ihre Ware schaut heraus) und winkt. Wer zu
 //    lange warten musste, stapft mit leerer Tüte davon. Höchstens drei zugleich, hinter dem Lieferwagen, am Ende ist die Straße leer.
 //    „Weniger Bewegung“: kurz stehen, dann weg. Ein Besuch schaut mit seiner Tüte herein.
-// 2. Kleine Helfer: Jacki erklärt sie einmal, neue fliegen in ihren Knopf. „Jacki hält die Uhr an“ (Zeit, Geduld und Lieferung
+// 2. Kleine Helfer: Jacki erklärt jeden einmal, neue fliegen in ihren Knopf. „Jacki hält die Uhr an“ (Zeit, Geduld und Lieferung
 //    stehen 10 Sekunden), „Oma Hanne räumt auf“ (Alt nach vorn, Saures raus), „Milchregen“ (Kombo hält 15 Sekunden, gerettete
 //    Kombos zählen nicht als Bestwert). Ohne Vorrat und ohne Arbeit passiert nichts. Echte Tipps auf die Knöpfe.
 // 3. Der Stand übersteht das Drehen. Wer den Tag abbricht, behält alle. Am Ende der Schicht: Benutztes weg, Neues für drei Sterne
 //    und neue Stufe, Zeilen auf dem Bon.
-// 4. Nicht vor Stufe 3, nicht im Einstieg, in Meisterprüfung und Tages-Challenge, nicht mit `?titel`.
+// 4. Nicht ohne Belohnung (`tests/einstieg.mjs`), nicht am ersten Tag eines Ladens, nicht im Einstieg, in Meisterprüfung und Tages-Challenge, nicht mit `?titel`.
 // 5. Die Knöpfe überdecken in keinem Markt etwas, auch im hohen Bild. Keine fehlenden Übersetzungen, keine Seitenfehler.
 //   node tests/kundschaft.mjs <port|land> <de|en|es|ru>   Bilder nach /tmp/t (KH<p|l>_<sprache>_*.png). Endet mit „ALLES OK“.
 // Die Regeln ohne Browser prüft tests/kundschaft.ts.
@@ -135,11 +135,11 @@ check((await leute()).length === 0, 'und blendet wieder aus');
 
 // ---------- 2. Kleine Helfer ----------
 console.log('== Kleine Helfer ==');
-await load(save({ kh: KHS({ n: { uhr: 3, hanne: 1, regen: 1 }, neu: ['uhr'] }), story: { prolog: 'gesehen', later: 0, moments: M, notes: [], cards: [], handover: 0 } }));
+await load(save({ kh: KHS({ n: { uhr: 3, hanne: 1, regen: 1 }, neu: ['uhr'] }), lern: { da: [...M.slice(5), 'kh-uhr', 'kh-hanne', 'kh-regen'], tag: '', alt: false }, story: { prolog: 'gesehen', later: 0, moments: M, notes: [], cards: [], handover: 0 } }));
 await startDay();
 const kh = () => g('return s.kh ? { n: s.kh.knoepfe.map((k) => k.zahl.text), stand: s.kh.stand(), gesagt: s.kh.gesagt, zeit: s.timeLeft, combo: s.combo, best: s.stats.bestCombo } : null;');
 const talk = await g('return { now: s.talkNow, running: s.running, text: s.talkBubble ? s.talkBubble.pages.join(" ") : "" };');
-check(talk.now === 'khelfer' && !talk.running && talk.text.length > 60, 'Jacki erklärt die kleinen Helfer, die Uhr steht solange', talk);
+check(talk.now === 'kh-uhr' && !talk.running && talk.text.length > 60, 'Jacki erklärt die kleinen Helfer nacheinander, die Uhr steht solange', talk);
 check((await kh())?.n[0] === '2', 'Der neue Helfer ist noch im Anflug', await kh());
 await p.waitForTimeout(700);
 await shot('jacki');
@@ -249,9 +249,12 @@ await shot('bon');
 // ---------- 4. Wo es keine gibt ----------
 console.log('== Ohne Helfer ==');
 const gibt = () => g('return { kh: !!s.kh, heim: !!s.heim };');
-await load(save({ know: 2, level: 0, stars: 1, news: 2 }));
+await load(save({ know: 2, level: 0, stars: 1, news: 2, story: { prolog: 'gesehen', later: 0, moments: M, notes: [], cards: [], handover: 0 } }));
 await startDay();
-check(!(await gibt()).kh && (await gibt()).heim, 'Vor Stufe 3 noch keine Knöpfe', await gibt());
+check(!(await gibt()).kh && (await gibt()).heim, 'Ohne Belohnung noch keine Knöpfe', await gibt());
+await load(save({ day: 1 }));
+await startDay();
+check(!(await gibt()).kh, 'Am ersten Tag eines Ladens keine Knöpfe, auch wer sie schon hat', await gibt());
 await load(save({ day: 1, tutDone: false, know: 0, level: 0, news: 0, stars: 0 }));
 await p.evaluate(() => { const g = window.__game; g.scene.getScenes(true).forEach((s) => { if (s.scene.key !== 'Cursor') g.scene.stop(s); }); g.scene.start('Game'); });
 await p.waitForTimeout(1200);

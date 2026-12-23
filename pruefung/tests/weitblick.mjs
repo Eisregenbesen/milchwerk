@@ -1,4 +1,4 @@
-// Weitblick auf der Karte im schrägen Blick, im Browser (nur die Karte, `town.html?demo=4`):
+// Weitblick auf der Karte im schrägen Blick, im Browser (nur die Karte, `town.html?demo=4&weit`; im Spiel endet das Herauszoomen vorher):
 //   node tests/weitblick.mjs <port|land>     (Adresse mit DIST=file:///…/town.html ändern; Voreinstellung: dist-town der Hauptlinie)
 // 1. Von nah bis weit steht dieselbe Karte im Bild: Der Boden ist überall geladen, nirgends ein Loch.
 // 2. Ganz herausgezoomt: acht Bänder mit Namen im Bild, keins verdeckt ein anderes, eine Nadel nur über dem eigenen Markt.
@@ -29,7 +29,7 @@ const ready = async () => {
 };
 const pixel = (x, y) => p.evaluate(([x, y]) => new Promise((res) => { window.__game.renderer.snapshotPixel(x, y, (c) => res([c.r, c.g, c.b])); }), [x, y]);
 
-await p.goto(DIST + '?demo=4');
+await p.goto(DIST + '?demo=4&weit');
 await p.evaluate(() => { localStorage.clear(); localStorage.setItem('milchwerk-save-v2', JSON.stringify({ music: 0, sound: 0, lang: 'de', started: true })); Storage.prototype.setItem = () => {}; });
 await p.reload();
 await p.waitForFunction(() => window.__game && window.__game.scene.isActive('Town'), null, { timeout: 30000 });

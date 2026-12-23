@@ -206,10 +206,10 @@ await p.evaluate(`(() => { const s = ${M}; s.openHouse(window.__save().city.town
 rz = await rezept();
 check(rz.text.some((x) => /^\d+ ✓$/.test(x)) && !rz.text.includes('!'), 'Liegt genug Rohmilch im Stadtlager, steht ein Haken an der Zutat', JSON.stringify(rz.text));
 await p.evaluate(`${M}.closeCard(false)`);
-// Die Übersicht (Knopf mit der Karte) sammelt je Viertel alles ein, auch wenn die Karte ganz herausgezoomt ist (Weitblick seit 0.86).
+// Die Übersicht (Knopf mit der Karte) sammelt je Viertel alles ein, auch wenn die Karte ganz herausgezoomt ist.
 await p.evaluate(`(() => { const c = window.__save().city; c.made.kuhweide = 12; c.made.baeckerei = 6; c.made.schreinerei = 2; ${M}.goodsTick(); })()`);
 await p.evaluate(`(() => { const s = ${M}; const q = s.t.quarters[0]; s.setView(q.mid.x, q.mid.y, s.probe().zMin); })()`); await p.waitForTimeout(500);
-check((await p.evaluate(`${M}.probe().lod`)) === 'weit', 'Ganz herausgezoomt zeigt die Karte den Weitblick');
+check((await p.evaluate(`${M}.probe().lod`)) === 'mittel', 'Ganz herausgezoomt stehen noch Häuser im Bild');
 await p.evaluate(`${M}.openOverview(false)`); await p.waitForTimeout(500);
 let far = (await p.evaluate(`${M}.overviewBtns`)).filter((o) => o.kind === 'collect');
 check(far.length >= 1, 'In der Übersicht gibt es je Viertel mit Ware „Einsammeln“', JSON.stringify(far));
