@@ -258,7 +258,7 @@ run regeln_kampf bash -c 'npx esbuild tests/kampf.ts --bundle --platform=node --
 # Aufräum-Rätsel ohne Uhr (Idee 10 nach 0.91)
 for f in port land; do for l in de en es ru; do run raetsel_${f}_$l node tests/raetsel.mjs $f $l; done; done
 run regeln_raetsel bash -c 'npx esbuild tests/raetsel.ts --bundle --platform=node --outfile=/tmp/raetsel.cjs --log-level=error && node /tmp/raetsel.cjs'
-# Fehler aus der Durchsicht von 0.99.5 (behoben in 0.XX), ein Test je Paket.
+# Fehler aus der Durchsicht von 0.99.5 (behoben in 0.99.6), ein Test je Paket.
 # a: Spielstand sichern, Pausen, Tafeln, alte Browser; b: Laden; c: Stadtkarte; d: Bauhof und Milchwache; e: Rätsel, Tages-Challenge, Geschichte, Ton; f: Zettel, Feste, Sammeln, Erfolge; g: Bilder
 for f in port land; do for l in de en es ru; do TMO=600 run repariert_a_${f}_${l}_1 node tests/repariert_a.mjs $f $l zeiger,doppelt,vollbild,speicher,tages,code; TMO=600 run repariert_a_${f}_${l}_2 node tests/repariert_a.mjs $f $l holen,weg,sehen,ohnegl,rund; done; done
 run regeln_repariert_a bash -c 'npx esbuild tests/repariert_a.ts --bundle --platform=node --outfile=/tmp/repariert_a.cjs --log-level=error && node /tmp/repariert_a.cjs'

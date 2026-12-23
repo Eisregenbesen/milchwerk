@@ -6,7 +6,7 @@
 //  kontrolle  Der Kontrolleur wartet, bis die Hand leer ist: Tonne ist in Ordnung, zurück ins Regal ist gefunden, ewig festhalten hilft nicht.
 //  vor        Die Vorbestellung kommt pünktlich und wird um 15 Uhr abgeholt, auch wenn morgens viel los ist.
 //  pleite     Zwei Finger auf „Stadtkasse gleicht aus“ zahlen einmal. Kein Text liegt unter einem Knopf.
-//  gehilfe    Der Molkerei-Gehilfe nimmt nicht die letzte Bio-Milch, auf die jemand wartet.
+//  gehilfe    Der Molkerei-Gehilfe nimmt nicht die letzte Bio-Milch, auf die jemand wartet, weder aus dem Regal noch aus der Lieferzone.
 //  schule     Im neuen Bahnhofsmarkt bestellt die Schulklasse, was auf der Karte steht.
 //  cafe       Wer jedes Café beliefert, bekommt den Erfolg auch vor dem Liefervertrag.
 //  jaeger     Die Morgentafel sagt, wann der Schnäppchenjäger kommt.
@@ -267,6 +267,12 @@ await run('gehilfe', async () => {
   check(r.maschinen > 0 && r.bio.vor && r.bio.nach && r.bio.regal.includes('b2'), 'Der Gehilfe lässt die letzte Bio-Milch für die Bio-Kundschaft stehen', r);
   check(r.bioMehr.nahm && r.bioMehr.nach && r.ohne.nahm, 'Ist genug da oder wartet niemand, arbeitet er weiter', r);
   check(r.schnapper.vor === r.schnapper.nach, 'Auch dem Schnäppchenjäger nimmt er nichts weg', r);
+  // Dasselbe, wenn die Milch noch in der Lieferzone liegt.
+  const z = await g(`const m = s.products.find((x) => x.main) ?? s.products[0];
+    const lauf = (zone, regal, will) => { s.leer(); s.stations.forEach((x) => { x.left = 0; }); zone.forEach(([l, b], i) => s.hin(m, l, 200 + 70 * i, s.trashImg.y - 150, b)); regal.forEach(([l, b]) => s.ins(m, l, b)); will.forEach((k, i) => s.will(i, k, m, 1)); s.updateOrders(0); return s.molkereiStep(); };
+    return { bio: lauf([[2, true]], [[4, false]], ['bio']), normal: lauf([[2, false]], [], ['normal']), zwei: lauf([[2, false]], [[4, false]], ['normal', 'normal']), genug: lauf([[2, true], [2, true]], [], ['bio']), niemand: lauf([[2, true]], [], []) };`);
+  check(!z.bio && !z.normal && !z.zwei, 'Auch aus der Lieferzone nimmt er nicht die letzte Milch, auf die jemand wartet', z);
+  check(z.genug && z.niemand, 'Ist in der Lieferzone genug da oder wartet niemand, arbeitet er weiter', z);
 });
 
 await run('schule', async () => {

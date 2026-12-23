@@ -138,6 +138,14 @@ const btns = await p.evaluate(() => [...document.querySelectorAll('.mw-postkarte
 const want = await Promise.all(['Speichern', 'Noch ein Foto', 'Fertig'].map((x) => st(x)));
 check(want.every((w) => btns.includes(w)) && !btns.includes(await st('Teilen')), 'Im Browser: Speichern, Noch ein Foto, Fertig (ohne Teilen-Weg kein Teilen)', btns);
 await shot('3_postkarte');
+// Wird das Fenster kleiner, liegt die Tafel gleich wieder in der Mitte (Phaser ändert seine Größe erst ein Bild später)
+const mittig = () => p.evaluate(() => { const q = document.querySelector('.mw-postkarte > div').getBoundingClientRect(); return [(q.left + q.right) / 2 - innerWidth / 2, (q.top + q.bottom) / 2 - innerHeight / 2, q.width / innerWidth].map((v) => Math.round(v * 100) / 100); });
+await p.setViewportSize({ width: Math.round(VP.width * 0.7), height: Math.round(VP.height * 0.7) });
+await p.waitForTimeout(700);
+const lage = await mittig();
+check(Math.abs(lage[0]) < 3 && Math.abs(lage[1]) < 3 && lage[2] <= 1, 'Nach einer neuen Fenstergröße liegt die Postkarte wieder in der Mitte', lage);
+await p.setViewportSize(VP);
+await p.waitForTimeout(700);
 // Speichern = Download
 const dl = p.waitForEvent('download', { timeout: 8000 }).catch(() => null);
 await p.evaluate((t) => [...document.querySelectorAll('.mw-postkarte button')].find((x) => x.textContent === t).click(), want[0]);
