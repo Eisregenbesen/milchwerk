@@ -62,11 +62,11 @@ check(await G(() => window.__game.scene.getScene('Game').running), 'die Schicht 
 const uhr = () => G(() => window.__game.scene.getScene('Game').timeLeft);
 const u0 = await uhr();
 const ware = () => G(() => { const g = window.__game.scene.getScene('Game'); const out = g.items.filter((i) => i.st !== 'fly').map((i) => i.getBounds()); g.shelves.forEach((s) => out.push({ x: s.x, y: s.y, right: s.x + 10, bottom: s.y + 10 })); return out.map((r) => ({ x: r.x, y: r.y, r: r.right, b: r.bottom })); });
-const frei = async (name, was) => { const k = await kasten('Game', name); if (!k) return check(false, was + ' ist zu sehen'); const w = await ware(); check(!w.some((r) => trifft(k, r, 4)), was + ' liegt über keiner Ware', k); return k; };
+const frei = async (name, was, da) => { const k = da ?? await kasten('Game', name); if (!k) return check(false, was + ' ist zu sehen'); const w = await ware(); check(!w.some((r) => trifft(k, r, 4)), was + ' liegt über keiner Ware', k); return k; };
 await frei('ruf', '„Bereit?“');
-await wait((t) => window.__feier.jubelLog.includes(t), await fe('Los!'), 3000);
-await p.waitForTimeout(200);
-await frei('ruf', '„Los!“'); await shot('1_los');
+// „Los!“ steht keine Sekunde. Deshalb misst die Seite selbst, sobald es ganz aufgesprungen ist: Auf langsamen Rechnern war es sonst schon wieder weg.
+const losDa = await p.waitForFunction((t) => { const o = window.__game.scene.getScene('Game').children.list.find((x) => x.name === 'ruf' && x.active && x.visible && x.list[0]?.text === t && x.scaleX > 0.97); if (!o) return null; const r = o.getBounds(); return { x: r.x, y: r.y, r: r.right, b: r.bottom, a: o.alpha }; }, await fe('Los!'), { timeout: 5000, polling: 'raf' }).then((h) => h.jsonValue(), () => null);
+await frei('ruf', '„Los!“', losDa); await shot('1_los');
 check(JSON.stringify(await rufe()) === JSON.stringify([await fe('Bereit?'), await fe('Los!')]), 'erst „Bereit?“, dann „Los!“', await rufe());
 await p.waitForTimeout(900);
 check(!(await kasten('Game', 'ruf')), 'der Ruf ist nach kurzer Zeit weg');

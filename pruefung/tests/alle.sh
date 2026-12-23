@@ -258,4 +258,20 @@ run regeln_kampf bash -c 'npx esbuild tests/kampf.ts --bundle --platform=node --
 # Aufräum-Rätsel ohne Uhr (Idee 10 nach 0.91)
 for f in port land; do for l in de en es ru; do run raetsel_${f}_$l node tests/raetsel.mjs $f $l; done; done
 run regeln_raetsel bash -c 'npx esbuild tests/raetsel.ts --bundle --platform=node --outfile=/tmp/raetsel.cjs --log-level=error && node /tmp/raetsel.cjs'
+# Fehler aus der Durchsicht von 0.99.5 (behoben in 0.99.6), ein Test je Paket.
+# a: Spielstand sichern, Pausen, Tafeln, alte Browser; b: Laden; c: Stadtkarte; d: Bauhof und Milchwache; e: Rätsel, Tages-Challenge, Geschichte, Ton; f: Zettel, Feste, Sammeln, Erfolge; g: Bilder
+for f in port land; do for l in de en es ru; do TMO=600 run repariert_a_${f}_${l}_1 node tests/repariert_a.mjs $f $l zeiger,doppelt,vollbild,speicher,tages,code; TMO=600 run repariert_a_${f}_${l}_2 node tests/repariert_a.mjs $f $l holen,weg,sehen,ohnegl,rund; done; done
+run regeln_repariert_a bash -c 'npx esbuild tests/repariert_a.ts --bundle --platform=node --outfile=/tmp/repariert_a.cjs --log-level=error && node /tmp/repariert_a.cjs'
+for f in port land; do TMO=900 run repariert_b_${f}_de node tests/repariert_b.mjs $f de; done
+for f in port land; do for l in en es ru; do TMO=900 run repariert_b_${f}_$l node tests/repariert_b.mjs $f $l pleite,jaeger,schule,kontrolle; done; done
+run regeln_repariert_b bash -c 'npx esbuild tests/repariert_b.ts --bundle --platform=node --outfile=/tmp/repariert_b.cjs --log-level=error && node /tmp/repariert_b.cjs'
+for f in port land; do for l in de en es ru; do TMO=600 run repariert_c_${f}_${l}_1 node tests/repariert_c.mjs $f $l weit,abbruch,graf,blatt,brett,voll; TMO=600 run repariert_c_${f}_${l}_2 node tests/repariert_c.mjs $f $l wunsch,tausch,kasse,jacki,eule,eier; done; done
+run regeln_repariert_c bash -c 'npx esbuild tests/repariert_c.ts --bundle --platform=node --outfile=/tmp/repariert_c.cjs --log-level=error && TZ=Europe/Berlin node /tmp/repariert_c.cjs'
+for f in port land; do for l in de en es ru; do for t in bauhof wache; do run repariert_d_${t}_${f}_$l node tests/repariert_d.mjs $f $l $t; done; done; done
+run regeln_repariert_d bash -c 'npx esbuild tests/repariert_d.ts --bundle --platform=node --outfile=/tmp/repariert_d.cjs --log-level=error && node /tmp/repariert_d.cjs'
+for f in port land; do for l in de en es ru; do for t in a b c; do run repariert_e_${f}_${l}_$t node tests/repariert_e.mjs $f $l $t; done; done; done
+for f in port land; do run repariert_e_${f}_de_d node tests/repariert_e.mjs $f de d; done
+for f in port land; do for l in de en es ru; do TMO=600 run repariert_f_${f}_$l node tests/repariert_f.mjs $f $l; done; done
+run regeln_repariert_f bash -c 'npx esbuild tests/repariert_f.ts --bundle --platform=node --outfile=/tmp/repariert_f.cjs --log-level=error && TZ=Europe/Berlin node /tmp/repariert_f.cjs'
+run repariert_g_port node tests/repariert_g.mjs port de; run repariert_g_land node tests/repariert_g.mjs land en
 echo ALLDONE

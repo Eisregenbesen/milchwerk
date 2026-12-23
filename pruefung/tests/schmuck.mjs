@@ -7,7 +7,7 @@
 // 4. Mit `?titel` fahren keine Tafeln für Stücke ein.
 //   node tests/schmuck.mjs <port|land> <de|en|es|ru>     Bilder nach /tmp/t (Sm<p|l>_<sprache>_*.png). Endet mit „ALLES OK“.
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
-import { laden } from './_laden.mjs';
+import { laden, bereit } from './_laden.mjs';
 const [fmt = 'port', L = 'de'] = process.argv.slice(2);
 const VP = fmt === 'port' ? { width: 720, height: 1280 } : { width: 1280, height: 720 };
 const tag = `Sm${fmt[0]}_${L}`;
@@ -106,7 +106,7 @@ check(tt.includes(head) && tt.includes(await tr('{0} Stücke im Schmuck', want))
 await p.waitForTimeout(400);
 await shot('1_tafel');
 check((await p.evaluate(() => window.__game.scene.getScene('Map').hofTexture())) === 'tb_map_hof', 'Hofladen auf der Karte wie gewohnt', await p.evaluate(() => window.__game.scene.getScene('Map').hofTexture()));
-await p.goto(URL0); await p.waitForTimeout(1400);
+await p.goto(URL0); await bereit(p, 1400);
 await toMap();
 tt = await alleToasts('Map');
 check(!tt.includes(head) && !tt.some((t) => t.startsWith((head || 'x').slice(0, 4)) && t !== head), 'nach neuem Laden keine Tafel mehr', tt);
@@ -167,7 +167,7 @@ await p.waitForTimeout(2200);
 await shot('5_hofladen');
 
 // ---------- 3. Neu laden: Schmuck bleibt, auch im Titelbild ----------
-await p.goto(URL0); await p.waitForTimeout(1400);
+await p.goto(URL0); await bereit(p, 1400);
 await toMap();
 check((await p.evaluate(() => window.__game.scene.getScene('Map').hofTexture())) === 'tb_map_hof~blau~herz', 'nach neuem Laden: Hofladen mit Schmuck');
 s = await sv();

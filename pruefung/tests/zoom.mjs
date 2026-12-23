@@ -3,7 +3,7 @@
 // Mausrad, Tasten, Controller, zwei Finger und der Knopf, in vier Sprachen.
 //   node tests/zoom.mjs <port|land>     Bilder nach /tmp/t (Z<p|l>_*.png). Endet mit „ALLES OK“.
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
-import { laden } from './_laden.mjs';
+import { laden, bereit } from './_laden.mjs';
 const [fmt = 'port'] = process.argv.slice(2);
 const VW = fmt === 'port' ? 720 : 1280, VH = fmt === 'port' ? 1280 : 720;
 const tag = `Z${fmt[0]}`;
@@ -151,7 +151,7 @@ for (const L of ['de', 'en', 'es', 'ru']) {
 
 // 9. Gespeicherter Blick beim Laden: ein alter, weiter Blick wird auf die Grenze gehoben
 await p.evaluate(() => localStorage.setItem('milchwerk-town-view-v1', JSON.stringify({ x: 2000, y: 2000, z: 0.2 })));
-await p.reload(); await p.waitForTimeout(1300); await mapReady();
+await p.reload(); await bereit(p, 1300); await mapReady();
 s = await probe(); above(s, 'Gespeicherter Blick');
 
 const miss = await p.evaluate(() => [...(window.__i18n?.missing ?? [])]);
