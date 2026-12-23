@@ -8,6 +8,7 @@
 //  mitternacht  Der Zettel liegt am letzten Festtag über Mitternacht offen: Ein Tipp auf das vorbeie Fest sperrt die Karte nicht.
 //  escape   Die Festtafel geht auch beim zweiten Mal mit Escape zu.
 //  abend    Eine Schicht über Mitternacht zählt für das Fest, bei dem sie begonnen hat, auch nach dem Drehen.
+//  pleite   Dasselbe, wenn der Laden dabei pleiteging und erst die Stadtkasse ausgleicht.
 // Regeln ohne Bild (auch die Erfolge „Sternensammler“ und „Grundstein“): tests/repariert_f.ts
 //   node tests/repariert_f.mjs <port|land> <de|en|es|ru> [nur diese Prüfungen, mit Komma]   Bilder nach /tmp/t (RF<p|l>_<sprache>_*.png)
 // Endet mit „ALLES OK“, sonst mit einer Zeile je FEHLER.
@@ -55,7 +56,7 @@ const auf = async (now, save) => {
     window.Date = Uhr;
   }, now);
   // Der Spielstand liegt schon da, bevor das Spiel lädt (nur beim ersten Mal, nicht nach dem Neuladen).
-  await ctx.addInitScript(([k, s]) => { try { if (!localStorage.getItem(k)) localStorage.setItem(k, s); } catch { /* leere Seite */ } }, [KEY, JSON.stringify(save)]);
+  await ctx.addInitScript(([k, s]) => { try { const mit = JSON.parse(window.name || 'null'); if (mit) { localStorage.clear(); for (const [a, v] of mit) localStorage.setItem(a, v); window.name = ''; } if (!localStorage.getItem(k)) localStorage.setItem(k, s); } catch { /* leere Seite */ } }, [KEY, JSON.stringify(save)]);
   p = await ctx.newPage();
   p.on('pageerror', (e) => { errs.push(String(e)); console.log('PAGEERROR', (e.stack || '').split('\n').slice(0, 6).join(' | ').slice(0, 900)); });
   p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
@@ -178,6 +179,8 @@ await run('karten', async () => {
   await bis(ZETTEL);
   await seh('Wieder geöffnet');
   await shot('karten');
+  // Der gespeicherte Stand geht über `window.name` mit: Unter file:// kennt der neue Prozess von Chrome manchmal noch den alten Speicher.
+  await p.evaluate(() => { window.name = JSON.stringify(Object.entries(localStorage)); });
   await p.reload();
   await karteDa();
   await seh('Neu geladen');
@@ -228,12 +231,13 @@ await run('mitternacht', async () => {
   const now = um(2027, 1, 6, 23, 50);
   await auf(now, town(now));
   let h = await Z.auf();
-  check(h.zeilen.some((x) => x.id === 'fest'), 'Letzter Festtag: Das Fest steht auf dem Zettel');
+  // Das Fest steht seit den zwölf Ideen unter „Für mehrere Tage“, nicht mehr bei den Zeilen des Tages.
+  check(!!h.fest && h.hits.some((x) => x.id === 'fest'), 'Letzter Festtag: Das Fest steht auf dem Zettel', h.hits);
   await p.evaluate(() => { window.__shift = 15 * 60000; });
   await Z.los('fest');
   await bis(ZETTEL);
   h = await Z.stand();
-  check(h.open && !h.zeilen.some((x) => x.id === 'fest') && !(await p.evaluate(() => window.__fest.panel.open)), 'Nach Mitternacht getippt: Der Zettel kommt ohne das Fest wieder', [h.open, h.zeilen.map((x) => x.id)]);
+  check(h.open && !h.fest && !h.hits.some((x) => x.id === 'fest') && !(await p.evaluate(() => window.__fest.panel.open)), 'Nach Mitternacht getippt: Der Zettel kommt ohne das Fest wieder', [h.open, h.hits.map((x) => x.id)]);
   await shot('mitternacht');
   if (h.open) await Z.zu();
   await bis(`!${ZETTEL}`);
@@ -273,10 +277,9 @@ await run('escape', async () => {
   check(!d.fest && !d.zettel && d.karte === null, 'Noch einmal Escape: Die Karte ist frei', d);
 });
 
-await run('abend', async () => {
-  const now = um(2026, 12, 26, 23, 50);
-  await auf(now, town(now, { fest: { key: 'advent-2026', n: { ware: 15, kunden: 99, bonus: 24, sterne: 7 }, got: [], seen: 'advent-2026' } }));
-  const S = `window.__game.scene.getScene('Game')`;
+const S = `window.__game.scene.getScene('Game')`;
+/** Öffnet den Laden und beginnt die Schicht. */
+const schicht = async () => {
   await p.evaluate(() => { const g = window.__game; g.scene.getScenes(true).forEach((s) => { if (s.scene.key !== 'Cursor') g.scene.stop(s); }); g.scene.start('Game'); });
   await until(`window.__game.scene.isActive('Game')`, 'Laden offen');
   for (let k = 0; k < 40 && !(await p.evaluate(`${S}.running`)); k++) {
@@ -284,17 +287,44 @@ await run('abend', async () => {
     if (k0) await Z.tap(k0, 300); else await p.waitForTimeout(150);
   }
   check(await p.evaluate(`${S}.running`), 'Die Schicht läuft');
+};
+/** Ein guter Tag geht zu Ende, danach liegt der Kassenbon da. */
+const feierabend = async () => {
+  await p.evaluate(`(() => { const s = ${S}; s.stats.served = 6; s.stats.missed = 0; s.stats.soured = 0; s.items.concat(s.shelves.flatMap((x) => x.items)).forEach((i) => { i.sour = false; }); s.timeLeft = 0.05; })()`);
+  await nachFeier(p);
+};
+await run('abend', async () => {
+  const now = um(2026, 12, 26, 23, 50);
+  await auf(now, town(now, { fest: { key: 'advent-2026', n: { ware: 15, kunden: 99, bonus: 24, sterne: 7 }, got: [], seen: 'advent-2026' } }));
+  await schicht();
   // Drehen mitten in der Schicht, dann schlägt es Mitternacht
   await p.setViewportSize({ width: VH, height: VW });
   await until(`window.__game.scene.isActive('Game') && ${S}.running && (window.__game.scale.width > window.__game.scale.height) === ${VH > VW}`, 'Nach dem Drehen läuft die Schicht weiter');
   await p.evaluate(() => { window.__shift = 15 * 60000; });
   check(await p.evaluate(() => window.__fest.festNow().key === 'silvester-2026'), 'Nach Mitternacht ist Silvester');
-  await p.evaluate(`(() => { const s = ${S}; s.stats.served = 6; s.stats.missed = 0; s.stats.soured = 0; s.items.concat(s.shelves.flatMap((x) => x.items)).forEach((i) => { i.sour = false; }); s.timeLeft = 0.05; })()`);
-  await nachFeier(p);
+  await feierabend();
   const s = await live();
   check(s.fest.got.includes('advent-2026') && s.city.built.weihnachtsbaum === 1, 'Der letzte Adventstag zählt noch: Der Weihnachtsbaum gehört der Stadt', [s.fest, s.city.built]);
   check(s.fest.key !== 'silvester-2026' || !Object.keys(s.fest.n).length, 'Silvester beginnt von vorn', s.fest);
   await shot('abend');
+});
+
+await run('pleite', async () => {
+  const now = um(2026, 12, 26, 23, 50);
+  // Miete gibt es erst ab dem Supermarkt, und nur mit ihr geht der Laden pleite.
+  await auf(now, town(now, { mode: 'markt', stars: 9, shops: { hof: shop({}), dorf: shop({}) }, fest: { key: 'advent-2026', n: { ware: 15, kunden: 99, bonus: 24, sterne: 7 }, got: [], seen: 'advent-2026' } }));
+  await schicht();
+  await p.evaluate(() => { window.__shift = 15 * 60000; window.__save().taler = -3000; window.__save().stadt = 50000; });
+  await feierabend();
+  const s = await live();
+  check(s.taler < 0 && await p.evaluate(() => window.__game.scene.getScene('Shop').stats.bankrupt), 'Pleite nach Mitternacht', s.taler);
+  await shot('pleite');
+  const knopf = await p.evaluate((n) => window.__game.scene.getScene('Shop').children.list.filter((o) => o.type === 'Container' && o.input && (o.list ?? []).some((c) => c.text?.includes(`${n}`))).map((o) => ({ x: o.x, y: o.y }))[0] ?? null, -s.taler);
+  await Z.tap(knopf, 300);
+  await bis('window.__save().taler === 0');
+  const t = await live();
+  check(t.taler === 0 && t.fest.got.includes('advent-2026') && t.city.built.weihnachtsbaum === 1, 'Die Stadtkasse gleicht aus: Der Tag zählt für den Advent, der Weihnachtsbaum gehört der Stadt', [t.taler, t.fest, t.city.built]);
+  check(t.fest.key !== 'silvester-2026' || !Object.keys(t.fest.n).length, 'Silvester beginnt auch dann von vorn', t.fest);
 });
 
 check(!miss.size, 'Keine fehlenden Übersetzungen', [...miss]);

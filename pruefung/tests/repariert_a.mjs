@@ -1,6 +1,6 @@
 // Reparaturen nach 0.99.5, Teil a: Spielstand, Pausen, Tafeln, Gerüst, alte Browser. Jede Prüfung war vorher rot.
 //  zeiger    Der eigene Zeiger (Controller, eigenes Maustempo) ist auch in den Aufräum-Rätseln und bei der Tages-Challenge zu sehen.
-//  doppelt   Ein schneller Doppeltipp auf „Einstellungen“ öffnet nur eine Tafel.
+//  doppelt   Ein schneller Doppeltipp auf „Einstellungen“ öffnet nur eine Tafel. Auf „Löschen“ löscht er noch nichts, erst der zweite Tipp nach der Frage.
 //  vollbild  Loslassen über dem Vollbildknopf schaltet nicht um. Nach Esc stimmt die Aufschrift wieder.
 //  speicher  Kann der Browser nicht speichern, wirft ein Wechsel des Spielstands nichts weg, und das Spiel sagt es einmal.
 //  tages     In der Tages-Challenge bleibt eine geänderte Lautstärke auch beim Neuladen, und die Rückmeldung zeigt den eigenen Stand.
@@ -9,7 +9,7 @@
 //  weg       Die Wache rechnet nur die Pause ab, nicht das Weiterspielen danach. Der Bericht gilt nur für seinen Spielstand.
 //  sehen     Große Schrift umschalten, drehen, wieder öffnen: Die Tafel geht gleich auf.
 //  ohnegl    Ohne Grafikbeschleunigung sind Knöpfe und Tafeln zu sehen.
-//  rund      Ein Browser ohne `roundRect` kommt bis auf die Karte.
+//  rund      Ein Browser ohne `roundRect` kommt bis auf die Karte. Die Postkarte bleibt beim Ändern der Fenstergröße in der Mitte.
 //   node tests/repariert_a.mjs <port|land> <de|en|es|ru> [nur diese Prüfungen, mit Komma]   Bilder nach /tmp/t (RA<p|l>_<sprache>_*.png)
 // Endet mit „ALLES OK“, sonst mit einer Zeile je FEHLER. Die Regeln dazu prüft repariert_a.ts ohne Browser.
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
@@ -135,6 +135,16 @@ await run('doppelt', async () => {
   await s.p.waitForTimeout(400);
   await s.klick('Menu', await s.tr('Fertig'));
   check(!(await s.knopf('Menu', 'sehen')), 'Ein Tipp auf „Fertig“ schließt sie');
+  // „Löschen“ in der Tafel Spielstände: Der Doppeltipp fragt nur nach
+  await s.klick('Menu', await s.tr('Spielstand {0}', 1));
+  const weg = await s.page(await s.knopf('Menu', await s.tr('Löschen')));
+  await s.p.mouse.click(weg.x, weg.y); await s.p.mouse.click(weg.x, weg.y);
+  await s.p.waitForTimeout(300);
+  check(!!(await s.lager()) && !!(await s.knopf('Menu', await s.tr('Sicher?'))), 'Ein Doppeltipp auf „Löschen“ fragt nur nach');
+  await s.p.waitForTimeout(400);
+  await s.p.mouse.click(weg.x, weg.y);
+  await s.p.waitForTimeout(300);
+  check(!(await s.knopf('Menu', await s.tr('Sicher?'))), 'Der zweite Tipp nach der Frage löscht');
   await s.ende();
 });
 
@@ -170,10 +180,17 @@ await run('speicher', async () => {
   await p.evaluate(() => { window.__alt = Storage.prototype.setItem; Storage.prototype.setItem = () => { throw new DOMException('voll', 'QuotaExceededError'); }; window.__save().taler = 123; });
   await s.klick('Menu', await s.tr('Spielstand {0}', 1));
   await s.klick('Menu', await s.tr('Laden'));
-  const satz = await s.tr('Speichern geht gerade nicht. Tipp erst auf „Sichern“, sonst ist dein Fortschritt weg.');
+  const satz = await s.tr('Speichern geht gerade nicht, also auch kein Wechsel. „Sichern“ rettet deinen Fortschritt.');
   check((await s.live()).taler === 123, 'Der Wechsel wirft den ungespeicherten Fortschritt nicht weg', (await s.live()).taler);
   check((await s.texte('Menu')).includes(satz), 'Die Tafel sagt, warum');
   await s.shot('speicher');
+  // Auch wer gesichert hat, wechselt nicht: Der Satz darf das nicht versprechen.
+  await s.klick('Menu', await s.tr('Sichern'));
+  await s.until(`return document.querySelector('.mw-sichern textarea')?.value.length > 20;`, 'Code ist da', 8000);
+  await p.keyboard.press('Escape');
+  await p.waitForTimeout(400);
+  await s.klick('Menu', await s.tr('Laden'));
+  check((await s.live()).taler === 123 && (await s.texte('Menu')).includes(satz) && !/erst|first|primero|Сначала/.test(satz), 'Nach dem Sichern gilt derselbe Satz, nichts geht weg', (await s.live()).taler);
   await s.klick('Menu', await s.tr('Fertig'));
   // Beim nächsten Bild sagt es das Spiel auch von selbst. Reißt ein Wechsel das Schild ab, kommt es wieder, sonst nur einmal.
   const schild = () => s.until(`return window.__game.scene.getScene('Menu').children.list.some((o) => o.name === 'speichern');`, '', 6000);
@@ -367,6 +384,15 @@ await run('rund', async () => {
   check((await s.aktiv()).includes('Map'), 'Das Spiel kommt bis auf die Karte', await s.aktiv());
   await s.p.waitForTimeout(1500);
   await s.shot('rund');
+  // Auf der Karte gleich mit: Auch die Postkarte liegt nach einer neuen Fenstergröße wieder in der Mitte.
+  await s.p.evaluate(() => window.__game.scene.getScene('Map').enterPhoto());
+  await s.p.waitForTimeout(600);
+  await s.p.evaluate(() => window.__game.scene.getScene('Map').shoot());
+  await s.until('return window.__foto.isOpen();', 'Postkarte ist offen');
+  await s.p.setViewportSize({ width: VW - 80, height: VH - 20 });
+  await s.p.waitForTimeout(700);
+  check(await s.mittig('.mw-postkarte > div'), 'Die Postkarte liegt nach einer neuen Fenstergröße wieder in der Mitte');
+  await s.shot('postkarte');
   await s.ende();
 });
 

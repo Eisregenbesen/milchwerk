@@ -5,7 +5,7 @@
 //  blatt     Das offene Blatt eines Betriebs zeigt neue Ware von selbst, und der Knopf sammelt sie ein.
 //  brett     Das offene Auftragsbrett zeigt neue Mengen von selbst. Ohne Änderung wird es nicht neu gezeichnet.
 //  voll      Die Blase eines vollen Betriebs ist auf jeder Ausbaustufe die große.
-//  wunsch    Ein offener Wunsch behält seine Person, wenn man die Karte neu öffnet oder dreht.
+//  wunsch    Ein offener Wunsch behält seine Person, wenn man die Karte neu öffnet oder dreht. Ein neuer hat am offenen Brett dieselbe wie auf der Karte.
 //  tausch    Gibt es keinen anderen Auftrag, sagt das Brett es, und der Tausch kostet nichts.
 //  kasse     „Einsammeln“ in der Übersicht holt auch die Marktkasse, wenn die Ware gerade ein Viertel-Ziel erfüllt.
 //  jacki     Ist während Jackis Einführung das falsche Gebäude offen, zeigt sie aufs Kreuz statt auf einen Knopf, den es nicht gibt.
@@ -122,6 +122,17 @@ await run('abbruch', async () => {
   check(await g(`return s.card === null;`), 'Bricht das Handy die Berührung ab, bleibt das Gebäude zu', await g(`return s.card?.id;`));
   await p.touchscreen.tap(at.x, at.y);
   check(!!(await until(`return s.card?.id === 'haus';`, 8000)), 'Ein echter Tipp öffnet es');
+  // Dasselbe unten in der Bau-Leiste.
+  await g(`s.closeCard(false); s.enterBuild();`);
+  await frames();
+  const k = await page(await g(`return s.shopAt[0];`));
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: k.x, y: k.y }] });
+  await frames();
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+  await frames();
+  check(await g(`return s.pick === null;`), 'In der Bau-Leiste nimmt eine abgebrochene Berührung nichts in die Hand', await g(`return s.pick;`));
+  await p.touchscreen.tap(k.x, k.y);
+  check(!!(await until(`return s.pick !== null;`, 8000)), 'Ein echter Tipp schon');
 });
 
 await run('graf', async () => {
@@ -196,6 +207,11 @@ await run('wunsch', async () => {
   await turn();
   x = await wer();
   check(same(x), 'Nach dem Drehen auch', x);
+  // Kommt ein Wunsch dazu, während das Brett offen steht, zeigt seine Zeile dieselbe Person wie die Blase auf der Karte.
+  const neu = await g(`const c = window.__save().city; s.openHub('wuensche', false); for (let id = 20; id < 40; id++) { c.wishes = [{ id, kind: 'bewohner', items: { rohmilch: 1 } }]; s.goodsTick();
+    const k = s.walkers.find((w) => w.wish === id)?.kunde; if (k === undefined) continue; return { k, brett: s.card.parts.flatMap((o) => o.list ?? []).map((o) => o.texture?.key ?? '').filter((q) => /^town_(kunde|ped)/.test(q)) }; } return null;`);
+  check(!!neu && neu.brett[0] === `town_kunde${neu.k}_0`, 'Neuer Wunsch am offenen Brett: dieselbe Person wie auf der Karte', neu);
+  await shot('wunsch');
 });
 
 await run('tausch', async () => {

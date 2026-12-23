@@ -70,9 +70,9 @@ const leer = () => g(`s.deliver = () => false; s.orders.forEach((o) => { if (o) 
 /** Füllt Fächer: [[Nummer der Sorte, [Stunden …], { bio, ripe, sour }], …]. */
 const regal = (l) => g(`for (const [k, leben, o = {}] of ${JSON.stringify(l)}) { const sh = s.stockOf(s.products[k]); sh.items.forEach((i) => i.destroy()); sh.items = [];
   for (const n of leben) { s.spawn(sh.product, n, 300, 300, 300, 300, 0, false, !!o.bio); const it = s.items.pop(); s.tweens.killTweensOf(it); it.st = 'shelf'; it.shelf = sh; it.shade.setVisible(false); if (o.ripe) it.ripe = o.ripe; it.drawBadge(); if (o.sour) s.sourLook(it); sh.items.push(it); } s.relayout(sh); }`);
-/** Legt Ware in die Lieferzone, sie liegt sofort: [[Nummer der Sorte, Stunden, { bio, pack, sour }], …]. */
+/** Legt Ware in die Lieferzone, sie liegt sofort: [[Nummer der Sorte, Stunden, { bio, pack, sour }], …]. Sie wird dort nicht warm: Auf langsamen Rechnern verlöre sie sonst mitten in der Prüfung eine Stunde. */
 const zone = (l) => g(`const r = s.scale.width > 1000 ? { x: 70, y: 330 } : { x: 70, y: s.scale.height - 390 };
-  ${JSON.stringify(l)}.forEach(([k, n, o = {}], i) => { const x = r.x + (i % 6) * 95, y = r.y + Math.floor(i / 6) * 90; s.spawn(s.products[k], n, x, y, x, y, 0, false, !!o.bio, o.pack || 0); const it = s.items[s.items.length - 1]; s.tweens.killTweensOf(it); it.setScale(1).setPosition(x, y); it.st = 'pile'; if (o.sour) s.sourLook(it); });`);
+  ${JSON.stringify(l)}.forEach(([k, n, o = {}], i) => { const x = r.x + (i % 6) * 95, y = r.y + Math.floor(i / 6) * 90; s.spawn(s.products[k], n, x, y, x, y, 0, false, !!o.bio, o.pack || 0); const it = s.items[s.items.length - 1]; s.tweens.killTweensOf(it); it.setScale(1).setPosition(x, y); it.st = 'pile'; it.warm = -99999; if (o.sour) s.sourLook(it); });`);
 /** Hängt eine Bestellung an die Pinnwand: Platz, Art, [[Nummer der Sorte, Menge], …]. */
 const zettel = (slot, kind, counts, mehr = {}) => g(`const o = s.addOrder({ slot: ${slot}, kind: '${kind}', counts: ${JSON.stringify(counts)}.map(([k, n]) => [s.products[k], n]), pay: 10, max: 9000, patience: 9000, title: 'Test', face: 'face_3', ...${JSON.stringify(mehr)} });
   s.tweens.killTweensOf(o.box); o.box.setAlpha(1).setY(o.box.y + 30); s.updateOrders(0);`);

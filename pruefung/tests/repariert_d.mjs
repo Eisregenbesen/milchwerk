@@ -2,16 +2,18 @@
 //  schulung Der Schalter der Stapler-Schulung wirkt: Auf „Aus“ bleiben die höheren Kisten liegen.
 //  plan     Belegt ein erfülltes Viertel-Ziel den letzten Platz, während die Liste offen ist, lässt sich kein vierter Plan auslegen.
 //           Stadtrang und nächster Schritt stehen sofort da.
+//  ware     Ist die Ware für das Viertel-Ziel geschafft, verschwindet sie sofort aus der Zeile, auch wenn noch Einwohner fehlen.
 //  jacki    Dreht man bei offener Bauplanliste, redet Jacki danach nicht von Knöpfen, die es nicht mehr gibt.
 //  handel   Räumt ein Helfer ein Feld frei, verkauft der offene Baustoffhandel gleich wieder.
 //  sahne    Der Sahne-Punkt für Stufe 25 kommt auch, wenn man im Sieg dreht oder das Spiel schließt. Alte Stände bekommen ihn nach, nie doppelt.
 //  auto     Dreht man im Auto-Kampf, kämpft die Wache danach weiter. Beim normalen Betreten beginnt sie nicht von selbst.
 //  nochmal  Wer den Tagesboss noch im verlorenen Kampf neu herausfordert, bekommt ihn gleich danach und nicht irgendwann.
+//           Ist dann gerade eine Tafel offen, kommt er, sobald sie zu ist.
 //  truhe    Der Auto-Kampf geht weiter, auch wenn man die Tagestruhe schon im Kampf öffnet und schließt.
 //  stempel  Der Sieg über den Tagesboss stempelt die Wochenkarte sofort.
 //  fund     Die Zahl hinter einem Fundstück ist die, um die Kampfkraft wirklich wächst. Schwächere Stücke liegen bereit.
 //   node tests/repariert_d.mjs <port|land> <de|en|es|ru> [nur diese Prüfungen, mit Komma]   Bilder nach /tmp/t (RD<p|l>_<sprache>_*.png)
-//   Statt einzelner Namen geht auch „bauhof“ (die ersten vier) oder „wache“ (der Rest): So läuft jede Hälfte für sich.
+//   Statt einzelner Namen geht auch „bauhof“ (die ersten fünf) oder „wache“ (der Rest): So läuft jede Hälfte für sich.
 // Die Regeln allein prüft tests/repariert_d.ts ohne Browser. Endet mit „ALLES OK“, sonst mit einer Zeile je FEHLER.
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
 import { mkdirSync } from 'node:fs';
@@ -70,7 +72,7 @@ const T = {
   kraft: { de: /: \+([\d.]+) Kampfkraft$/, en: /: \+([\d,]+) power$/, es: /: \+([\d.]+) de fuerza$/, ru: /: \+([\d\s]+) к силе$/ }[L],
   neu: { de: 'liegt für neue Wächter bereit', en: 'is kept for new guards', es: 'se guarda para nuevos guardias', ru: 'хранится для новых стражей' }[L],
 };
-const TEIL = { bauhof: 'schulung,plan,jacki,handel', wache: 'sahne,auto,nochmal,truhe,stempel,fund' };
+const TEIL = { bauhof: 'schulung,plan,ware,jacki,handel', wache: 'sahne,auto,nochmal,truhe,stempel,fund' };
 const run = async (id, f) => { if (only && !(TEIL[only] ?? only).split(',').includes(id)) return; console.log(`-- ${id}`); await f(); };
 
 // ---------- Spielstände ----------
@@ -157,6 +159,19 @@ await run('plan', async () => {
   const r = await g('Bauhof', `return { plans: [...s.src.city.plans], sichtbar: s.planRects.map((x) => x.id) };`);
   check(r.plans.length === 3 && r.sichtbar.join() === r.plans.join(), 'Es bleiben drei Pläne, und alle drei sind zu sehen', r);
   await shot('plan');
+});
+
+await run('ware', async () => {
+  // Fürs Marktviertel fehlen noch viele Einwohner und ein Eis.
+  const city = { rampAt: Date.now(), goals: [true, true, false, false, false, false, false], shipped: ['hof', 'dorf', 'markt'], built: { bauernhaus: 4, brunnen: 1, eisdiele: 1, rathaus: 1 }, crew: { milchbote: 3 }, stock: { rohmilch: 20 }, tally: { orders: 3, ordersWith: {}, delivered: { dorf: 2 }, made: { eis: 19 }, rush: 0 }, made: {}, plans: [] };
+  await seed(v3({ ...drei, stadt: 3000, city }));
+  await start('Bauhof', { back: 'Map' });
+  const vorher = await g('Bauhof', 'return s.status2.text;');
+  await g('Bauhof', `s.src.city.carry.w_eisdiele = 0.999; s.src.city.rampAt -= 120000;`);
+  await until('Bauhof', 'return s.src.city.tally.made.eis >= 20;', 'Der Milchbote holt das zwanzigste Eis');
+  await spielzeit('Bauhof', 300);
+  const r = await g('Bauhof', 'return { zeile: s.status2.text, stimmt: s.nextStep(), ziel: s.src.city.goals[2] };');
+  check(!r.ziel && r.zeile !== vorher && r.zeile === r.stimmt, 'Das Eis ist geschafft, das Ziel noch nicht: Die Zeile nennt nur noch, was wirklich fehlt', { vorher, ...r });
 });
 
 await run('jacki', async () => {
@@ -251,6 +266,21 @@ await run('nochmal', async () => {
   await until('Battle', 'return !s.busy;', 'Der zweite Kampf ist zu Ende');
   await spielzeit('Battle', 800);
   check(await g('Battle', 'return k.fights === 2 && !s.busy && !k.daily.done;'), 'Danach ist Ruhe, der Tagesboss wartet weiter', await g('Battle', 'return [k.fights, s.busy];'));
+  // Endet der Kampf, während eine Tafel offen ist, kommt der Tagesboss, sobald sie zu ist: nach einem gewöhnlichen Kampf und nach einem verlorenen gegen ihn.
+  for (const [name, erst] of [['gewöhnlichen Kampf', kampf], ['verlorenen Tagesboss', async () => { await boss(); await halt(true); }]]) {
+    const n = await g('Battle', 'return k.fights;');
+    await erst();
+    await boss();
+    await g('Battle', 's.powerSheet();');
+    await halt(false);
+    await until('Battle', 'return !s.busy;', 'Der Kampf ist zu Ende');
+    await spielzeit('Battle', 300);
+    check((await g('Battle', 'return k.fights;')) === n + 1, 'Solange die Tafel offen ist, wartet er');
+    await tap(await blatt('sheetClose'));
+    const da = await until('Battle', `return s.dailyOn && s.busy && !s.wantDaily && k.fights === ${n + 2};`, `Nach dem ${name} kommt er, sobald die Tafel zu ist`, 3000);
+    if (da) check(true, `Tafel offen nach dem ${name}: Der Tagesboss kommt, sobald sie zu ist`);
+    await until('Battle', 'return !s.busy;', 'Der Tagesboss ist vorbei');
+  }
 });
 
 await run('truhe', async () => {

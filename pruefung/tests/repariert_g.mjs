@@ -2,6 +2,7 @@
 //  haeuser  Kein Stadt-Bild (jede Stufe und Spielart) stößt oben an den Bildrand an: Dächer, Hüte, Rauch und Fahne sind ganz.
 //  gaerten  Die Baumkronen in allen Hausgärten sind ganz (alle Spielarten und Jahreszeiten), der Garten liegt wie vorher.
 //  leute    Zu Fasching sind Hutspitze, Ohren und Krone ganz, die Leute stehen auf demselben Fußpunkt.
+//  tafel    Auf der Tafel des Fests ist das Geschenk oben ganz (Schelle des Faschingswagens).
 //  karte    Oma Hannes Waldpostkarte hat kein Loch zwischen Himmel und Wiese.
 //   node tests/repariert_g.mjs <port|land> <de|en|es|ru> [nur diese Prüfungen, mit Komma]
 // Endet mit „ALLES OK“, sonst mit einer Zeile je FEHLER.
@@ -88,6 +89,21 @@ if (will('leute')) {
   check(r.n > 0 && r.fuss.length > 0, 'leute: verkleidete Leute unterwegs', r);
   check(!r.voll.length, 'leute: Hut, Ohren und Krone sind ganz', r.voll);
   check(r.fuss.every((f) => Math.abs(f - 6.4) < 0.1), 'leute: Fußpunkt wie vorher', r.fuss);
+}
+
+if (will('tafel')) {
+  const n = await p.evaluate(() => {
+    const s = window.__game.scene.getScene('Map');
+    window.__fest.open(s);
+    const i = s.textures.get('fest_lohn_faschingswagen').getSourceImage(), c = document.createElement('canvas'); c.width = i.width; c.height = i.height;
+    const x = c.getContext('2d'); x.drawImage(i, 0, 0);
+    const voll = (y) => { const d = x.getImageData(0, y, c.width, 1).data; let n = 0; for (let k = 3; k < d.length; k += 4) if (d[k] >= 128) n++; return n; };
+    let gemalt = 0; for (let y = 0; y < c.height; y++) gemalt += voll(y);
+    return { oben: voll(0), gemalt };
+  });
+  check(n.oben === 0 && n.gemalt > 5000, 'tafel: der Faschingswagen auf der Festtafel ist oben ganz', n);
+  await p.keyboard.press('Escape');
+  await p.waitForFunction(() => !window.__fest.panel.open, null, { timeout: 10000, polling: 100 });
 }
 
 if (will('karte')) {

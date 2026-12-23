@@ -358,6 +358,19 @@ if (teil.includes('c')) {
   check((await waitFor(schnipsel, 9000)) > 10, 'Truhe geholt: Jetzt gibt es das Konfetti');
   await Z.zu();
 
+  // Liegt der Zettel über Mitternacht offen, hat der neue Tag den Lohn schon gutgeschrieben: „Abholen“ zeigt dann den neuen Zettel
+  await setz(() => { const d = window.__save().city.daily; d.have = d.need; d.claimed = false; });
+  v0 = await live();
+  h = await Z.auf();
+  check(h.zeilen.find((x) => x.id === 'aufgabe').holen, 'Kurz vor Mitternacht: Der Lohn der Tagesaufgabe liegt bereit', h.zeilen);
+  await p.evaluate(() => { window.__shiftDays = 2; });
+  await waitFor(async () => (await live()).city.daily.day === '2026-12-24', 20000);
+  await Z.los('aufgabe', 500);
+  h = await Z.stand(); v1 = await live();
+  check(h.open && !h.zeilen.find((x) => x.id === 'aufgabe').holen, 'Nach Mitternacht: „Abholen“ bringt den neuen Zettel statt nur einen Fehlerton', h.zeilen);
+  check(v1.city.tally.daily === v0.city.tally.daily + 1, 'Der Lohn von gestern ist genau einmal gutgeschrieben', [v0.city.tally.daily, v1.city.tally.daily]);
+  await Z.zu();
+
   // ---------- Weniger Bewegung, Neuladen, alter Stand ----------
   console.log('== Ruhe, Neuladen ==');
   await load(town({ calm: true }));

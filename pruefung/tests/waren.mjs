@@ -180,6 +180,12 @@ check(rz.name === 'rezept:eis' && JSON.stringify(rz.bild) === '["good_rohmilch",
 check(rz.text.includes('!') && rz.text.some((x) => /^0 \S+ 1$/.test(x)) && !rz.text.some((x) => x.includes('✓')), 'Die fehlende Rohmilch trägt ein „!“ und „0 von 1“, auch ohne Farbe zu sehen', JSON.stringify(rz.text));
 check(rz.k >= 0.8 && rz.frei && rz.drin, 'Rezept und Bestand stehen lesbar nebeneinander', JSON.stringify(rz));
 check(rz.top >= 0 && rz.btns.every((y) => y < rz.H - 30), 'Das höhere Blatt passt ganz ins Bild', JSON.stringify([rz.top, rz.btns, rz.H]));
+// Nach einer Pause wechseln Speicher und Lager auf einmal. Aus „1 Eis, 12 Rohmilch“ wird „11 Eis, 2 Rohmilch“: Das Blatt muss es merken.
+const eisRoh = async (eis, roh) => { await p.evaluate(`(() => { const c = window.__save().city; c.made.eisdiele = ${eis}; c.stock.rohmilch = ${roh}; ${M}.houseLive(); })()`); return { r: (await rezept()).text, ct: await cardTexts() }; };
+const alt = await p.evaluate(`(() => { const c = window.__save().city; return [c.made.eisdiele ?? 0, c.stock.rohmilch ?? 0]; })()`);
+const eis1 = await eisRoh(1, 12), eis2 = await eisRoh(11, 2);
+check(eis1.r.includes('12 ✓') && eis2.r.includes('2 ✓') && eis1.ct.some((x) => /^1 \S+ 16$/.test(x)) && eis2.ct.some((x) => /^11 \S+ 16$/.test(x)), 'Das offene Blatt zeigt nach einer Pause Speicher und Lager richtig', JSON.stringify([eis1, eis2]));
+await eisRoh(...alt);
 await p.evaluate(`${M}.closeCard(false)`);
 t = await centre('ware', 'baeckerei');
 await tap(t); await p.waitForTimeout(500);
