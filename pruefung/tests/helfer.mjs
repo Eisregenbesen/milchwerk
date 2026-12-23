@@ -49,8 +49,8 @@ const hub = async (tab) => { await p.evaluate(`${M}.openHub('${tab}', false)`); 
 const hubTap = async (kind, id, wait = 450) => { const k = await btn(kind, id); if (!k) { console.log('BUTTON NOT FOUND', kind, id); return false; } await tap(k); await p.waitForTimeout(wait); return true; };
 const pay = () => p.evaluate(`${M}.payBtn ? { ...${M}.payBtn } : null`);
 // Die Kennung des Bodens endet außerhalb des Sommers auf die Jahreszeit (~f, ~h, ~w). Die wechselt alle drei Tage und zählt hier nicht.
-const ground = () => p.evaluate(`String(window.__game.registry.get('town_ground')).split(':').pop().replace(/~.$/, '')`);
-const objKeys = () => p.evaluate(`${M}.objLayer.list.map(o => (o.texture ? o.texture.key : '')).filter(Boolean)`);
+const ground = () => p.evaluate(`(() => { const z = ${M}.boden.stand; return z.look + (z.stein ? 's' : '') + (z.steg ? 'g' : ''); })()`);
+const objKeys = () => p.evaluate(`[...${M}.bilder.dinge].map(d => d.key)`);
 const carKeys = () => p.evaluate(`${M}.cars.map(c => c.o.texture.key)`);
 const workBox = () => texts(`${M}.workBox ? [${M}.workBox] : []`);
 const T = {
@@ -199,12 +199,12 @@ s = await live();
 check(s.stadt === 12000 && s.city.works.wochenmarkt === 1, 'Erste Rate für den Wochenmarkt: 3.000 Taler', JSON.stringify([s.stadt, s.city.works]));
 await closeCard();
 await toMap();
-const site = await p.evaluate(`(() => { const h = ${M}.hits.find(x => x.kind === 'projekt' && x.id === 'wochenmarkt'); return h ? { x: h.x, fy: h.fy, h: h.h } : null; })()`);
-check(!!site && (await objKeys()).includes('tb_baustelle_1'), 'Am Platz des Wochenmarkts steht eine Baustelle', JSON.stringify(site));
+const site = await p.evaluate(`(() => { const h = ${M}.hits.find(x => x.kind === 'projekt' && x.id === 'wochenmarkt'); return h ? { ...h.at } : null; })()`);
+check(!!site && (await objKeys()).includes('baustelle_1'), 'Am Platz des Wochenmarkts steht eine Baustelle', JSON.stringify(site));
 if (site) {
-  await p.evaluate(`${M}.setView(${site.x}, ${site.fy - 60}, 0.8)`); await p.waitForTimeout(350);
+  await p.evaluate(`${M}.setView(${site.x}, ${site.y}, 0.8)`); await p.waitForTimeout(350);
   await shot('3baustelle');
-  await tap(await p.evaluate(`${M}.toScreen(${site.x}, ${site.fy - 50})`)); await p.waitForTimeout(700);
+  await tap(await p.evaluate(`${M}.toScreen(${site.x}, ${site.y})`)); await p.waitForTimeout(700);
   check((await cardId()) === 'brett' && !!(await btn('projekt', 'wochenmarkt')) && has(await cardTexts(), T.page(1, 2)), 'Ein Tipp auf die Baustelle öffnet am Brett die Seite mit dem Projekt', JSON.stringify(await cardId()));
   await closeCard();
 }
@@ -247,7 +247,7 @@ let keys = await objKeys();
 let cars = await carKeys();
 const town = await p.evaluate(`(() => { const t = ${M}.t; return { lamps: t.lamps.length, sites: t.sites.map(x => x.id) }; })()`);
 check(s.city.works.steinbruecke === 9 && s.taler.hof === 3000 && s.taler.dorf === 10000 && s.stadt === 5000000, 'Stand mit sieben Märkten: acht Projekte stehen bei neun Raten', JSON.stringify(s.city.works));
-check((await ground()) === '1' && keys.filter((k) => k.startsWith('tb_baustelle_')).length === 4 && !keys.includes('tb_laterne_1') && !cars.includes('town_bus') && cars.length >= 8, 'Vier Baustellen, keine Laterne, kein Bus: Fertig ist erst das Pflaster', JSON.stringify([await ground(), keys.filter((k) => /baustelle/.test(k)), cars]));
+check((await ground()) === '1' && keys.filter((k) => k.startsWith('baustelle_')).length === 4 && !keys.includes('deko_laterne') && !cars.some((k) => k.startsWith('bus_')) && cars.length >= 8, 'Vier Baustellen, keine Laterne, kein Bus: Fertig ist erst das Pflaster', JSON.stringify([await ground(), keys.filter((k) => /baustelle/.test(k)), cars]));
 // Stadtschreiber, Stufe 3: führt die Gewinne ab, nur nicht dort, wo gerade gespielt wird, und nicht ohne Filialleitung.
 await hub('helfer');
 ct = await cardTexts();
@@ -285,9 +285,9 @@ await toMap();
 keys = await objKeys();
 cars = await carKeys();
 check((await ground()) === '2sg', 'Die Landschaft zeigt Asphalt, Steinbrücke und Steg', await ground());
-check(town.sites.every((id) => keys.includes(`tb_${id}_1`)) && !keys.some((k) => k.startsWith('tb_baustelle_')), 'Wochenmarkt, Stadtpark, Aussichtsturm und Haltestelle stehen fertig da', JSON.stringify(keys.filter((k) => town.sites.some((id) => k.includes(id)))));
-check(town.lamps >= 10 && keys.filter((k) => k === 'tb_laterne_1').length === town.lamps, 'An der Straße stehen die Laternen', `${keys.filter((k) => k === 'tb_laterne_1').length} von ${town.lamps}`);
-check(cars.filter((k) => k === 'town_bus').length === 2, 'Mit der Buslinie fahren zwei Busse', JSON.stringify(cars));
+check(town.sites.every((id) => keys.includes(`${id}_1`)) && !keys.some((k) => k.startsWith('baustelle_')), 'Wochenmarkt, Stadtpark, Aussichtsturm und Haltestelle stehen fertig da', JSON.stringify(keys.filter((k) => town.sites.some((id) => k.includes(id)))));
+check(town.lamps >= 10 && keys.filter((k) => k === 'deko_laterne').length === town.lamps, 'An der Straße stehen die Laternen', `${keys.filter((k) => k === 'deko_laterne').length} von ${town.lamps}`);
+check(cars.filter((k) => k.startsWith('bus_')).length === 2, 'Mit der Buslinie fahren zwei Busse', JSON.stringify(cars));
 await p.evaluate(`(() => { const s = ${M}; const b = s.t.bridge; s.setView(b.x + 300, b.y + 300, 0.5); })()`); await p.waitForTimeout(600);
 await shot('5fertig');
 await hub('projekte');

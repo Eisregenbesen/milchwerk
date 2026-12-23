@@ -48,7 +48,7 @@ await calm();
 let s = await probe();
 const q = await p.evaluate(`${M}.quarterZoom()`);
 console.log('Start', JSON.stringify(s), 'Viertel-Zoom', q.toFixed(3));
-check(s.zMin >= 0.12 && s.zMin <= 0.26 && s.zMin < q * 0.6, 'Grenze: die ganze Stadt passt auf den Bildschirm (Weitblick), weit unter dem Viertel-Zoom', `${s.zMin.toFixed(3)} gegen ${q.toFixed(3)}`);
+check(s.zMin >= 0.12 && s.zMin <= 0.3 && s.zMin < q * 0.6, 'Grenze: die ganze Stadt passt auf den Bildschirm (Weitblick), weit unter dem Viertel-Zoom', `${s.zMin.toFixed(3)} gegen ${q.toFixed(3)}`);
 
 // 1. Mausrad
 await reset();

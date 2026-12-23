@@ -1,5 +1,5 @@
 // Karte nach dem Handy-Test (0.40): Selbst gebaute Wege schließen an die Hauptstraße an, die Blasen der Betriebe sitzen dicht
-// über ihren Gebäuden, und jedes Gebäude mit festem Körper steht auf einem Fundament, das gerade auf dem Boden liegt.
+// über ihren Gebäuden, und jedes Gebäude steht genau auf seinem Feld (seit der Karte im schrägen Blick).
 // node tests/karte.mjs <port|land>   (URL= für einen anderen Build)
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
 import { laden } from './_laden.mjs';
@@ -94,30 +94,32 @@ st = await stubs();
 check(st.length === 0, 'Ein Weg ohne Straße nebenan bekommt kein Anschlussstück', JSON.stringify(st));
 await lay([[9, 41], [10, 41], [7, 39], [10, 36]]);
 
-// ---------- 2. Garten (seit 0.44 statt Fundament): jedes Gebäude mit festem Körper steht in einem Garten in seinem Feld ----------
-const hs = await p.evaluate(`${M}.houses.map(h => ({ id: h.p.id, base: !!h.base, cell: !!h.base && Math.abs(h.base.x - (h.p.c + (h.p.id === 'bauhof' ? 0.5 : 0.5)) * 96) < 50, near: !!h.base && Math.abs(h.base.x - h.img.x) <= 9, layer: !!h.base && h.base.parentContainer === ${M}.gardenLayer, w: h.base ? Math.round(h.base.displayWidth) : 0 }))`);
-const solidIds = ['bauernhaus', 'schreinerei', 'baeckerei', 'reihenhaus', 'bauhof'];
-check(hs.filter((h) => solidIds.includes(h.id)).length >= 7 && hs.filter((h) => solidIds.includes(h.id)).every((h) => h.base && h.near && h.layer && h.w >= F && h.w <= F + 30), 'Häuser und Betriebe stehen in einem Garten, der ihr Feld füllt, und stehen höchstens 9 Punkte neben seiner Mitte', JSON.stringify(hs));
-check(hs.filter((h) => h.id === 'kuhweide').length === 2 && hs.filter((h) => h.id === 'kuhweide' || h.id === 'brunnen').every((h) => !h.base), 'Weide und Brunnen liegen selbst auf dem Boden und brauchen keinen Garten');
-const order = await p.evaluate(`(() => { const w = ${M}.world.list; return [w.indexOf(${M}.gardenLayer), w.indexOf(${M}.gardenTop), w.indexOf(${M}.shadowLayer), w.indexOf(${M}.objLayer)]; })()`);
-check(order[0] >= 0 && order[0] < order[1] && order[1] < order[2] && order[2] < order[3], 'Rasen, dann Beete und Zäune, dann Schatten, dann Gebäude', JSON.stringify(order));
+// ---------- 2. Jedes Gebäude steht genau auf seinem Feld ----------
+// Haus, Garten und Platte sind ein Bild. Es ist unten so breit wie sein Feld, ragt also nie seitlich über die Nachbarn (nur nach oben).
+const hs = await p.evaluate(`(() => { const m = ${M}, g = m.bilder.paket, S = Math.sin(35 * Math.PI / 180), C = Math.SQRT1_2; return m.houses.map((h) => {
+  const n = h.p.id === 'brunnen' ? 2 : 1, x = (h.p.c + n / 2) * 96, y = (h.p.r + n / 2) * 96, halb = 96 * n * C, b = g.bild[h.ding.key].b;
+  return { id: h.p.id, links: Math.round(b[4] / g.kb - halb), rechts: Math.round((b[2] - b[4]) / g.kb - halb), unten: Math.round((b[3] - b[5]) / g.kb - halb * S), weg: Math.round(Math.hypot(h.ding.x - (x + y) * C, h.ding.y - (38 * 96 + y - x) * C * S)) };
+}); })()`);
+check(hs.length >= 10 && hs.every((h) => h.links <= 4 && h.rechts <= 4 && h.unten <= 4), 'Kein Gebäude ragt seitlich oder unten über sein Feld', JSON.stringify(hs));
+check(hs.every((h) => h.weg <= 1), 'Jedes Gebäude steht in der Mitte seines Felds', JSON.stringify(hs.map((h) => h.weg)));
+// Neu geladene Bilder reiht die Karte fünfmal in der Sekunde ein.
+await p.waitForTimeout(600);
+const order = await p.evaluate(`(() => { const m = ${M}; const w = m.world.list; const an = (o) => { while (o && !w.includes(o)) o = o.parentContainer; return w.indexOf(o); }; const t = m.objLayer.list.filter((o) => m.houses.some((h) => h.ding.koerper === o)).map((o) => o.tiefe); return { ebenen: [m.pathLayer, m.bilder.schatten, m.objLayer].map(an), sortiert: t.every((z, i) => !i || t[i - 1] <= z + 0.001), n: t.length }; })()`);
+check(order.ebenen[0] >= 0 && order.ebenen[0] < order.ebenen[1] && order.ebenen[1] < order.ebenen[2], 'Wege, dann Schatten, dann Gebäude', JSON.stringify(order.ebenen));
+check(order.sortiert && order.n >= 5, 'Häuser weiter hinten liegen auch im Bild hinten', JSON.stringify(order));
 
 // ---------- 3. Blasen sitzen dicht über ihrem Gebäude ----------
 await C(`city.made = Object.assign(city.made || {}, { kuhweide: 4, schreinerei: 2 });`);
 await tick();
-// Höhe einer Marke über dem Fußpunkt ihres Gebäudes in Weltpunkten, aus ihrer Lage im Bild zurückgerechnet.
-const liftOf = async (kind, id, dy) => {
-  const at = await p.evaluate(`(() => { const m = ${M}; const q = ${T}.layout.placed.find(x => x.id === '${id}'); if (!q) return null; m.setView((q.c + 0.5) * 96, (q.r + 0.5) * 96, 1.2); m.apply(); const f = m.toScreen((q.c + 0.5) * 96, (q.r + 1) * 96 - 12); const t = m.probe().tags.find(x => x.kind === '${kind}' && x.id === '${id}'); return t ? { lift: (f.y - t.y + ${dy}) / m.view.z, dx: t.x - f.x } : null; })()`);
-  return at;
-};
+// Höhe einer Marke über der Mitte ihres Felds und die Höhe des Dachs, beides in Kartenpunkten, aus der Lage im Bild zurückgerechnet.
+const liftOf = async (kind, id, dy) => p.evaluate(`(() => { const m = ${M}; const h = m.houses.find((x) => x.p.id === '${id}'); if (!h) return null; const x = (h.p.c + 0.5) * 96, y = (h.p.r + 0.5) * 96; m.setView(x, y, 1.2); m.apply(); const f = m.toScreen(x, y); const t = m.probe().tags.find((x) => x.kind === '${kind}' && x.id === '${id}'); return t ? { lift: (f.y - t.y + ${dy}) / m.view.z, dach: h.ding.y - h.ding.anker('dach').y, dx: (t.x - f.x) / m.view.z - (h.ding.anker('dach').x - h.ding.x) } : null; })()`);
 const cow = await liftOf('ware', 'kuhweide', -2);
 const wood = await liftOf('ware', 'schreinerei', -2);
 const yard = await liftOf('bauhof', 'bauhof', -14);
-// Ein Feld ist im Bild rund 79 Weltpunkte hoch. Früher schwebte jede Blase 93 über dem Fußpunkt, also schon über dem Feld dahinter.
-// Seit 0.44 stehen Gebäude bis 9 Weltpunkte neben der Mitte ihres Felds (`jitterOf`), bei Zoom 1,2 also bis 11 Bildpunkte.
-check(!!cow && Math.abs(cow.dx) <= 12 && cow.lift >= 24 && cow.lift <= 60, 'Die Blase der Kuhweide sitzt knapp über dem Zaun, innerhalb ihres Felds', JSON.stringify(cow));
-check(!!wood && Math.abs(wood.dx) <= 12 && wood.lift >= 62 && wood.lift <= 96 && !!cow && wood.lift > cow.lift + 15, 'Die Blase der Schreinerei sitzt am First, höher als die der Weide', JSON.stringify(wood));
-check(!!yard && yard.lift >= 50 && yard.lift <= 96, 'Das Schild „Bauhof“ sitzt am Dach des Bauhofs', JSON.stringify(yard));
+const sitzt = (o) => !!o && Math.abs(o.dx) <= 12 && o.lift >= o.dach - 16 && o.lift <= o.dach + 16;
+check(sitzt(cow), 'Die Blase der Kuhweide sitzt knapp über dem Zaun', JSON.stringify(cow));
+check(sitzt(wood) && !!cow && wood.lift > cow.lift + 15, 'Die Blase der Schreinerei sitzt am First, höher als die der Weide', JSON.stringify(wood));
+check(sitzt(yard), 'Das Schild „Bauhof“ sitzt am Dach des Bauhofs', JSON.stringify(yard));
 await p.evaluate(`${M}.setView(10.6 * 96, 38.6 * 96, 1.4)`); await p.waitForTimeout(500);
 await shot('3blasen');
 // Ein Tipp auf die Blase sammelt weiter ein.

@@ -368,6 +368,9 @@ await run('ohnegl', async () => {
   const weiter = await p.evaluate(() => { let f = null; for (const o of window.__game.scene.getScene('Menu').children.list) if (o.type === 'Container' && o.input && o.list.some((c) => c.type === 'Text' && c.text.includes('★'))) f = { x: o.x, y: o.y, w: o.width, h: o.height }; return f; });
   const tafel = await farbe({ x: weiter.x - weiter.w / 2 - 14, y: weiter.y });
   check(tafel.every((v) => v > 225) && gruen(await farbe({ x: weiter.x - weiter.w / 2 + 40, y: weiter.y + weiter.h * 0.3 })), 'Tafel und Knopf im Titelbild haben ihre Flächen', tafel);
+  // Bilder im 3D-Look sind ohne WebGL genau so groß wie ihr Rahmen: Sonst wäre nur ihre linke obere Ecke zu sehen.
+  const schief = await p.evaluate(() => Object.values(window.__game.textures.list).filter((t) => !/^_|^[0-9a-f-]{36}$/.test(t.key) && t.frames.__BASE && t.source[0]?.isCanvas && Math.abs(t.frames.__BASE.cutWidth - t.source[0].width) > 1).map((t) => t.key));
+  check(!schief.length, 'Kein Bild ist abgeschnitten', schief.slice(0, 12));
   await s.shot('ohnegl_titel');
   await s.klick('Menu', await s.tr('Einstellungen'));
   await p.waitForTimeout(500);

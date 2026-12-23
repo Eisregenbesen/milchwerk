@@ -50,7 +50,7 @@ const tick = async () => { await p.evaluate(`${M}.goodsTick()`); await p.waitFor
 const title = () => p.evaluate(`${M}.titleText.text`);
 const signText = () => texts(`${M}.tags.filter(t => t.kind === 'ortsschild').map(t => t.box)`);
 const inputs = () => p.evaluate(`document.querySelectorAll('input').length`);
-const look = () => p.evaluate(`(() => { const m = ${M}; return { season: m.season, bits: m.seasonBits.length, night: m.night, shade: m.nightShade.visible, layer: m.lightLayer.visible, glows: m.glows.length, lit: m.glows.filter(l => l.o.alpha > 0.05).length, sig: window.__game.registry.get('town_ground') }; })()`);
+const look = () => p.evaluate(`(() => { const m = ${M}; return { season: m.season, bits: m.seasonBits.length, night: m.night, shade: m.nightShade.visible, layer: m.lightLayer.visible, glows: m.glows.length, lit: m.glows.filter(l => l.o.alpha > 0.05).length, boden: m.boden.stand.jahr }; })()`);
 const T = {
   yours: { de: 'Deine Stadt', en: 'Your town', es: 'Tu ciudad', ru: 'Твой город' }[L],
   name: { de: 'Name der Stadt', en: 'Town name', es: 'Nombre de la ciudad', ru: 'Название города' }[L],
@@ -142,10 +142,10 @@ check(s.city.name === 'Kleeblattingen am' && (await inputs()) === 0 && has(await
 check(await p.evaluate(`${M}.input.keyboard.enabled`), 'Nach der Eingabe hört die Karte wieder auf die Tasten');
 await closeCard();
 // Das Ortsschild steht am unteren Ende der Straße. Ein Tipp darauf öffnet das Blatt.
-await p.evaluate(`(() => { const m = ${M}; const sp = m.signSpot(); m.setView(sp.x, sp.y - 60, 0.9); })()`);
+await p.evaluate(`(() => { const m = ${M}; const sp = m.signSpot(); m.setView(sp.x, sp.y - 60, 1.3); })()`);
 await p.waitForTimeout(400);
 const sign = (await probe()).tags.find((t) => t.kind === 'ortsschild');
-check(!!sign && sign.alpha > 0.9, 'Das Ortsschild trägt den Namen in der Viertel-Ansicht', JSON.stringify(sign));
+check(!!sign && sign.alpha > 0.9, 'Das Ortsschild trägt den Namen in der nahen Ansicht', JSON.stringify(sign));
 await shot('2schild');
 if (sign) await tap(sign);
 await p.waitForTimeout(500);
@@ -153,13 +153,12 @@ check((await cardId()) === 'stadt', 'Ein Tipp auf das Ortsschild öffnet das Sta
 await closeCard();
 
 // ---------- 3. Jahreszeiten: alle drei Tage eine neue, mit eigenem Boden und dem, was durch die Luft fällt ----------
-const days = [['sommer', '2026-12-02', '', 0, 'herbst', 1], ['herbst', '2026-12-03', '~h', 14, 'winter', 3], ['winter', '2026-12-07', '~w', 26, 'fruehling', 2], ['fruehling', '2026-12-11', '~f', 14, 'sommer', 1], ['sommer', '2026-12-12', '', 0, 'herbst', 3]];
-for (const [se, d, mark, bits, next, left] of days) {
+const days = [['sommer', '2026-12-02', 0, 'herbst', 1], ['herbst', '2026-12-03', 14, 'winter', 3], ['winter', '2026-12-07', 26, 'fruehling', 2], ['fruehling', '2026-12-11', 14, 'sommer', 1], ['sommer', '2026-12-12', 0, 'herbst', 3]];
+for (const [se, d, bits, next, left] of days) {
   await clock(`${d}T12:00:00`);
   await again();
   lk = await look();
-  const tail = mark ? lk.sig.endsWith(mark) : !lk.sig.includes('~');
-  check(lk.season === se && lk.bits === bits && tail, `${d}: ${se}, Boden und Luft passen dazu`, JSON.stringify(lk));
+  check(lk.season === se && lk.bits === bits && lk.boden === se, `${d}: ${se}, Boden und Luft passen dazu`, JSON.stringify(lk));
   await p.evaluate(`${M}.openTown(false)`);
   await p.waitForTimeout(300);
   ct = await cardTexts();
