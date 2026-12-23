@@ -210,8 +210,10 @@ await run('wunsch', async () => {
   check(same(x), 'Nach dem Drehen auch', x);
   // Kommt ein Wunsch dazu, während das Brett offen steht, zeigt seine Zeile dieselbe Person wie die Blase auf der Karte.
   const neu = await g(`const c = window.__save().city; s.openHub('wuensche', false); for (let id = 20; id < 40; id++) { c.wishes = [{ id, kind: 'bewohner', items: { rohmilch: 1 } }]; s.goodsTick();
-    const k = s.walkers.find((w) => w.wish === id)?.kunde; if (k === undefined) continue; return { k, brett: s.card.parts.flatMap((o) => o.list ?? []).map((o) => o.texture?.key ?? '').filter((q) => /^town_(kunde|ped)/.test(q)) }; } return null;`);
-  check(!!neu && neu.brett[0] === `town_kunde${neu.k}_0`, 'Neuer Wunsch am offenen Brett: dieselbe Person wie auf der Karte', neu);
+    const k = s.walkers.find((w) => w.wish === id)?.kunde; if (k !== undefined) return { k, id }; } return null;`);
+  // Das Bild der Person kommt nach, sobald sein Bogen da ist.
+  const brett = await until(`const l = s.card.parts.flatMap((o) => o.list ?? []).map((o) => o.frame?.name ?? '').filter((q) => /^(kunde|ped)\\d/.test(q)).map((q) => q.split('_')[0]); return l.length ? l : null;`, 8000);
+  check(!!neu && brett?.length === 1 && brett[0] === `kunde${neu.k}`, 'Neuer Wunsch am offenen Brett: dieselbe Person wie auf der Karte', { ...neu, brett });
   await shot('wunsch');
 });
 
