@@ -100,7 +100,7 @@ for (const started of [true, false]) {
     return t ? { key: t.texture.key, size: [t.texture.getSourceImage().width, t.texture.getSourceImage().height], neu: ratio('sonne'), alt: ratio('sun'), suns: s.children.list.filter((o) => o.texture && o.texture.key === 'sun').length } : null;
   })()`);
   check(!!sun && sun.size[0] === 128 && sun.suns === 0, 'die Sonne ist das neue Bild (128 × 128), nicht mehr das mit dem Schein', sun);
-  check(!!sun && sun.neu < 0.2 && sun.alt > 0.3, 'kein Heiligenschein: kaum halbdurchsichtige Punkte (das alte Bild hatte viele)', sun && { neu: +sun.neu.toFixed(2), alt: +sun.alt.toFixed(2) });
+  check(!!sun && sun.neu < 0.2, 'kein Heiligenschein: kaum halbdurchsichtige Punkte (0.17 im 3D-Look auch bei der Sonne der Erfolge)', sun && { neu: +sun.neu.toFixed(2), alt: +sun.alt.toFixed(2) });
 
   // 3. Das gemalte Bild und Jacki
   const S = await p.evaluate(`(() => { const k = ${MENU}.children.list.find((o) => o.name === 'titelbild'); return k ? +k.texture.key.split('@')[1] : 0; })()`);

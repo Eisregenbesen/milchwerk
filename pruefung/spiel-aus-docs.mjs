@@ -6,6 +6,4 @@ const [von, nach] = process.argv.slice(2);
 const html = fs.readFileSync(von, 'utf8');
 const ohne = html.replace(/(<\/title>)\n<meta name="description"[\s\S]*?<\/script>/, '$1');
 if (ohne === html) { console.error('Kopf der Web-App nicht gefunden, bitte web/kopf.html prüfen.'); process.exit(1); }
-// Die Bilderpakete (Stadtkarte, 3D-Look) liegen als eigene Dateien neben der Seite. Für die Tests kommen sie wieder in die Seite hinein.
-const ganz = ohne.replace(/(<script id="(?:karte3d|stil3d)-paket" type="text\/plain") data-src="([^"?]+)[^"]*">/g, (_, tag, datei) => `${tag}>${fs.readFileSync(path.join(path.dirname(von), datei)).toString('base64')}`);
-fs.mkdirSync(path.dirname(nach), { recursive: true }); fs.writeFileSync(nach, ganz);
+fs.mkdirSync(path.dirname(nach), { recursive: true }); fs.writeFileSync(nach, ohne);
