@@ -182,7 +182,7 @@ check((await texte('Shop', 5000)).length === 0 && !(await G(`${S}.feier.offen`))
 
 // ---------- 6. Überspringen, Drehen, Kaufen ----------
 const statsNeu = (o = {}) => G(([o]) => { const s = window.__game.scene.getScene('Shop'); window.__game.scene.getScenes(true).find((x) => x.scene.key !== 'Cursor').scene.start('Shop', { ...s.stats, fest: null, ...o }); }, [o]);
-const kaufOrt = await G(() => ({ ...window.__game.scene.getScene('Shop').spots['u:regal'] }));
+const kaufOrt = await G(() => ({ ...window.__game.scene.getScene('Shop').spots.kauf }));
 await statsNeu(); await wait(`${S}.scene.isActive() && ${S}.feier?.laeuft`);
 await wait(`${S}.feier.decke?.listenerCount('pointerdown') > 0`, null, 5000);
 check(await G(() => window.__frueh === 0), 'ein Tipp im ersten Moment überspringt die Feier nicht');
