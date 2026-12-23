@@ -1,4 +1,4 @@
-// Der Laden als Regal (seit 0.XX): Überblick links, rechts die Ausbauten als große Sachen mit Preisschild und genau einem Kaufknopf.
+// Der Laden als Regal (seit 0.99.11): Überblick links, rechts die Ausbauten als große Sachen mit Preisschild und genau einem Kaufknopf.
 // 1. Neu im Hofladen: nur die Überschrift „Ausbauen“, keine Reiter, keine Zahlen zur Automatisierung.
 // 2. Später: Reiter mit goldenem Punkt. Ein Tipp wählt aus, ohne die Szene neu zu bauen, unten steht alles zur Sache. Kaufen geht nur mit dem Knopf,
 //    die Sache bleibt gewählt. Ein gekaufter Sortierer zeigt gleich seine Teile. Gesperrte Helfer sagen, ab wann es sie gibt. Filialleitung am Ende des Balkens.
