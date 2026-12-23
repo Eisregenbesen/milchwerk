@@ -1,11 +1,12 @@
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
+import { bereit } from './_laden.mjs';
 const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 const p = await (await b.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
 const errs = [];
 p.on('pageerror', e => { errs.push(String(e)); console.log('PAGEERROR', (e.stack || '').split('\n').slice(0, 6).join(' | ').slice(0, 700)); });
 await p.goto('file:///home/user/milchwerk/dist-single/index.html?titel');
 const seedv = { music: 0, sound: 0, lang: 'de', day: 6, taler: 900, upgrades: { regal: 1 }, level: 3, xp: 700, stock: { vollmilch: [3, 5] }, mode: 'hof', started: true, sahne: 2, totalEarned: 2300, branch: 1, erfolge: ['tag1'], tutDone: true };
-await p.evaluate((s) => { localStorage.clear(); localStorage.setItem('milchwerk-save-v2', JSON.stringify(s)); Storage.prototype.setItem = () => {}; }, seedv); await p.reload(); await p.waitForTimeout(1300);
+await p.evaluate((s) => { localStorage.clear(); localStorage.setItem('milchwerk-save-v2', JSON.stringify(s)); Storage.prototype.setItem = () => {}; }, seedv); await p.reload(); await bereit(p, 1300);
 const info = () => p.evaluate(() => { const g = window.__game; const c = g.canvas.getBoundingClientRect(); return { size: [g.scale.width, g.scale.height], canvas: [Math.round(c.left), Math.round(c.top), Math.round(c.width), Math.round(c.height)], scenes: g.scene.getScenes(true).map(s => s.scene.key) }; });
 const rot = async (port) => { await p.setViewportSize(port ? { width: 412, height: 915 } : { width: 915, height: 412 }); await p.waitForTimeout(900); };
 const shot = (n) => p.screenshot({ path: `/tmp/t/R_${n}.png` });

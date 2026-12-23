@@ -4,6 +4,7 @@
 // Bildschirm und nicht größer als nötig, die gebackenen Hintergründe bleiben klein, die Tagesansage steht in Handschrift auf einer Tafel.
 // Endet mit „ALLES OK“, wenn nichts schiefging und kein Fehler im Browser stand.
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
+import { bereit } from './_laden.mjs';
 import { readFileSync } from 'fs';
 const [fmt = 'port', L = 'de'] = process.argv.slice(2);
 const [VW, VH] = fmt === 'port' ? [720, 1280] : [1280, 720];
@@ -45,7 +46,7 @@ for (const M of order) {
     ...shop({ stars: 12, seen: 13, day: 20, taler: 5000, level: 6, xp: 2000, wishSeen: true, upgrades: { regal: 1 }, eventDay: 20, eventId: 'hitze',
       stock: Object.fromEntries((ids[M] || []).map((id, i) => [id, [[2, 4, 6], [3, 7], [5, 6, 8, 9], [4], [1, 5, 9]][i % 5]])) }) };
   await p.evaluate((s) => { localStorage.clear(); localStorage.setItem('milchwerk-save-v2', JSON.stringify(s)); Storage.prototype.setItem = () => {}; }, s);
-  await p.reload(); await p.waitForTimeout(1500);
+  await p.reload(); await bereit(p, 1500);
   await p.evaluate(() => window.__game.scene.getScene('Menu').scene.start('Game'));
   await p.waitForFunction(() => { const g = window.__game.scene.getScene('Game'); return g && g.sys.settings.status === 5 && g.textures.exists('bg_game'); }, null, { timeout: 20000 }).catch(() => console.log('LADEN NOT FOUND'));
   await p.waitForTimeout(1200);

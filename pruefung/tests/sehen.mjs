@@ -8,6 +8,7 @@
 //   node tests/sehen.mjs <port|land> <de|en|es|ru>     Bilder nach /tmp/t (Se<p|l>_<sprache>_*.png). Endet mit „ALLES OK“.
 import fs from 'node:fs';
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
+import { bereit } from './_laden.mjs';
 const [fmt = 'port', L = 'de'] = process.argv.slice(2);
 const VP = fmt === 'port' ? { width: 720, height: 1280 } : { width: 1280, height: 720 };
 const tag = `Se${fmt[0]}_${L}`;
@@ -49,7 +50,7 @@ const city = {
   tally: { orders: 5, ordersWith: {}, delivered: {}, made: {}, rush: 0 }, rush: {}, fresh: {},
 };
 const SAVE = { v: 3, mode: 'dorf', shops: { hof: shop({ taler: 3000 }), markt: shop({ taler: 4000 }) }, stadt: 40000, know: 15, news: 15, miles: ['hof-sterne', 'dorf-sterne', 'markt-sterne'], started: true, sahne: 3, sahneSpent: 0, perks: {}, erfolge: [], tutDone: true, won: false, marktOpen: false, wishSeen: true, hubSeen: true, music: 0, sound: 0, lang: L, ...shop({ taler: 9000 }), story: story(['grundlagen']), city };
-const seed = async (extra) => { await p.evaluate(([k, s]) => { localStorage.clear(); localStorage.setItem(k, JSON.stringify(s)); Storage.prototype.setItem = () => {}; }, [KEY, { ...SAVE, ...extra }]); await p.goto(URLT); await p.waitForTimeout(1500); };
+const seed = async (extra) => { await p.evaluate(([k, s]) => { localStorage.clear(); localStorage.setItem(k, JSON.stringify(s)); Storage.prototype.setItem = () => {}; }, [KEY, { ...SAVE, ...extra }]); await p.goto(URLT); await bereit(p, 1500); };
 const start = async (key) => { await p.evaluate((k) => window.__game.scene.getScenes(true).find((s) => s.scene.key !== 'Cursor').scene.start(k), key); await p.waitForTimeout(2600); };
 const scene = `window.__game.scene.getScenes(true).find((s) => s.scene.key !== 'Cursor')`;
 

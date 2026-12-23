@@ -2,6 +2,7 @@
 // node tests/help.mjs <port|land> <de|en|es|ru> [alle|keine|teils|leitung] [hof|markt] [tag]
 // SECS, SHOP=0, BUY=n, TALER, EVENT, FF=1 (vorspulen) steuern den Lauf.
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
+import { bereit } from './_laden.mjs';
 const [fmt = 'port', L = 'de', kit = 'alle', mode = 'hof', dayArg = '12'] = process.argv.slice(2);
 const day = +dayArg;
 const VW = fmt === 'port' ? 720 : 1280, VH = fmt === 'port' ? 1280 : 720;
@@ -25,7 +26,7 @@ const kits = {
 };
 const save = { music: 0, sound: 0, lang: L, day, taler: +(process.env.TALER || 2500), upgrades: { regal: 1, glocke: 2, laster: 1, ...kits[kit] }, level: 6, xp: 1900, stock: process.env.STOCK ? JSON.parse(process.env.STOCK) : { vollmilch: [3, 5, 7], kakao: [4, 6], joghurt: [5, 106], butter: [2, 4] }, mode, started: true, eventDay: day, eventId: process.env.EVENT || 'markt', streak: 2, sahne: 0, totalEarned: 4300, branch: mode === 'markt' ? 1 : 0, erfolge: ['tag1'], tutDone: true, perks: {}, sahneSpent: 0, marktOpen: true };
 await p.evaluate((s) => { localStorage.clear(); localStorage.setItem('milchwerk-save-v2', JSON.stringify(s)); Storage.prototype.setItem = () => {}; }, save);
-await p.reload(); await p.waitForTimeout(1300);
+await p.reload(); await bereit(p, 1300);
 await p.evaluate(() => { window.__game.scene.getScene('Menu').scene.start('Game'); }); await p.waitForTimeout(1000);
 const btn = await p.evaluate(`(() => { const s = ${S}; const c = s.children.list.find(o => o.type === 'Container' && o.depth === 4002 && o.input); return c ? { x: c.x, y: c.y } : null; })()`);
 await tap(btn);

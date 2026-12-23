@@ -1,5 +1,6 @@
 // Eigene Sortimente je Laden: Regale, Maschinen, Umstellung alter Ware. Aufruf: node tests/range.mjs land de dorf|markt|bio|gross|feinkost|bahnhof
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
+import { bereit } from './_laden.mjs';
 const [fmt = 'land', L = 'de', M = 'dorf'] = process.argv.slice(2);
 const VW = fmt === 'port' ? 720 : 1280, VH = fmt === 'port' ? 1280 : 720;
 const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
@@ -13,7 +14,7 @@ const shops = {}; for (const id of order.slice(0, order.indexOf(M))) shops[id] =
 const s = { v: 3, mode: M, shops, stadt: 3000, know: 15, news: 15, miles: [], started: true, sahne: 0, sahneSpent: 0, perks: {}, erfolge: [], tutDone: true, won: false, marktOpen: true, music: 0, sound: 0, lang: L,
   ...shop({ stars: 26, seen: 13, day: 20, taler: 50000, level: 6, xp: 2000, wishSeen: true, upgrades: { regal: 1, s_milch: 1, s_drinks: 1 }, stock: { vollmilch: [3, 5, 7], kakao: [4, 6], joghurt: [5, 106], butter: [2, 4], kaese: [9] }, regular: { id: 'kakao', n: 2 }, eventDay: 20, eventId: 'schule' }) };
 await p.evaluate((s) => { localStorage.clear(); localStorage.setItem('milchwerk-save-v2', JSON.stringify(s)); Storage.prototype.setItem = () => {}; }, s);
-await p.reload(); await p.waitForTimeout(1500);
+await p.reload(); await bereit(p, 1500);
 console.log('nach dem Laden', JSON.stringify(await p.evaluate(() => { const v = window.__save(); return { stock: v.stock, regular: v.regular }; })));
 await p.screenshot({ path: `/tmp/t/R_${M}_${fmt}_${L}_menu.png` });
 const S = `window.__game.scene.getScene('Game')`;

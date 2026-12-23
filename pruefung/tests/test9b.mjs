@@ -1,4 +1,5 @@
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
+import { bereit } from './_laden.mjs';
 const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 const errs = [];
 const S = `const s = window.__game.scene.getScene('Game');`;
@@ -9,7 +10,7 @@ async function run(eventId, mode, day) {
   p.on('console', m => { if (m.type() === 'error') errs.push(eventId + ': ' + m.text()); });
   await p.goto((process.env.URL || 'file:///home/user/milchwerk/dist-single/index.html?titel'));
   await p.evaluate(([eventId, mode, day, extra]) => localStorage.setItem('milchwerk-save-v2', JSON.stringify({ day, taler: 500, upgrades: { regal: 1, produkt: 4, glocke: 2 }, sahne: 0, stock: {}, mode, started: true, eventDay: day, eventId, regular: null, streak: 2, totalEarned: 0, music: JSON.parse(extra).music || 0, sound: JSON.parse(extra).music || 0, perks: JSON.parse(extra).perks || {}, lang: JSON.parse(extra).lang || 'de', branch: JSON.parse(extra).branch || (mode === 'markt' ? 1 : 0) })), [eventId, mode, day, process.env.EXTRA || '{}']);
-  await p.reload(); await p.waitForTimeout(1000);
+  await p.reload(); await bereit(p, 1000);
   await p.mouse.click(640, 540); await p.waitForTimeout(600);
   await p.screenshot({ path: `/tmp/t/f_${eventId}_start.png` });
   // Alle Ansagen am Morgen wegklicken (im Dorfladen sind es mehrere).
