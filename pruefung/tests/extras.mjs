@@ -119,12 +119,15 @@ await tick();
 let who = await carriers();
 check(who.length === 3 && who.find((w) => w.wish === 900)?.guest === false && who.find((w) => w.wish === 901)?.guest === false && who.find((w) => w.wish === 902)?.guest === true, 'Bewohner-Wünsche hängen an Leuten der Stadt, der Besucher-Wunsch an einem Gast', JSON.stringify(who.map((w) => [w.wish, w.guest])));
 await lookAt(900);
+// Wer gerade unter dem Schild eines Markts geht, läuft erst noch darunter hervor.
+await p.waitForFunction(`${M}.walkers.every((w) => w.wish === null || !${M}.unterSchild(w))`, null, { timeout: 25000, polling: 200 }).catch(() => console.log('STEHT NOCH UNTER EINEM SCHILD'));
+await lookAt(900);
 let bub = await bubble(900);
 const at1 = await carriers();
 await p.waitForTimeout(500);
 const bub2 = await bubble(900);
 const at2 = await carriers();
-check(!!bub && bub.alpha === 1 && !!bub2 && bub.x === bub2.x && bub.y === bub2.y && JSON.stringify(at1) === JSON.stringify(at2), 'Die Sprechblase ist zu sehen, und wer einen Wunsch hat, bleibt stehen', JSON.stringify([bub, bub2]));
+check(!!bub && bub.alpha === 1 && !!bub2 && bub.x === bub2.x && bub.y === bub2.y && JSON.stringify(at1) === JSON.stringify(at2), 'Die Sprechblase ist zu sehen, und wer einen Wunsch hat, bleibt stehen', JSON.stringify([bub, bub2, at1, at2]));
 await shot('3blase');
 // Seit 0.86 lässt sich ganz herauszoomen: Dort zeigt die Karte den Weitblick als Landkarte, und die Sprechblasen der Leute sind aus.
 const view0 = (await probe()).view;

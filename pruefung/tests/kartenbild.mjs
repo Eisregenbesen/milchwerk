@@ -1,6 +1,6 @@
 // Grafik auf der Karte (seit 0.58): node tests/kartenbild.mjs [port|land]
-// Prüft die neuen Bilder (Kuh blinzelt, Hühner, Katze, Mauer, Leute, Fahrzeuge), dass Hühner und Katze nur im nahen Zoom
-// zu sehen sind, dass Kühe blinzeln, Hühner picken und Leute beim Gehen schaukeln, den Texturspeicher und die Galerie-Seiten.
+// Prüft die Bilder im Kartenpaket (Kühe, Hühner, Katze, Leute, Fahrzeuge), dass Hühner und Katze nur im nahen Zoom
+// zu sehen sind, dass Kühe laufen, Hühner picken und Leute Schritte machen, den Texturspeicher und die Galerie-Seiten.
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
 const fmt = process.argv[2] || 'port';
 const vp = fmt === 'land' ? { width: 1280, height: 720 } : { width: 720, height: 1280 };
@@ -22,8 +22,8 @@ await p.reload();
 await p.waitForFunction(() => window.__game && window.__game.scene.isActive('Town'), null, { timeout: 20000 });
 await p.waitForTimeout(1200);
 const T = "window.__game.scene.getScene('Town')";
-const keys = ['town_kuh', 'town_kuh_zu', 'town_huhn0', 'town_huhn1', 'town_katze0', 'town_katze1', 'town_mauer', 'town_ped0_0', 'town_ped9_1', 'town_car0', 'town_bus', 'town_trecker', 'town_lok'];
-const have = await p.evaluate((ks) => ks.filter((k) => !window.__game.textures.exists(k)), keys);
+const keys = ['kuh0_2', 'kuh2_14', 'huhn0_2', 'huhn1_2', 't_katze0_0', 't_katze1_0', 'ped0_0_2', 'ped9_1_2', 'ped9_2_2', 'auto0_0', 'auto5_15', 'bus_3', 'trecker_7', 'lok_4', 'jacki0_2'];
+const have = await p.evaluate((ks) => { const d = window.__game.scene.getScene('Town').bilder.paket.bild; return ks.filter((k) => !d[k]); }, keys);
 ok(have.length === 0, `Bilder fehlen: ${have}`);
 // Weit weg: Hühner und Katze unsichtbar. Nah: sichtbar.
 await p.evaluate(`${T}.setView(1800, 2400, 0.5)`);
@@ -35,24 +35,26 @@ await p.evaluate(`${T}.setView(960, 3600, 1.3)`);
 await p.waitForTimeout(400);
 pr = await p.evaluate(`${T}.probe()`);
 ok(pr.life.hens === 1 && pr.life.cat === 1 && pr.life.cows === 1, `nah: alles sichtbar ${JSON.stringify(pr.life)}`);
-// Leben: Kühe blinzeln, Hühner picken, Leute schaukeln (6 Sekunden zusehen).
+// Leben: Kühe laufen über die Weide, Hühner picken, Leute setzen einen Fuß vor den anderen (6 Sekunden zusehen).
 await p.evaluate(`${T}.setView(1800, 3830, 1.6)`);
 const seen = await p.evaluate(async () => {
   const s = window.__game.scene.getScene('Town');
-  const out = { zu: 0, pick: 0, tilt: 0 };
+  const out = { weg: 0, pick: 0, schritt: 0 };
+  const vorher = s.cows.filter((c) => !c.hen).map((c) => [c.x, c.y]);
+  const bild = new Map();
   for (let k = 0; k < 120; k++) {
     for (const c of s.cows) {
-      if (c.o.texture.key === 'town_kuh_zu') out.zu++;
-      if (c.o.texture.key === 'town_huhn1') out.pick++;
+      if (/^huhn[13]_/.test(c.o.key)) out.pick++;
     }
-    for (const w of s.walkers) if (Math.abs(w.o.rotation) > 0.02) out.tilt++;
+    for (const w of s.walkers) { const k = /_([01])_\d+$/.exec(w.figur.key)?.[1]; if (k && bild.has(w) && bild.get(w) !== k) out.schritt++; if (k) bild.set(w, k); }
     await new Promise((r) => setTimeout(r, 50));
   }
+  out.weg = Math.max(...s.cows.filter((c) => !c.hen).map((c, i) => Math.hypot(c.x - vorher[i][0], c.y - vorher[i][1])));
   return out;
 });
-ok(seen.zu > 0, `keine Kuh hat geblinzelt ${JSON.stringify(seen)}`);
+ok(seen.weg > 3, `keine Kuh ist gelaufen ${JSON.stringify(seen)}`);
 ok(seen.pick > 0, `kein Huhn hat gepickt ${JSON.stringify(seen)}`);
-ok(seen.tilt > 0, `niemand schaukelt beim Gehen ${JSON.stringify(seen)}`);
+ok(seen.schritt > 10, `niemand setzt einen Fuß vor den anderen ${JSON.stringify(seen)}`);
 await p.screenshot({ path: `/tmp/t/KB_${fmt}_weide.png` });
 await p.evaluate(`${T}.setView(960, 3600, 1.5)`);
 await p.waitForTimeout(800);

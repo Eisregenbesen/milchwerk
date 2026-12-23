@@ -130,6 +130,8 @@ for f in port land; do for l in de en es ru; do TMO=600 run kapitel_${f}_$l node
 TMO=1200 run ersttag node tests/ersttag.mjs
 for f in port land klein; do run ladenbild_$f node tests/ladenbild.mjs $f alle; done
 for f in port land; do run kartenbild_$f node tests/kartenbild.mjs $f; done
+# Karte im schrägen Blick (seit 0.99.8): vergessene Grafik, Bögen, Ausbau, Dächer, Blatt, Verstecke und Kostüme
+for f in port land; do run karte3d_$f node tests/karte3d.mjs $f; done
 # Version 0.60: Schmuck als Belohnung für Erfolge
 for f in port land; do for l in de en es ru; do run schmuck_${f}_$l node tests/schmuck.mjs $f $l; done; done
 run regeln_schmuck bash -c 'npx esbuild tests/schmuck.ts --bundle --platform=node --outfile=/tmp/schmuck.cjs --log-level=error && node /tmp/schmuck.cjs'

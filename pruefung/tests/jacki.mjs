@@ -60,7 +60,7 @@ const keys = new Set();
 const s0 = j.s;
 for (let k = 0; k < 24; k++) { await lookAt(1.5); keys.add((await probe()).key.replace(/~.*$/, '')); await p.waitForTimeout(120); }
 j = await probe();
-check(keys.size >= 2 && [...keys].every((k) => /^town_jacki_[012]z?$/.test(k)), 'Sie wechselt die Bilder (gehen, stehen, blinzeln)', [...keys]);
+check(keys.size >= 2 && [...keys].every((k) => /^jacki[0-3]_\d+$/.test(k)), 'Sie wechselt die Bilder (gehen, stehen, blinzeln)', [...keys]);
 // Weit genug laufen lassen, dass sie sich bewegt (sie bleibt manchmal stehen)
 await p.evaluate(() => { const m = window.__game.scene.getScene('Map'); m.jacki.wait = 0; m.jacki.walk = 9; });
 const a = (await probe()).s;
@@ -75,6 +75,9 @@ await p.waitForTimeout(300);
 check((await probe()).alpha > 0.5, 'In der Viertel-Ansicht ist sie zu sehen', await probe());
 await shot('2_viertel');
 // ---------- 2. Tippen ----------
+// An einer freien Stelle ihres Wegs: Neben dem Dorfladen und dem Supermarkt läge das Schild des Markts über ihr, und ein Tipp ginge dorthin.
+await p.evaluate(() => { const m = window.__game.scene.getScene('Map'); m.jacki.s = 2400; m.jacki.wait = 9; });
+await p.waitForTimeout(200);
 await lookAt(1.3);
 await p.evaluate(() => { const m = window.__game.scene.getScene('Map'); m.jacki.wait = 3; });
 j = await probe();
@@ -106,12 +109,12 @@ await p.waitForTimeout(1200);
 check((await probe()).say === null && (await probe()).s !== sB, 'Ohne Blase geht sie weiter', await probe());
 
 // ---------- 3. Schmuck ----------
-await p.evaluate(() => { const s = window.__save(); s.look.hut = 'krone'; s.look.hals = 'goldglocke'; });
+await p.evaluate(() => { const s = window.__save(); s.look.hut = 'krone'; s.look.hals = 'goldglocke'; window.__game.scene.getScene('Map').refreshHof(); });
 await p.waitForTimeout(300);
 await lookAt(1.6);
 await p.evaluate(() => { const m = window.__game.scene.getScene('Map'); m.jacki.wait = 4; });
 await p.waitForTimeout(300);
-check(/~krone~goldglocke$/.test((await probe()).key), 'Mit Krone und goldener Glocke trägt sie den Schmuck auf der Karte', (await probe()).key);
+check(/^jhals_goldglocke_\d+,jhut_krone_\d+$/.test((await probe()).traegt.join()), 'Mit Krone und goldener Glocke trägt sie den Schmuck auf der Karte', (await probe()).traegt);
 const said2 = new Set();
 for (let k = 0; k < 8; k++) { await p.evaluate(`${M}.jackiTalk()`); said2.add((await probe()).say); }
 check(said2.has(await st('Wie gefällt dir mein Schmuck?')), 'Mit Schmuck fragt sie, wie er gefällt', [...said2]);

@@ -61,7 +61,7 @@ const waitMix = (zeit, season) => p.waitForFunction(([z, s]) => { const n = wind
 const M = `window.__game.scene.getScene('Map')`;
 // Wartet, bis die Umgebung zur Lage passt (die Karte meldet alle Viertelsekunde, unter Last auch seltener).
 const until = (fn, ms = 6000) => p.waitForFunction(`(() => { const a = window.__klang.ambient.now(); return (${fn})(a); })()`, null, { timeout: ms, polling: 150 }).catch(() => 0);
-const look = (x, y, z) => p.evaluate(`(() => { const m = ${M}; m.view.x = ${x}; m.view.y = ${y}; m.view.z = ${z}; m.vel = { x: 0, y: 0 }; m.apply(); })()`);
+const look = (x, y, z) => p.evaluate(`(() => { const m = ${M}; m.vel = { x: 0, y: 0 }; m.setView(${x}, ${y}, ${z}); })()`);
 
 // ---------- 1. Umgebung auf der Karte ----------
 await load(done);

@@ -179,7 +179,7 @@ f = await s.fest();
 check(f && f.id === 'erntefest' && f.key === 'erntefest-2027' && f.left === 5, 'Am 3.10.2027 ist Erntefest, noch 5 Tage', JSON.stringify(f));
 await p.evaluate(`(() => { const m = ${M}; m.setView(m.view.x, m.view.y, 0.6); })()`); await p.waitForTimeout(400);
 let kb = await p.evaluate(`${M}.hunt.eggs.map(e => ({ i: e.i, x: e.x, y: e.fy, a: e.o.alpha, n: e.o.name, k: e.o.texture.key }))`);
-check(kb.length === 4 && kb.every(e => e.a < 0.05 && e.n === 'kuerbis' && /^fest_kuerbis\d$/.test(e.k)), 'Vier Kürbisse liegen auf der Karte, im Viertel-Zoom nicht zu sehen', JSON.stringify(kb.map(e => e.k)));
+check(kb.length === 4 && kb.every(e => e.a < 0.05 && e.n === 'kuerbis' && /^f_kuerbis\d$/.test(e.k)), 'Vier Kürbisse liegen auf der Karte, im Viertel-Zoom nicht zu sehen', JSON.stringify(kb.map(e => e.k)));
 check((await s.count('Map', 'fest_blatt')) >= 14 && (await s.count('Map', 'fest_kuerbis_klein')) >= 2, 'Laubketten mit kleinen Kürbissen an den Märkten, Laub in der Luft', `${await s.count('Map', 'fest_blatt')} Blätter`);
 const k0 = kb[0];
 await p.evaluate(`${M}.setView(${k0.x}, ${k0.y - 20}, 1.3)`); await p.waitForTimeout(500);

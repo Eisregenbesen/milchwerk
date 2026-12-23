@@ -80,6 +80,12 @@ if (TEIL) {
 }
 if (!wahl.length && TEIL) { console.log('In diesem Teil ist nichts zu tun.'); process.exit(0); }
 if (!wahl.length) { console.log(ROT ? 'Nichts ist rot.' : 'Kein Lauf gewählt. Muster angeben oder --schnell, --alles, --rot.'); process.exit(ROT ? 0 : 2); }
+// Viele Tests öffnen fest /home/user/milchwerk. Zeigt das auf eine andere Arbeitskopie, prüfte der Lauf einen fremden Bau und meldete falsch grün.
+const FEST = '/home/user/milchwerk';
+if (!LISTE && !process.env.URL && fs.existsSync(FEST) && fs.realpathSync(FEST) !== fs.realpathSync(SPIEL)) {
+  console.error(`HALT: Die Tests öffnen ${FEST}, das zeigt auf ${fs.realpathSync(FEST)} statt auf ${SPIEL}. Umlegen: ln -sfn ${SPIEL} ${FEST}`);
+  process.exit(2);
+}
 
 // 4. Fingerabdruck: gleicher Bau und gleiche Testdatei, schon grün? Dann nicht noch einmal.
 const hash = (f) => { const p = path.join(SPIEL, f); return fs.existsSync(p) ? crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex').slice(0, 12) : '-'; };

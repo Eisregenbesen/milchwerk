@@ -26,7 +26,7 @@ const fails = [];
 const check = (ok, what, info = '') => { console.log(ok ? 'ok    ' : 'FEHLER', what, ok ? '' : (typeof info === 'string' ? info : JSON.stringify(info))); if (!ok) fails.push(what); };
 p.on('pageerror', (e) => { errs.push(String(e)); console.log('PAGEERROR', (e.stack || '').split('\n').slice(0, 6).join(' | ').slice(0, 900)); });
 p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
-const URL0 = 'file:///home/user/milchwerk/dist-single/index.html';
+const URL0 = process.env.URL || 'file:///home/user/milchwerk/dist-single/index.html';
 await p.goto(URL0);
 await p.waitForTimeout(800);
 const KEY = 'milchwerk-save-v2';
