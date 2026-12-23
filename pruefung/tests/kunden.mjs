@@ -5,7 +5,8 @@
 // 3. Notizbuch im Laden: roter Punkt am Reiter, Karten mit „Neu!“, Opa Gustav groß mit Steckbrief und Lieblingsspruch, das
 //    Geheimnis noch gesperrt. Kein Text ragt aus dem Notizbuch, keine fehlenden Übersetzungen. Danach ist der Punkt weg.
 // 4. Neu laden: Das Album bleibt.
-// 5. Mit `?titel` zählt der Besuch, aber es erscheint keine Schrift.
+// 5. Die Stammkundin im Hofladen ist immer Rosa, sonst trägt solange niemand ihr Gesicht, und der Zufall läuft weiter wie vorher.
+// 6. Mit `?titel` zählt der Besuch, aber es erscheint keine Schrift.
 //   node tests/kunden.mjs <port|land> <de|en|es|ru>     Bilder nach /tmp/t (Ku<p|l>_<sprache>_*.png). Endet mit „ALLES OK“.
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
 import { laden } from './_laden.mjs';
@@ -231,7 +232,48 @@ await p.waitForTimeout(1600);
 const after = await album();
 check(JSON.stringify(after.n) === JSON.stringify(before.n), 'nach dem Neuladen ist das Album gleich', [before.n, after.n]);
 
-// ---------- 5. Mit ?titel keine Schrift ----------
+// ---------- 5. Die Stammkundin ist immer Rosa ----------
+await seed({ ...oldSave(), mode: 'hof', shops: {}, miles: [], ...shop({ stars: 18, day: 12, seen: 9, streak: 1, regular: { id: 'vollmilch', n: 2 } }), album: { n: Array(12).fill(1), seen: Array(12).fill(1) } });
+await toGame();
+await stock();
+await g(`s.stammIn = 99; s.vorIn = Infinity; s.visitAt = Infinity; s.crate = null;`);
+/** Eine gewöhnliche Bestellung, deren Wurf auf Rosas Gesicht fällt. Gibt das Gesicht auf der Karte zurück. */
+const wurfRosa = () => g(`
+  const zInt = s.zInt; s.zInt = (a, b) => (a === 0 && b === 11 ? 2 : zInt.call(s, a, b));
+  const leer = s.orders.indexOf(null); s.spawnOrder(); delete s.zInt; s.orderIn = 99;
+  const o = s.orders[leer]; const f = o.face; s.closeOrder(o, 0); return f;
+`);
+const vorher = []; for (let i = 0; i < 6; i++) vorher.push(await wurfRosa());
+check(!vorher.includes('face_2') && new Set(vorher).size > 3, 'solange Rosa noch kommt, trägt niemand sonst ihr Gesicht', vorher);
+const rosa = async (serie) => {
+  // Der Satz vom letzten Mal schwebt noch einen Augenblick.
+  await p.waitForFunction(() => !window.__game.scene.getScene('Game').children.list.some((o) => o.type === 'Text' && o.depth === 3000), null, { timeout: 15000, polling: 50 });
+  await g(`s.orders.forEach((o) => { if (o) s.closeOrder(o, 0); }); s.orderIn = 99; window.__save().streak = ${serie}; s.stammIn = 0.01;`);
+  await p.waitForFunction(() => window.__game.scene.getScene('Game').orders.some((o) => o?.kind === 'stamm'), null, { timeout: 15000, polling: 30 });
+  return g(`const o = s.orders.find((o) => o?.kind === 'stamm'); const t = o.box.list.filter((x) => x.type === 'Text');
+    return { face: o.face, title: o.title, k: t[0].scaleX, n: o.needs[0].n, x: o.box.x, y: o.box.y, sagt: s.children.list.filter((x) => x.type === 'Text' && x.depth === 3000).map((x) => x.text) };`);
+};
+const RT = { neu: { de: 'Stammkundin Rosa', en: 'Regular: Rosa', es: 'Clienta fiel: Rosa', ru: 'Постоянная: Роза' }[L], tag: { de: 'Rosa · Tag ', en: 'Rosa · day ', es: 'Rosa · día ', ru: 'Роза · день ' }[L], gruss: { de: 'Wie immer, Rosa!', en: 'The usual, Rosa!', es: '¡Lo de siempre, Rosa!', ru: 'Как всегда, Роза!' }[L] };
+let r = await rosa(0);
+check(r.face === 'face_2' && r.title === RT.neu && r.n === 2 && r.k >= 0.8 && !r.sagt.includes(RT.gruss), 'erster Tag: Stammkundin Rosa stellt sich vor', r);
+await shot('rosa1');
+check((await wurfRosa()) !== 'face_2', 'solange sie an der Pinnwand steht, sieht niemand aus wie sie');
+r = await rosa(1);
+check(r.face === 'face_2' && r.title === `${RT.tag}2` && r.sagt.includes(RT.gruss), 'erstes Wiedersehen: „Wie immer, Rosa!“', r);
+await p.waitForTimeout(300); await shot('rosa2');
+r = await rosa(2);
+check(r.title === `${RT.tag}3` && !r.sagt.filter((x) => x === RT.gruss).length, 'danach nur noch der Tag', r);
+// Der Wurf fürs Gesicht wird trotzdem verbraucht: Sonst liefe die Tages-Challenge anders weiter.
+const wuerfe = await g(`s.orders.forEach((o) => { if (o) s.closeOrder(o, 0); }); let n = 0; const alt = s.rnd; s.rnd = () => { n++; return 0.5; }; s.spawnOrder('stamm'); delete s.rnd; return n;`);
+check(wuerfe === 2, 'Rosa verbraucht so viele Würfe wie vorher', wuerfe);
+const rosaVor = (await album()).n[2];
+await g(`const o = s.orders.find((o) => o?.kind === 'stamm'); const sh = s.stockOf(o.needs[0].product); if (sh.items.length < 2) o.needs.forEach((x) => { x.n = sh.items.length; }); o.ready = true; s.running = true; s.tryServe(o);`);
+check((await album()).n[2] === rosaVor + 1, 'ihr Besuch zählt im Album');
+check((await wurfRosa()) === 'face_2', 'danach kauft Rosa auch einmal gewöhnlich ein');
+const fehlt = await p.evaluate(() => [...window.__i18n.missing]);
+check(fehlt.length === 0, 'Rosa: keine fehlenden Übersetzungen', fehlt);
+
+// ---------- 6. Mit ?titel keine Schrift ----------
 await seed(oldSave(), `${URL0}?titel`);
 await toGame();
 await stock();

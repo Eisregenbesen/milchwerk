@@ -8,6 +8,7 @@
 // 5. „Alles zeigen“ hat jede Zeile des alten Kassenbons und die Summe.
 // 6. Ein Tipp überspringt die Feier, ohne einen Knopf zu treffen. Drehen mittendrin startet sie neu. Nach einem Kauf bleibt sie aus.
 // 7. Kein, ein, zwei Sterne, geschlossen, Pleite: Jacki tröstet, kein Konfetti. „Weniger Bewegung“ geht ohne Konfetti.
+//    Jacki sagt dabei, woran es lag, und nennt die Grenze für den dritten Stern.
 // 8. Schilder in jeder Szene auf freiem Platz, und sie warten auf ein offenes Fenster.
 // 9. Mit `?titel` ist alles aus wie bis 0.92.
 //   node tests/feiern.mjs <port|land|lang> <de|en|es|ru>     Bilder nach /tmp/t (Fe<p|l>_<sprache>_*.png). Endet mit „ALLES OK“.
@@ -210,8 +211,27 @@ for (const [name, o, sterne, laune] of [['2', { stars: 2, missed: 1 }, 2, 'freut
   check(x.sterne.length === sterne && x.jacki === laune && x.konfetti === 0, `Tag „${name}“: ${sterne} Sterne, Jacki ${laune}`, x);
   if (name === '1' || name === 'pleite') await shot(`7_${name}`);
 }
+// Jacki sagt dazu, woran es lag (Idee 1 aus der Durchsicht nach 0.99.5): gut lesbar, im Bild und neben allem anderen.
+for (const [name, o, soll] of [
+  ['drei mit einer sauren', { stars: 3, soured: 1 }, ['Drei Sterne!', 'Eine saure Packung ist noch okay.']],
+  ['zwei, verpasst', { stars: 2, missed: 1 }, ['Fast drei!', 'Nächstes Mal bedienen wir alle.']],
+  ['zwei, sauer', { stars: 2, soured: 2 }, ['Fast drei!', 'Eine saure Packung ist noch okay.']],
+  ['einer, niemand bedient', { stars: 1, served: 0 }, ['Kopf hoch!', 'Ist eine Bestellung grün, tipp sie an.']],
+  ['einer, verpasst', { stars: 1, missed: 4 }, ['Kopf hoch!', 'Bedien zuerst, wer schon lange wartet.']],
+  ['einer, sauer', { stars: 1, soured: 8 }, ['Kopf hoch!', 'Räum rote Ware immer zuerst ein.']],
+]) {
+  await statsNeu({ closed: false, bankrupt: false, rekordKombo: false, rekordTag: false, served: 9, missed: 0, soured: 0, ...o });
+  await wait(`${S}.scene.isActive() && ${S}.stats?.stars === ${o.stars} && ${S}.stats.soured === ${o.soured ?? 0} && ${S}.stats.missed === ${o.missed ?? 0} && !!${S}.feier`);
+  await G(`${S}.feier.ueberspringen()`);
+  const satz = await G(`(() => { const t = ${S}.feier.spruch.list.find((o) => o.type === 'Text'); return { t: t.text.replace(/\\n/g, ' '), k: t.scaleX }; })()`);
+  check(satz.t === `${await fe(soll[0])} ${await fe(soll[1])}`, `Jackis Satz (${name})`, satz.t);
+  const blase = await kasten('Shop', 'jacki-satz');
+  const rest = (await texte('Shop')).filter((t) => t.t.replace(/\n/g, ' ') !== satz.t);
+  check(satz.k >= 0.79 && blase.x >= 0 && !rest.some((t) => trifft(blase, t, 3)), `Jackis Satz (${name}) ist gut lesbar und deckt nichts zu`, { k: satz.k, blase, v: rest.filter((t) => trifft(blase, t, 3)) });
+  if (name === 'einer, verpasst') await shot('7_satz');
+}
 await G(() => { window.__save().calm = true; });
-await statsNeu({ stars: 3, bankrupt: false, closed: false }); await p.waitForTimeout(300);
+await statsNeu({ stars: 3, missed: 0, soured: 0, served: 9, bankrupt: false, closed: false }); await p.waitForTimeout(300);
 await wait(`!${S}.feier.laeuft`, null, 12000);
 const k = (await mit()).filter((x) => x.konfetti).length;
 await wait(`${S}.feier.kasse.shown === window.__save().taler`, null, 3000);

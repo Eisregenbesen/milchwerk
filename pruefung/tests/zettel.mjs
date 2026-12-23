@@ -2,13 +2,16 @@
 // a: Mit `?titel` und am ersten Tag gibt es ihn nicht. Titelbild vor der Stadt. Karte: Knopf mit Zahl, Papierschild bis zum ersten Öffnen,
 //    alte Knöpfe sind weg. Tippen auch neben der Mitte, Schließen auf drei Arten. Texte passen und sind groß genug, auch gedreht.
 // b: Jede Zeile führt an die richtige Stelle, Tafeln kommen zum Zettel zurück, die Tagesaufgabe je nach Art woandershin.
-// c: Belohnungen gibt es nur einmal (auch bei Doppeltipps), Haken, Feier einmal am Tag, neuer Tag, „Weniger Bewegung“, Neuladen.
+// c: Belohnungen gibt es nur einmal (auch bei Doppeltipps), Haken, von Tagesboss, Challenge und Rätsel genügt eins, die Truhe danach,
+//    Feier einmal am Tag, neuer Tag, „Weniger Bewegung“, Neuladen.
+// d: Das Fest steht bei dem, was mehrere Tage läuft, und hält den Tag nicht offen. Verstecke nennt es nur, solange die Suchaufgabe sie braucht.
+//    Der volle Zettel an Ostern, auch mit großer Schrift. Ein Fest ganz ohne Zeilen.
 // Die Uhr steht auf Dienstag, 22.12.2026, 10 Uhr in Berlin (Advent).
-//   node tests/zettel.mjs <port|land|handy> <de|en|es|ru> [a|b|c]     ohne Angabe alle drei Teile.
+//   node tests/zettel.mjs <port|land|handy> <de|en|es|ru> [a|b|c|d]     ohne Angabe alle vier Teile.
 // Bilder nach /tmp/t (Ze<p|l|h>_<sprache>_*.png). Endet mit „ALLES OK“.
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
 import { zettel } from './_zettel.mjs';
-const [fmt = 'port', L = 'de', teil = 'abc'] = process.argv.slice(2);
+const [fmt = 'port', L = 'de', teil = 'abcd'] = process.argv.slice(2);
 const [VW, VH] = { port: [720, 1280], land: [1280, 720], handy: [360, 780] }[fmt];
 const tall = VW < VH;
 const tag = `Ze${fmt[0]}_${L}`;
@@ -67,9 +70,9 @@ const ht = (de, ...a) => p.evaluate(([de, a]) => window.__heute.ht(de, ...a), [d
 const setz = async (fn, arg) => { await p.evaluate(fn, arg); await p.evaluate(() => { const m = window.__game.scene.getScene('Map'); if (window.__game.scene.isActive('Map')) m.drawBar(); }); await p.waitForTimeout(250); };
 const karte = () => p.evaluate(() => { const m = window.__game.scene.getScene('Map'); return m.card ? m.card.id : null; });
 const mapDa = async () => { await p.evaluate(() => { const g = window.__game; g.scene.getScenes(true).forEach((s) => { if (s.scene.key !== 'Cursor') g.scene.stop(s); }); g.scene.start('Map'); }); await waitFor(() => aktiv('Map')); await p.waitForTimeout(1200); };
-/** Texte des Zettels, die über seinen Rand ragen, sich in die Quere kommen oder kleiner als `min` Spielpunkte sind. */
+/** Texte des Zettels, die über seinen Rand ragen, sich in die Quere kommen, kleiner als `min` Spielpunkte oder unter 80 % geschrumpft sind. */
 const lage = (hoch) => p.evaluate((min) => {
-  const r = window.__heute.state.rahmen, raus = [], klein = [], alle = [];
+  const r = window.__heute.state.rahmen, raus = [], klein = [], schmal = [], alle = [];
   const walk = (o, d, k) => {
     const dd = Math.max(d, o.depth || 0);
     if (o.type === 'Text' && o.visible && o.text && dd >= 5001 && dd < 5900) {
@@ -77,6 +80,7 @@ const lage = (hoch) => p.evaluate((min) => {
       if (bb.x < r.x + 6 || bb.right > r.x + r.w - 6 || bb.y < r.y || bb.bottom > r.y + r.h) raus.push([o.text.slice(0, 40), Math.round(bb.x), Math.round(bb.right), Math.round(bb.y), Math.round(bb.bottom)]);
       const gr = parseFloat(o.style.fontSize) * o.scaleX * k;
       if (gr < min) klein.push([o.text.slice(0, 40), Math.round(gr * 10) / 10]);
+      if (o.scaleX < 0.795) schmal.push([o.text.slice(0, 40), Math.round(o.scaleX * 100) / 100]);
       alle.push([o.text, bb]);
     }
     if (o.type === 'Container') o.list.forEach((c) => walk(c, dd, k * o.scaleX));
@@ -85,9 +89,9 @@ const lage = (hoch) => p.evaluate((min) => {
   const quer = [];
   alle.forEach(([t, a], i) => alle.slice(i + 1).forEach(([u, c]) => { if (Math.min(a.right, c.right) - Math.max(a.x, c.x) > 2 && Math.min(a.bottom, c.bottom) - Math.max(a.y, c.y) > 5) quer.push([t.slice(0, 24), u.slice(0, 24)]); }));
   const g = window.__game.scale;
-  return { raus, klein, quer, bild: r.x >= 0 && r.y >= 0 && r.x + r.w <= g.width && r.y + r.h <= g.height };
+  return { raus, klein, schmal, quer, bild: r.x >= 0 && r.y >= 0 && r.x + r.w <= g.width && r.y + r.h <= g.height };
 }, hoch ? 16 : 14);
-const passt = async (was, hoch = tall) => { const l = await lage(hoch); check(!l.raus.length && !l.klein.length && !l.quer.length && l.bild, `Texte passen und sind groß genug: ${was}`, l); };
+const passt = async (was, hoch = tall) => { const l = await lage(hoch); check(!l.raus.length && !l.klein.length && !l.schmal.length && !l.quer.length && l.bild, `Texte passen und sind groß genug: ${was}`, l); };
 const ids = (h) => h.zeilen.map((x) => x.id).join();
 let h, k, v0, v1;
 
@@ -107,7 +111,8 @@ if (teil.includes('a')) {
   check(!!k && k.scene === 'Menu' && !k.fertig, 'Der Knopf steht im Titelbild', k);
   await shot('01_titelbild');
   h = await Z.auf();
-  check(ids(h) === 'geschenk,fest,raetsel' && k.zahl === 3 && !h.hits.some((x) => x.id === 'woche') && h.hits.some((x) => x.id === 'puzzle'), 'Ohne Stadt: Tagesgeschenk, Fest, Rätsel und Puzzle', [ids(h), k]);
+  check(ids(h) === 'geschenk,raetsel' && k.zahl === 2 && !h.hits.some((x) => x.id === 'woche') && ['fest', 'puzzle'].every((x) => h.hits.some((y) => y.id === x)), 'Ohne Stadt: Tagesgeschenk und Rätsel, darunter Fest und Puzzle', [ids(h), k]);
+  check(h.aufgaben.length === 2 && !h.aufgaben.some((x) => x.wahl) && !h.texts.includes(await ht('Worauf hast du heute Lust?')), 'Gibt es nur das Rätsel, ist es eine gewöhnliche Zeile ohne Überschrift', h.texts);
   await passt('im Titelbild');
   await shot('02_titel_zettel');
   await Z.zu();
@@ -117,7 +122,7 @@ if (teil.includes('a')) {
   console.log('== Karte ==');
   await load(town());
   k = await Z.knopf();
-  check(!!k && k.zahl === 6 && k.rot && !k.fertig, 'Sechs Sachen warten, eine davon zum Abholen: rote Zahl', k);
+  check(!!k && k.zahl === 3 && k.rot && !k.fertig, 'Drei Aufgaben warten, eine davon zum Abholen: rote Zahl', k);
   check(k.schild && !(await live()).heuteSeen, 'Ein Papierschild sagt, dass es den Zettel jetzt gibt', k);
   const alt = await p.evaluate(() => { const out = []; const walk = (o) => { if (['sammeln', 'fest'].includes(o.name)) out.push(o.name); if (o.list) o.list.forEach(walk); }; window.__game.scene.getScene('Map').children.list.forEach(walk); return [out, window.__fest.button.scene]; });
   check(!alt[0].length && alt[1] !== 'Map', 'Die Knöpfe für Päckchen und Fest sind weg', alt);
@@ -126,10 +131,11 @@ if (teil.includes('a')) {
   const r = tall ? 26 : 22;
   await Z.tap({ x: k.x - r * 0.6, y: k.y - r * 0.6 }, 900);
   h = await Z.stand();
-  check(h.open && ids(h) === 'geschenk,aufgabe,fest,boss,tages,raetsel', 'Ein Tipp an den Rand des Knopfs öffnet den Zettel mit allen sechs Zeilen', ids(h));
+  check(h.open && ids(h) === 'geschenk,aufgabe,boss,tages,raetsel', 'Ein Tipp an den Rand des Knopfs öffnet den Zettel mit allen fünf Zeilen', ids(h));
   check((await stored()).heuteSeen === true, 'Gemerkt: Der Zettel war offen');
   check((await karte()) === 'jacki', 'Die Karte steht so lange still');
-  check(['woche', 'puzzle'].every((x) => h.hits.some((y) => y.id === x)) && h.texts.includes(await ht('{0} von {1} geschafft', 0, 6)), 'Darunter Wochenkarte und Puzzle, oben 0 von 6', h.texts);
+  check(['fest', 'woche', 'puzzle'].every((x) => h.hits.some((y) => y.id === x)) && h.texts.includes(await ht('Für mehrere Tage')) && h.texts.includes(await ht('{0} von {1} geschafft', 0, 3)), 'Darunter „Für mehrere Tage“ mit Fest, Wochenkarte und Puzzle, oben 0 von 3', h.texts);
+  check(h.aufgaben.length === 3 && h.aufgaben[2].wahl && h.aufgaben[2].zeilen.map((x) => x.id).join() === 'boss,tages,raetsel' && h.texts.includes(await ht('Worauf hast du heute Lust?')) && h.texts.includes(await ht('Eins davon genügt.')), 'Tagesboss, Tages-Challenge und Rätsel stehen zusammen unter „Worauf hast du heute Lust?“', h.texts);
   check(h.zeilen.every((x) => x.titel && x.unter && !x.fertig), 'Jede Zeile hat Titel und Satz', h.zeilen);
   await passt('alles offen');
   await shot('04_zettel');
@@ -155,7 +161,7 @@ if (teil.includes('a')) {
     c.kampf.daily = Object.assign(window.__kampf.dailyBoss(window.__city.src, new Date()), { done: true }); c.kampf.chests[3] = 1; c.week.days = ['2026-12-21', TAG, '2026-12-23'];
   }, TAG);
   k = await Z.knopf();
-  check(k.zahl === 9 && k.rot, 'Mit Post, Wochenkarte und Puzzle warten neun Sachen', k);
+  check(k.zahl === 6 && k.rot, 'Mit Post, Wochenkarte und Puzzle warten sechs Sachen', k);
   h = await Z.auf();
   check(['los:post', 'los:geschenk', 'los:aufgabe', 'los:boss', 'los:woche', 'los:puzzle'].every((x) => h.hits.some((y) => y.id === x)), 'Alles, was bereitliegt, hat einen Knopf', h.hits.map((x) => x.id));
   await passt('mit Post und Belohnungen');
@@ -281,44 +287,88 @@ if (teil.includes('c')) {
   v1 = await stored();
   check(v1.city.daily.claimed && v1.city.tally.daily === zt + 1 && kisten(v1) !== kisten(v0), 'Abgeholt, trotz Doppeltipp nur einmal, sofort gespeichert', [zt, v1.city.tally.daily]);
   h = await Z.stand();
-  check(h.open && h.zeilen.find((x) => x.id === 'aufgabe').fertig && h.texts.includes(await ht('{0} von {1} geschafft', 1, 6)) && h.texts.some((t) => t.startsWith('+3')), 'Der Zettel bleibt offen, die Zeile hat einen Haken und sagt, was es gab', h.texts);
+  check(h.open && h.zeilen.find((x) => x.id === 'aufgabe').fertig && h.texts.includes(await ht('{0} von {1} geschafft', 1, 3)) && h.texts.some((t) => t.startsWith('+3')), 'Der Zettel bleibt offen, die Zeile hat einen Haken und sagt, was es gab', h.texts);
   await p.waitForTimeout(900);
   await shot('20_abgeholt');
   await Z.tap(h.hits.find((x) => x.id === 'zu'), 600);
   check((await karte()) === null, 'Zu, die Karte ist frei');
   k = await Z.knopf();
-  check(k.zahl === 6 && (await Z.zeile('aufgabe')).fertig, 'Fünf Zeilen sind noch offen, dazu wartet das Puzzleteil aus der Tagesaufgabe', k);
+  check(k.zahl === 3 && (await Z.zeile('aufgabe')).fertig, 'Zwei Aufgaben sind noch offen, dazu wartet das Puzzleteil aus der Tagesaufgabe', k);
 
   // ---------- Alles geschafft ----------
   console.log('== Alles geschafft ==');
   await setz((TAG) => {
-    const s = window.__save(), c = s.city, f = window.__fest;
-    c.kampf.daily = Object.assign(window.__kampf.dailyBoss(window.__city.src, new Date()), { done: true });
-    s.tages.best = { date: TAG, stars: 2, served: 41, missed: 3, sour: 2, combo: 9 };
+    const s = window.__save();
     s.raetsel.tag = TAG; s.sammeln.gelegt.schlitten = s.sammeln.teile.schlitten; s.sammeln.tag = Math.floor(Date.now() / 86400000); s.sammeln.karte = 1;
-    s.fest.key = 'advent-2026'; for (const t of f.FESTE.find((x) => x.id === 'advent').tasks) s.fest.n[t.id] = 999;
   }, TAG);
   k = await Z.knopf();
-  check(k.fertig && k.zahl === 0 && !k.rot, 'Der Knopf hat einen grünen Haken statt der Zahl', k);
+  check(k.fertig && k.zahl === 0 && !k.rot && (await Z.zeile('fest')).have === 0, 'Rätsel gelöst, Tagesboss und Challenge nicht: Eins genügt, der Knopf hat einen grünen Haken. Auch das Fest hält ihn nicht auf', k);
   await shot('21_knopf_fertig');
   const schnipsel = () => p.evaluate(() => window.__game.scene.getScene('Map').children.list.filter((o) => o.type === 'Image' && o.texture.key.startsWith('sm_schnipsel')).length);
   await Z.tap(k, 200);
   check((await waitFor(schnipsel, 9000)) > 10, 'Beim Öffnen gibt es Konfetti');
   await shot('22_feier');
+  const HT_ALLES = await ht('Alles geschafft!');
   h = await Z.stand();
-  check(h.zeilen.every((x) => x.fertig) && h.texts.some((t) => t.includes('!')) && !h.hits.some((x) => x.id.startsWith('los:')), 'Alle Zeilen haben einen Haken', h.texts);
+  check(h.aufgaben.every((x) => x.fertig) && h.texts.some((t) => t.startsWith(HT_ALLES)) && h.texts.includes(await ht('Geschafft! Der Rest ist freiwillig.')), 'Alle Aufgaben haben einen Haken, oben steht „Alles geschafft!“', h.texts);
+  check(h.zeilen.filter((x) => x.fertig).map((x) => x.id).join() === 'geschenk,aufgabe,raetsel' && ['los:boss', 'los:tages'].every((x) => h.hits.some((y) => y.id === x)) && !h.hits.some((x) => x.id === 'los:raetsel'), 'Das Rätsel ist als erledigt zu erkennen, Tagesboss und Challenge bleiben spielbar', h.hits.map((x) => x.id));
   await passt('alles geschafft');
   await Z.zu();
   await Z.auf(); await p.waitForTimeout(3500);
   check((await schnipsel()) === 0, 'Beim zweiten Öffnen keine zweite Feier');
   await Z.zu();
+  // Danach noch den Tagesboss besiegt: Der Haken bleibt, aber die Truhe will geholt sein
+  await setz(() => { const c = window.__save().city; c.kampf.daily = Object.assign(window.__kampf.dailyBoss(window.__city.src, new Date()), { done: true }); c.kampf.chests[3] = 1; });
+  k = await Z.knopf();
+  check(k.zahl === 1 && k.rot && !k.fertig, 'Tagesboss zum Spaß besiegt: Am Knopf steht eine rote Eins für die Truhe', k);
+  h = await Z.auf();
+  check(h.zeilen.find((x) => x.id === 'boss').holen && h.aufgaben.every((x) => x.fertig) && h.texts.includes(await ht('Fast alles geschafft! Deine Truhe wartet noch.')) && !h.texts.some((t) => t.startsWith(HT_ALLES)), 'Auf dem Zettel ist nur noch die Truhe zu holen', h.texts);
+  await passt('die Truhe wartet');
+  await shot('23_truhe');
+  await Z.zu();
+  await setz((TAG) => { const s = window.__save(); s.city.kampf.chests[3] = 0; s.tages.best = { date: TAG, stars: 2, served: 41, missed: 3, sour: 2, combo: 9 }; }, TAG);
+  k = await Z.knopf();
+  check(k.fertig && k.zahl === 0, 'Truhe geholt: wieder der grüne Haken', k);
+  h = await Z.auf();
+  check(h.zeilen.every((x) => x.fertig) && !h.hits.some((x) => x.id.startsWith('los:')) && h.texts.some((t) => t.startsWith(HT_ALLES)), 'Alles drei gemacht: Jede Zeile ist einzeln als erledigt zu erkennen', h.hits.map((x) => x.id));
+  await p.waitForTimeout(2500);
+  check((await schnipsel()) === 0, 'Auch jetzt keine zweite Feier');
+  await shot('24_alle_drei');
+  await Z.zu();
 
   // ---------- Neuer Tag ----------
   console.log('== Neuer Tag ==');
-  await setz(() => { window.__shiftDays = 1; const s = window.__save(); s.fest.key = ''; s.fest.n = {}; });
+  await setz(() => { window.__shiftDays = 1; });
   h = await Z.auf();
-  check(h.zeilen.length >= 5 && !h.zeilen.some((x) => ['geschenk', 'aufgabe', 'boss', 'tages', 'raetsel'].includes(x.id) && x.fertig), 'Am nächsten Tag ist alles wieder offen', h.zeilen.map((x) => [x.id, x.fertig]));
-  check((await live()).city.daily.day === '2026-12-23', 'Mit einer neuen Tagesaufgabe', (await live()).city.daily);
+  check(h.zeilen.length >= 4 && !h.zeilen.some((x) => x.fertig), 'Am nächsten Tag ist alles wieder offen', h.zeilen.map((x) => [x.id, x.fertig]));
+  // Die Karte schaut alle vier Sekunden nach, ob ein neuer Tag da ist
+  check(await waitFor(async () => (await live()).city.daily.day === '2026-12-23', 9000), 'Mit einer neuen Tagesaufgabe', (await live()).city.daily);
+  await Z.zu();
+  // Fehlt als Letztes nur die Truhe vom Tagesboss, kommt die Feier, sobald sie offen ist, auch ohne neuen Haken
+  await setz(() => {
+    const s = window.__save(), c = s.city;
+    s.raetsel.tag = '2026-12-23'; s.sammeln.gelegt.schlitten = s.sammeln.teile.schlitten; s.sammeln.tag = Math.floor(Date.now() / 86400000); s.sammeln.karte = 2; c.daily.have = c.daily.need; c.daily.claimed = true;
+    c.kampf.daily = Object.assign(window.__kampf.dailyBoss(window.__city.src, new Date()), { done: true }); c.kampf.chests[3] = 1;
+  });
+  h = await Z.auf();
+  check(h.aufgaben.every((x) => x.fertig) && !h.texts.some((t) => t.startsWith(HT_ALLES)), 'Alle Haken da, aber die Truhe wartet: noch nicht „Alles geschafft!“', h.texts);
+  await Z.zu();
+  await setz(() => { window.__save().city.kampf.chests[3] = 0; });
+  await Z.tap(await Z.knopf(), 200);
+  check((await waitFor(schnipsel, 9000)) > 10, 'Truhe geholt: Jetzt gibt es das Konfetti');
+  await Z.zu();
+
+  // Liegt der Zettel über Mitternacht offen, hat der neue Tag den Lohn schon gutgeschrieben: „Abholen“ zeigt dann den neuen Zettel
+  await setz(() => { const d = window.__save().city.daily; d.have = d.need; d.claimed = false; });
+  v0 = await live();
+  h = await Z.auf();
+  check(h.zeilen.find((x) => x.id === 'aufgabe').holen, 'Kurz vor Mitternacht: Der Lohn der Tagesaufgabe liegt bereit', h.zeilen);
+  await p.evaluate(() => { window.__shiftDays = 2; });
+  await waitFor(async () => (await live()).city.daily.day === '2026-12-24', 20000);
+  await Z.los('aufgabe', 500);
+  h = await Z.stand(); v1 = await live();
+  check(h.open && !h.zeilen.find((x) => x.id === 'aufgabe').holen, 'Nach Mitternacht: „Abholen“ bringt den neuen Zettel statt nur einen Fehlerton', h.zeilen);
+  check(v1.city.tally.daily === v0.city.tally.daily + 1, 'Der Lohn von gestern ist genau einmal gutgeschrieben', [v0.city.tally.daily, v1.city.tally.daily]);
   await Z.zu();
 
   // ---------- Weniger Bewegung, Neuladen, alter Stand ----------
@@ -333,6 +383,110 @@ if (teil.includes('c')) {
   v1 = await live();
   check(v1.heuteSeen === true && v1.city.daily.claimed && JSON.stringify(v1.city.tally) === JSON.stringify(v0.city.tally), 'Neu geladen: Der Haken ist noch da', [v1.heuteSeen, v1.city.daily]);
   check(!(await Z.knopf()).schild && !(await Z.stand()).open, 'Nichts geht von selbst auf, das Papierschild bleibt weg');
+}
+
+if (teil.includes('d')) {
+  // ---------- Das Fest: ein Vorhaben für mehrere Tage ----------
+  console.log('== Fest ==');
+  /** Karfreitag, 26.3.2027: Ostern, jeden Tag fünf Eier, die Aufgabe will zwölf. */
+  const OSTERN = 94;
+  const ostern = async (n = {}) => {
+    await setz(([d, n]) => { window.__shiftDays = d; const s = window.__save(); s.fest.key = 'ostern-2027'; s.fest.n = n; s.fest.hunt = { day: '', got: [] };
+      // Die Karte hängt die neue Tagesaufgabe erst bei ihrem nächsten Schritt aus.
+      window.__city.rollDaily(window.__city.src); }, [OSTERN, n]);
+  };
+  await load(town());
+  await ostern();
+  let f = await Z.zeile('fest');
+  check(f.bild === 'ostern' && f.have === 0 && f.need === 4 && f.unter.startsWith(await ht('Heute noch {0} versteckt', 5)) && f.unter.endsWith(await ht('noch {0} Tage', 4)), 'Ostern: Es fehlen Eier, also steht da, wie viele heute noch versteckt sind, und wie lange das Fest noch dauert', f);
+  h = await Z.auf();
+  check(!h.zeilen.some((x) => x.id === 'fest') && h.texts[1] === (await ht('{0} von {1} geschafft', 0, 3)) && h.texts.indexOf(h.fest.titel) > h.texts.indexOf(await ht('Für mehrere Tage')), 'Es steht unter „Für mehrere Tage“ und zählt oben nicht mit', h.texts);
+  await passt('Ostern');
+  await shot('30_ostern');
+  // Am linken Rand der Zeile getippt: Festtafel, danach ist der Zettel wieder da
+  const fz = h.hits.find((x) => x.id === 'fest'), pz = h.hits.find((x) => x.id === 'puzzle');
+  await Z.tap({ x: tall ? h.rahmen.x + 26 : pz.x - 190, y: fz.y + 26 }, 700);
+  check(await p.evaluate(() => window.__fest.panel.open), 'Ein Tipp an den Rand der Zeile öffnet die Festtafel');
+  await p.keyboard.press('Escape'); await p.waitForTimeout(700);
+  check((await Z.stand()).open && !(await p.evaluate(() => window.__fest.panel.open)), 'Festtafel zu: Der Zettel ist wieder da');
+  await Z.zu();
+  // Zwölf Eier: Die Suchaufgabe ist erfüllt, die fünf von heute sind nur noch zum Spaß
+  await ostern({ suche: 12 });
+  f = await Z.zeile('fest');
+  check(f.have === 1 && !f.fertig && f.unter.startsWith(await ht('{0} von {1} Aufgaben fertig', 1, 4)), 'Zwölf Eier gefunden: kein Hinweis mehr auf Verstecke, sondern 1 von 4 Aufgaben', f);
+  await ostern({ suche: 12, ware: 10, kunden: 50, sterne: 4 });
+  f = await Z.zeile('fest');
+  check(f.fertig && f.have === 4 && f.unter.startsWith(await ht('Alle Aufgaben geschafft')), 'Alle vier Aufgaben: Das Fest ist fertig', f);
+  await Z.auf();
+  await passt('Fest fertig');
+  await shot('31_fest_fertig');
+  await Z.zu();
+
+  // Tag der Milch, 1.6.2027: der längste Name
+  await setz(() => { window.__shiftDays = 161; });
+  await Z.auf();
+  check((await Z.stand()).fest?.bild === 'milchtag', 'Tag der Milch: Das nächste Fest steht am selben Platz', (await Z.stand()).fest);
+  await passt('der längste Festname');
+  await shot('38_milchtag');
+  await Z.zu();
+  await setz(() => { window.__save().bigText = true; });
+  await Z.auf();
+  await passt('der längste Festname, große Schrift');
+  await shot('39_milchtag_gross');
+  await Z.zu();
+
+  // ---------- Voll besetzt, auch mit großer Schrift ----------
+  for (const gross of [false, true]) {
+    await load(town({ bigText: gross }));
+    await ostern({ suche: 3 });
+    await setz(() => {
+      const s = window.__save(), c = s.city, montag = window.__city.weekDays(window.__city.weekOf(Date.now()));
+      s.album.n[6] = 200; c.daily.have = c.daily.need; s.sammeln.teile[s.sammeln.bild] = (s.sammeln.gelegt[s.sammeln.bild] || 0) + 4; c.week.days = montag.slice(0, 3);
+      c.kampf.daily = Object.assign(window.__kampf.dailyBoss(window.__city.src, new Date()), { done: true }); c.kampf.chests[3] = 1;
+    });
+    h = await Z.auf();
+    check(['los:post', 'los:geschenk', 'los:aufgabe', 'los:boss', 'los:tages', 'los:raetsel', 'fest', 'los:woche', 'los:puzzle'].every((x) => h.hits.some((y) => y.id === x)), 'Voll besetzt: alles auf einem Zettel', h.hits.map((x) => x.id));
+    await passt(`voll besetzt an Ostern${gross ? ', große Schrift' : ''}`);
+    await shot(gross ? '33_voll_gross' : '32_voll');
+    // Ohne Post, sonst meldet Jacki sie an, sobald der Zettel zu ist
+    await p.evaluate(() => { window.__save().album.n[6] = 0; });
+    await Z.zu();
+    // Eins davon ist geschafft, die Truhe vom Tagesboss wartet noch: der längste Satz im Kopf der Karte und im Kopf des Zettels
+    await setz(() => { const s = window.__save(); s.sammeln.tag = Math.floor(Date.now() / 86400000); s.sammeln.karte = 1; s.city.daily.claimed = true; s.raetsel.tag = '2027-03-26'; });
+    h = await Z.auf();
+    check(h.texts.includes(await ht('Fast alles geschafft! Deine Truhe wartet noch.')) && h.texts.includes(await ht('Geschafft! Der Rest ist freiwillig.')), 'Rätsel gelöst, Truhe wartet: beide Sätze stehen da', h.texts);
+    await p.waitForTimeout(900);
+    await passt(`eins geschafft${gross ? ', große Schrift' : ''}`);
+    await shot(gross ? '37_eins_gross' : '36_eins');
+    if (!gross) {
+      // „Los“ bei dem, was freiwillig ist: auch am rechten Rand des Knopfs, führt weiter in die Tages-Challenge
+      const lt = h.hits.find((x) => x.id === 'los:tages');
+      await Z.tap({ x: lt.x + (tall ? 56 : 52), y: lt.y + 18 }, 300);
+      check(await waitFor(() => aktiv('Tages')), 'Freiwillig heißt nicht zu: „Los“ führt in die Tages-Challenge');
+      await p.waitForTimeout(700);
+    }
+    if (gross) await Z.zu();
+  }
+
+  // ---------- Nur ein Fest, sonst nichts ----------
+  await load(v3({ day: 5, stars: 9, zahl: { tage: 4 }, sammeln: sm({ stand: { tage: 4, auftrag: 0, daily: 0 } }) }));
+  // Im Spiel gibt es dann immer auch ein Tagesgeschenk. Der Zettel darf trotzdem nicht leer oder gar nicht da sein.
+  const nur = (n) => p.evaluate((n) => {
+    window.__sammeln.sammelUhr.now = null; const s = window.__save(); s.tutDone = false; s.fest.key = 'advent-2026'; s.fest.n = n;
+    const m = window.__game.scene.getScene('Menu'); m.scene.restart({ quiet: true });
+  }, n);
+  await nur({}); await p.waitForTimeout(900);
+  k = await Z.knopf();
+  check(!!k && k.zahl === 0 && !k.fertig, 'Nur ein Fest: Den Knopf gibt es, ohne Zahl und ohne Haken', k);
+  await shot('34_nur_fest_knopf');
+  h = await Z.auf();
+  check(h.open && h.zeilen.length === 0 && h.fest?.bild === 'advent' && h.texts.includes(await ht('Viel Spaß beim Fest!')), 'Dahinter steht das Fest, kein „0 von 0“', h.texts);
+  await passt('nur ein Fest');
+  await shot('35_nur_fest');
+  await Z.zu();
+  await nur({ ware: 15, kunden: 100, bonus: 24, sterne: 8 }); await p.waitForTimeout(900);
+  k = await Z.knopf();
+  check(!!k && k.fertig, 'Nur ein Fest und alles geschafft: Haken', k);
 }
 
 check(errs.length === 0, 'keine Fehler im Browser', errs.slice(0, 3));

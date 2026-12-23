@@ -231,12 +231,13 @@ await run('mitternacht', async () => {
   const now = um(2027, 1, 6, 23, 50);
   await auf(now, town(now));
   let h = await Z.auf();
-  check(h.zeilen.some((x) => x.id === 'fest'), 'Letzter Festtag: Das Fest steht auf dem Zettel');
+  // Das Fest steht seit den zwölf Ideen unter „Für mehrere Tage“, nicht mehr bei den Zeilen des Tages.
+  check(!!h.fest && h.hits.some((x) => x.id === 'fest'), 'Letzter Festtag: Das Fest steht auf dem Zettel', h.hits);
   await p.evaluate(() => { window.__shift = 15 * 60000; });
   await Z.los('fest');
   await bis(ZETTEL);
   h = await Z.stand();
-  check(h.open && !h.zeilen.some((x) => x.id === 'fest') && !(await p.evaluate(() => window.__fest.panel.open)), 'Nach Mitternacht getippt: Der Zettel kommt ohne das Fest wieder', [h.open, h.zeilen.map((x) => x.id)]);
+  check(h.open && !h.fest && !h.hits.some((x) => x.id === 'fest') && !(await p.evaluate(() => window.__fest.panel.open)), 'Nach Mitternacht getippt: Der Zettel kommt ohne das Fest wieder', [h.open, h.hits.map((x) => x.id)]);
   await shot('mitternacht');
   if (h.open) await Z.zu();
   await bis(`!${ZETTEL}`);

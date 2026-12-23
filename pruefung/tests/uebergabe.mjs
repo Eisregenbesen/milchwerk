@@ -29,8 +29,7 @@ const KEY = 'milchwerk-save-v2';
 const shot = (n) => p.screenshot({ path: `/tmp/t/${tag}_${n}.png` });
 const T = {
   shift: { de: '^Schicht starten$', en: '^Start shift$', es: '^Empezar turno$', ru: '^Начать смену$' }[L],
-  weiter: { de: '^Weiter$', en: '^Continue$', es: '^Continuar$', ru: '^Дальше$' }[L],
-  quarter: { de: 'Viertel-Ziel', en: 'quarter goal', es: 'meta del barrio', ru: 'цель квартала' }[L],
+  stadt: { de: '^In die Stadt$', en: '^To the town$', es: '^A la ciudad$', ru: '^В город$' }[L],
   back: { de: '^Zurück$', en: '^Back$', es: '^Volver$', ru: '^Назад$' }[L],
   jacki: { de: 'Jacki meint:', en: 'Jacki says:', es: 'Jacki dice:', ru: 'Джеки советует:' }[L],
   farm: { de: 'Hofladen', en: 'farm shop', es: 'granja', ru: 'ферме' }[L],
@@ -107,8 +106,10 @@ await nachFeier(p);
 await p.waitForTimeout(1800);
 let s = await sv();
 check(s.miles.includes('hof-sterne') && s.story.handover === 0, 'Der Hofladen ist geschafft, die Übergabe hat noch nicht begonnen', { stars: s.stars, hand: s.story.handover });
-await press('Shop', T.weiter);
-await press('Shop', T.quarter);
+// Der grüne Knopf der Glückwunschtafel führt geradewegs auf die Karte (Idee 8 aus der Durchsicht nach 0.99.5), auch am Rand getippt.
+const inStadt = await btn('Shop', T.stadt);
+check(!!inStadt, 'Die Glückwunschtafel hat den Knopf „In die Stadt“');
+await tap({ x: inStadt.x + 140, y: inStadt.y - 22 });
 await mapReady();
 s = await sv();
 const stadt0 = s.stadt;

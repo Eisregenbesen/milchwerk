@@ -111,6 +111,15 @@ if (teil.includes('a')) {
     return { x: t.x, y: t.y, text: t.text, drin: r.x > q.x + 16 && r.right < q.right - 16 && r.y > q.y + 16 && r.bottom < q.bottom - 14, r: [r.x, r.y, r.right, r.bottom], q: [q.x, q.y, q.right, q.bottom] };
   });
   check(!!holen && holen.text === await lt('Schon gespielt? Spielstand holen') && holen.drin, 'Wer schon gespielt hat, holt hier seine Sicherung, die Zeile liegt in der Tafel', holen);
+  // Ein ehrlicher Satz (Idee 8 aus der Durchsicht nach 0.99.5): Mit 20 Sternen wird das Hofviertel Bauland, mehr verspricht das Titelbild nicht.
+  const satz = await p.evaluate(() => {
+    const s = window.__game.scene.getScene('Menu'), soll = window.__funde.tr('Mach Omas Hofladen wieder flott.\nMit {0} Sternen bauen wir das Hofviertel auf!', 20);
+    const t = s.children.list.find((o) => o.type === 'Text' && o.text === soll), h = s.children.getByName('spielstand-holen').getBounds(), q = s.children.getByName('titeltafel').getBounds();
+    if (!t) return null;
+    const r = t.getBounds();
+    return { text: t.text, k: t.scaleX, passt: r.x > q.x + 14 && r.right < q.right - 14 && r.bottom <= h.y + 2 };
+  });
+  check(!!satz && /\b20\b/.test(satz.text) && satz.k >= 0.8 && satz.passt, 'Titelbild: „Mit 20 Sternen bauen wir das Hofviertel auf!“ steht lesbar in der Tafel', satz);
   await shot('1_neu');
   if (holen) await tap({ x: holen.x + 40, y: holen.y + 6 }, 900);
   check(await p.evaluate(() => window.__sichern.isOpen()), 'Ein Tipp öffnet die Tafel „Spielstand sichern“');

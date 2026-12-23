@@ -30,6 +30,9 @@ const T = {
   shift: { de: '^Schicht starten$', en: '^Start shift$', es: '^Empezar turno$', ru: '^Начать смену$' }[L],
   next: { de: '^Nächster Tag$', en: '^Next day$', es: '^Día siguiente$', ru: '^Следующий день$' }[L],
   weiter: { de: '^Weiter$', en: '^Continue$', es: '^Continuar$', ru: '^Дальше$' }[L],
+  stadt: { de: '^In die Stadt$', en: '^To the town$', es: '^A la ciudad$', ru: '^В город$' }[L],
+  bleiben: { de: '^Im Laden bleiben$', en: '^Stay in the shop$', es: '^Quedarme en la tienda$', ru: '^Остаться в лавке$' }[L],
+  land: { de: 'Neues Bauland: Hofviertel!', en: 'New building land: Farm quarter!', es: '¡Nuevo suelo edificable: Barrio de la granja!', ru: 'Новая земля для стройки: Фермерский квартал!' }[L],
   spurt: { de: 'Endspurt!', en: 'Final sprint!', es: '¡Recta final!', ru: 'Финишная прямая!' }[L],
   quarter: { de: 'Viertel-Ziel', en: 'quarter goal', es: 'meta del barrio', ru: 'цель квартала' }[L],
 };
@@ -119,7 +122,32 @@ check(s.erfolge.includes('hof30'), 'Erfolg „Vom Hof in die Welt“', s.erfolge
 const done = await texts('Shop', 6000);
 check(done.length > 0 && done.some((t) => /\b20\b/.test(t)), 'Glückwunsch nennt 20 Sterne', done.map((t) => t.slice(0, 80)));
 await shot('3_glueckwunsch');
-await press('Shop', T.weiter);
+// Zuerst steht da, was als Nächstes kommt, dann die Sahne-Punkte, und der grüne Knopf führt in die Stadt (Idee 8 aus der Durchsicht nach 0.99.5).
+const wo = (re) => done.findIndex((t) => re.test(t));
+check(wo(/\b30\b/) >= 0 && done.indexOf(T.land) >= 0 && done.indexOf(T.land) < wo(/\b30\b/) && wo(/\b30\b/) < wo(/\b20\b/), 'Glückwunsch: erst Bauland und 30 Kisten, dann die Sahne-Punkte', done);
+/** Die Tafel „geschafft!“: passt alles hinein, berührt sich nichts, wird keine Schrift zu klein? */
+const tafel = () => p.evaluate(() => {
+  const s = window.__game.scene.getScene('Shop'), W = s.scale.width, H = s.scale.height, w = Math.min(800, W - 24);
+  const t = s.children.list.filter((o) => o.type === 'Text' && o.visible && o.depth === 6002).map((o) => ({ s: o.text, k: o.scaleX, b: o.getBounds() }));
+  const k = s.children.list.filter((o) => o.type === 'Container' && o.depth === 6004).map((o) => ({ x: o.x, y: o.y, w: o.width, h: o.height, farbe: o.list[0].texture?.key ?? '', k: o.list[1].scaleX, text: o.list[1].text }));
+  const boxen = [...t.map((q) => q.b), ...k.map((q) => ({ x: q.x - q.w / 2, right: q.x + q.w / 2, y: q.y - q.h / 2, bottom: q.y + q.h / 2 }))];
+  const stoss = boxen.some((a, i) => boxen.some((b, j) => j > i && a.right - 2 > b.x && b.right - 2 > a.x && a.bottom - 2 > b.y && b.bottom - 2 > a.y));
+  return { k, zuKlein: t.filter((q) => q.k < 0.8).map((q) => q.s), stoss, raus: boxen.filter((b) => b.x < W / 2 - w / 2 + 12 || b.right > W / 2 + w / 2 - 12 || b.y < 0 || b.bottom > H - 10).length };
+});
+let tf = await tafel();
+const gut = (x) => !x.stoss && !x.raus && !x.zuKlein.length && x.k.every((q) => q.k >= 0.8);
+check(gut(tf), 'Die Tafel hat Platz für alles, nichts ist zu klein', tf);
+const [kb, ks] = [tf.k.find((q) => new RegExp(T.bleiben).test(q.text)), tf.k.find((q) => new RegExp(T.stadt).test(q.text))];
+check(!!kb && !!ks && /43a047/.test(ks.farbe) && !/43a047/.test(kb.farbe) && !done.some((t) => new RegExp(T.weiter).test(t)), 'Grün ist „In die Stadt“, leiser daneben „Im Laden bleiben“', tf.k);
+await tap({ x: kb.x - kb.w / 2 + 8, y: kb.y + kb.h / 2 - 6 });
+check(!(await texts('Shop', 6000)).length && (await active()).includes('Shop'), 'Ein Tipp an den Rand von „Im Laden bleiben“ schließt nur die Tafel');
+// Beim letzten Markt führt derselbe Weg zum Bauplan für das Milchwerk.
+await p.evaluate(() => { const s = window.__save(); s.mode = 'bahnhof'; window.__game.scene.getScene('Shop').showDone(); s.mode = 'hof'; });
+const letzt = await texts('Shop', 6000);
+tf = await tafel();
+check(gut(tf) && letzt.some((t) => /Milchwerk|Мильхверк/.test(t)) && tf.k.length === 2 && (await btn('Shop', T.stadt)), 'Letzter Markt: Die Tafel nennt den Bauplan für das Milchwerk und hat dieselben zwei Knöpfe', letzt);
+await shot('3_letzter');
+await press('Shop', T.bleiben);
 check(!!(await btn('Shop', T.quarter)), 'Danach führt ein Knopf zum Viertel-Ziel auf der Karte');
 check(!!(await btn('Shop', T.next)), 'Weiterspielen im Hofladen geht („Nächster Tag“)');
 await press('Shop', T.quarter);
