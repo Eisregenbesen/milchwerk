@@ -166,9 +166,19 @@ hoch = await tipp('tab:' + reiter[0]);
 check(!!hoch, 'Laden, gedreht: Reiter gehen', hoch ? await anteil(hoch, 'bg_shop') : '');
 await pruefe('Laden, gedreht, Reiter', 'Shop', SHOP);
 await dreh(VW, VH, 'Shop', SHOP, 'Laden zurück');
+// Der Browser verliert seine Grafik (Handy im Hintergrund, wenig Speicher): Danach sind auch die Leinwände leer. Der nächste Tipp malt alles neu.
+await merke('bg_shop');
+await ev(`T.nimm('ganz', ['bg_shop']); const c = S.textures.get('bg_shop').getSourceImage(); c.getContext('2d').clearRect(0, 0, c.width, c.height); S.game.renderer.emit('losewebgl', S.game.renderer); S.game.renderer.emit('restorewebgl', S.game.renderer)`);
+await bilder();
+await tipp('tab:' + reiter[1]); await tipp('tab:' + reiter[0]);
+await ev(`T.nimm('wieder', ['bg_shop'])`);
+const wieder = await ev(`return T.vergleich('ganz', 'wieder')`);
+check(!(await blieb('bg_shop')) && !wieder.keys && wieder.leinwand[0] === 0 && wieder.karte[0] === 0, 'Laden nach dem Verlust der Grafik: ein Tipp, und das Bild ist wieder ganz', wieder);
 // Verlassen und wiederkommen
 const stats = await ev('return JSON.parse(JSON.stringify(S.stats))');
+await ev(`T.beimGehen = null; S.events.once('shutdown', () => { T.beimGehen = window.__game.textures.exists('bg_shop'); })`);
 await geh('Menu');
+check(await ev('return T.beimGehen === false'), 'Laden verlassen: der Hintergrund ist schon weg, bevor sich der nächste Ort aufbaut');
 check(await ev(`return !S.textures.exists('bg_shop') && !S.textures.exists('laden_bretter')`), 'Laden verlassen: der Speicher ist frei');
 await geh('Shop', { visit: true });
 await pruefe('Laden, wiedergekommen', 'Shop', SHOP);

@@ -183,6 +183,13 @@ if (r.heim) check(r.heim.da === 4, 'Kundschaft geht heim: Ihre Bilder und die T�
 
 // Danach läuft der Tag weiter, ohne Fehler.
 await p.waitForFunction((n) => window.__tempo.replay > n + 50 && window.__game.scene.getScene('Game').running, r.bilder, { timeout: 60000 });
+// Feierabend beim Vorspulen, mitten in den Schritten eines Bilds: Die Uhr bleibt wie im normalen Tempo auf der letzten Viertelstunde stehen.
+const abend = await p.evaluate(() => {
+  const g = window.__game, s = g.scene.getScene('Game'), dt = 1 / 60;
+  g.loop.sleep(); s.setSpeed(3); s.deliveryIn = 99; s.timeLeft = 1.5 * dt; s.drawHud(); const vor = s.timeText.text;
+  s.update(g.loop.time, 1000 * dt); const out = { vor, nach: s.timeText.text, ende: s.ended, rest: s.timeLeft }; g.loop.wake(); return out;
+});
+check(abend.ende && abend.rest < 0 && abend.nach === abend.vor, 'Feierabend beim Vorspulen: Die Uhr springt nicht mehr weiter', abend);
 await b.close();
 console.log('errors', errs);
 console.log(fails.length || errs.length ? `FEHLER: ${fails.join(' · ')}` : 'ALLES OK');
