@@ -19,7 +19,7 @@ const page = (o) => p.evaluate((o) => { const r = window.__game.canvas.getBoundi
 const tap = async (o) => { const q = await page(o); await p.mouse.click(q.x, q.y); };
 const M = `window.__game.scene.getScene('Map')`;
 const full = (o) => ({ day: 1, stars: 30, seen: 15, taler: 0, upgrades: { h_leitung: 1 }, stock: {}, eventDay: 0, eventId: '', regular: null, streak: 0, totalEarned: 0, xp: 0, level: 0, newSorts: [], tillAt: Date.now(), ...o });
-const base = (city, o = {}) => ({ v: 3, mode: 'bahnhof', shops: { hof: full(), dorf: full(), markt: full(), bio: full(), gross: full(), feinkost: full() }, stadt: 900000, know: 15, news: 15, miles: [], started: true, sahne: 0, sahneSpent: 0, perks: {}, erfolge: [], tutDone: true, won: false, marktOpen: true, music: 0, sound: 0, lang: L, wishSeen: true, ...full({}), city, ...o });
+const base = (city, o = {}) => ({ v: 3, mode: 'bahnhof', shops: { hof: full(), dorf: full(), markt: full(), bio: full(), gross: full(), feinkost: full() }, stadt: 2400000, know: 15, news: 15, miles: [], started: true, sahne: 0, sahneSpent: 0, perks: {}, erfolge: [], tutDone: true, won: false, marktOpen: true, music: 0, sound: 0, lang: L, wishSeen: true, ...full({}), city, ...o });
 const seed = async (city, o) => { await p.evaluate((s) => { localStorage.clear(); localStorage.setItem('milchwerk-save-v2', JSON.stringify(s)); Storage.prototype.setItem = () => {}; }, base(city, o)); await p.reload(); await bereit(p, 1300); };
 const C = (code) => p.evaluate(`(() => { const c = window.__city; const s = window.__save(); ${code} })()`);
 const active = () => p.evaluate(() => window.__game.scene.getScenes(true).map(s => s.scene.key).filter(k => k !== 'Cursor').join(','));
@@ -83,7 +83,7 @@ let w = await p.evaluate(`${M}.src.werk()`);
 check(!w.built && w.rank === 6 && w.need === 7 && w.parts.length === 7, 'Stand des Werks vor dem letzten Viertel-Ziel', JSON.stringify({ rank: w.rank, need: w.need, parts: w.parts.length }));
 await tapHit('stop', 'werk');
 let t = await cardTexts();
-check(t.some(x => x.includes('2.500') || x.includes('2,500') || x.includes('250') ), 'Karte nennt den Preis', '');
+check(t.some(x => /(^|\D)1[.,\s]500[.,\s]000(\D|$)/.test(x)), 'Karte nennt den Preis', '');
 check(t.filter(x => / 0\/1$/.test(x)).length === 7, 'Sieben Teile, keins angeliefert', t.filter(x => /\/1$/.test(x)).join(' | '));
 check(t.includes(T.bauhof), 'Knopf zum Bauhof', JSON.stringify(t.slice(-4)));
 await shot('1fehlt');

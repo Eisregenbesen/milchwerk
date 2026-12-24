@@ -239,14 +239,14 @@ await closeCard();
 // ---------- 5. Alle Viertel: Stadtschreiber auf Stufe 3, die großen Projekte, ihre Spuren in der Landschaft ----------
 const works9 = { pflaster: 10, wochenmarkt: 9, steg: 9, stadtpark: 9, steinbruecke: 9, buslinie: 9, asphalt: 9, beleuchtung: 9, aussichtsturm: 9 };
 const cityB = { ...cityA, goals: goals(6), shipped: ALL, made: {}, stock: {}, crew: { milchbote: 2, stadtschreiber: 2 }, crewOff: [], works: works9, board: [] };
-const shopsB = { hof: shop({ taler: 3000 }), dorf: shop({ taler: 10000 }), markt: shop({ upgrades: {}, taler: 50000 }), bio: shop({}), gross: shop({}), feinkost: shop({}) };
+const shopsB = { hof: shop({ taler: 3000000 }), dorf: shop({ taler: 10000000 }), markt: shop({ upgrades: {}, taler: 50000 }), bio: shop({}), gross: shop({}), feinkost: shop({}) };
 await seed(v3({ mode: 'bahnhof', stadt: 5000000, taler: 100000, miles: ALL.map((m) => `${m}-sterne`), shops: shopsB, city: cityB }));
 await toMap();
 s = await live();
 let keys = await objKeys();
 let cars = await carKeys();
 const town = await p.evaluate(`(() => { const t = ${M}.t; return { lamps: t.lamps.length, sites: t.sites.map(x => x.id) }; })()`);
-check(s.city.works.steinbruecke === 9 && s.taler.hof === 3000 && s.taler.dorf === 10000 && s.stadt === 5000000, 'Stand mit sieben Märkten: acht Projekte stehen bei neun Raten', JSON.stringify(s.city.works));
+check(s.city.works.steinbruecke === 9 && s.taler.hof === 3000000 && s.taler.dorf === 10000000 && s.stadt === 5000000, 'Stand mit sieben Märkten: acht Projekte stehen bei neun Raten', JSON.stringify(s.city.works));
 check((await ground()) === '1' && keys.filter((k) => k.startsWith('baustelle_')).length === 4 && !keys.includes('deko_laterne') && !cars.some((k) => k.startsWith('bus_')) && cars.length >= 8, 'Vier Baustellen, keine Laterne, kein Bus: Fertig ist erst das Pflaster', JSON.stringify([await ground(), keys.filter((k) => /baustelle/.test(k)), cars]));
 // Stadtschreiber, Stufe 3: führt die Gewinne ab, nur nicht dort, wo gerade gespielt wird, und nicht ohne Filialleitung.
 await hub('helfer');
@@ -254,7 +254,9 @@ ct = await cardTexts();
 check(has(ct, num(250000)) && !!(await btn('helfer', 'stadtschreiber'))?.on, 'Mit der Altstadt gibt es seine Stufe 3 für 250.000 Taler', JSON.stringify(ct.filter((x) => /250/.test(x))));
 await hubTap('helfer', 'stadtschreiber');
 s = await live();
-check(s.city.crew.stadtschreiber === 3 && s.taler.hof === 500 && s.taler.dorf === 1000 && s.stadt === 5000000 - 250000 + 500 + 1800, 'Stufe 3: Er führt gleich ab. Hofladen 500 und Dorfladen 1.800 Taler kommen in der Stadtkasse an', JSON.stringify([s.taler, s.stadt]));
+// Seit 0.99.12 lässt er so viel im Laden, wie dort noch für alles Übrige nötig ist (`restImLaden`). Vom Rest kommt wie immer ein Fünftel an.
+const weg = [3000000 - s.taler.hof, 10000000 - s.taler.dorf];
+check(s.city.crew.stadtschreiber === 3 && weg.every((x) => x > 0) && s.taler.hof > 500 && s.taler.dorf > 1000 && Math.abs(s.stadt - (5000000 - 250000 + (weg[0] + weg[1]) / 5)) <= 2, 'Stufe 3: Er führt gleich ab und lässt den Läden, was sie noch brauchen. Ein Fünftel kommt in der Stadtkasse an', JSON.stringify([s.taler, s.stadt, weg]));
 check(s.taler.markt === 50000 && s.taler.bahnhof === 100000, 'Der Supermarkt ohne Filialleitung und der Markt, in dem gespielt wird, behalten ihre Kasse', JSON.stringify(s.taler));
 ct = await cardTexts();
 check(!(await btn('helfer', 'stadtschreiber')) && has(ct, T.top) && has(ct, T.level(3, 3)), 'Das Brett zeigt die höchste Stufe', JSON.stringify(ct.filter((x) => x.includes(T.top))));
