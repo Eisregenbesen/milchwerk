@@ -63,7 +63,7 @@ for (const [w, h, t] of [[720, 1280, 'p'], [1280, 720, 'l']]) {
   await p.waitForTimeout(500);
   const custs = await p.evaluate(() => window.__galerie.customers());
   check(custs === 36, `${t}: Galerie zeigt 12 Gesichter in 3 Stimmungen`, String(custs));
-  const faceSize = await p.evaluate(() => { const g = window.__game.textures; return [0, 6, 11].map((n) => { const s = g.get('face_' + n).source[0]; return [s.width, s.height]; }); });
+  const faceSize = await p.evaluate(() => { const g = window.__game.textures; return [0, 6, 11].map((n) => { const s = g.get('face_' + n).get(); return [s.width, s.height]; }); });
   check(faceSize.every(([w, h]) => w === 66 && h === 66), `${t}: Kleine Gesichter face_0 bis face_11 sind gezeichnet`, JSON.stringify(faceSize));
   await p.screenshot({ path: `/tmp/t/galerie_${t}_kundschaft.png` });
   const c0 = await p.screenshot();
@@ -89,7 +89,8 @@ for (const [w, h, t] of [[720, 1280, 'p'], [1280, 720, 'l']]) {
 // Titelbild mit der neuen Kuh
 const p = await (await b.newContext({ viewport: { width: 720, height: 1280 } })).newPage();
 await p.goto((process.env.URL || 'file:///home/user/milchwerk/dist-single/index.html') + '?titel');
-await p.waitForTimeout(2000);
+await p.waitForFunction(() => window.__game?.scene.isActive('Menu'), null, { timeout: 30000 }).catch(() => {});
+await p.waitForTimeout(1200);
 // Seit 0.90 steht Jacki als ganze Kuh auf dem Hügel (das Bild der Karte, stehend), nicht mehr nur ihr Kopf im Himmel.
 const cow = await p.evaluate(() => { const s = window.__game.scene.getScene('Menu'); const c = s.children.list.find((o) => o.type === 'Image' && o.name === 'jacki-titel'); return c ? { w: c.displayWidth, h: c.displayHeight, key: c.texture.key } : null; });
 check(!!cow && /^town_jacki_0/.test(cow.key) && Math.abs(cow.w - 112) < 4 && Math.abs(cow.h - 109) < 4, 'Titelbild: Jacki als ganze Kuh auf dem Hügel (112 breit)', JSON.stringify(cow));

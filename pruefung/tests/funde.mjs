@@ -229,6 +229,17 @@ await tap(await hit('fertig'), 600);
 // Jede Ware groß (alle entdeckt): kein Text ragt hinaus
 await F(`f.waren = F.ALLE_IDS.slice();`);
 const allBad = [];
+/** Das Rezept auf der großen Karte (Idee 6 aus der Durchsicht nach 0.99.5): seine Bildchen und Mengen, und ob es einen Text berührt. */
+const rezept = () => p.evaluate((sc) => {
+  const list = window.__game.scene.getScene(sc).children.list;
+  const r = list.find((o) => o.type === 'Container' && o.name.startsWith('rezept:') && o.active);
+  if (!r) return null;
+  const inn = r.list.find((o) => o.type === 'Container');
+  const box = { x: r.x, y: r.y, right: r.x + r.width * r.scaleX, bottom: r.y + r.height * r.scaleY };
+  const stoss = list.filter((o) => o.type === 'Text' && o.visible && o.depth === r.depth).map((o) => o.getBounds()).some((b) => b.right > box.x && b.x < box.right && b.bottom - 2 > box.y && b.y + 2 < box.bottom);
+  return { name: r.name, text: inn.list.filter((o) => o.type === 'Text').map((o) => o.text.replace(/\u00a0/g, ' ')), bilder: inn.list.filter((o) => o.type === 'Image').length, stoss, k: inn.scaleX * r.scaleX };
+}, SC);
+const rezepte = {};
 for (const m of MARKETS) {
   const list = await F(`return F.blattIds('${m}');`);
   await openBook(SC, { tab: 2, seite: 'waren', detail: `waren:${list[0]}` });
@@ -237,12 +248,17 @@ for (const m of MARKETS) {
     const t = await bookTexts(SC);
     const wi = await F(`return F.fdt(F.WISSEN['${list[i]}']);`);
     if (mm.length || !t.includes(wi)) allBad.push([list[i], mm, t.includes(wi)]);
+    const rz = await rezept();
+    if (rz) rezepte[list[i]] = rz;
+    if (list[i] === 'stadt_kaese') await shot('3stadt_rezept');
     await tap(await hit('blaettern:weiter'), 380);
   }
   await tap(await hit('zurueck'), 500);
   await tap(await hit('fertig'), 500);
 }
 check(allBad.length === 0, 'Alle 70 Waren groß: Wissenssatz da, alles passt', allBad.slice(0, 4));
+check(Object.keys(rezepte).sort().join() === 'stadt_eis,stadt_kaese,stadt_proviant' && rezepte.stadt_kaese.text.join(' ') === '2 × ▶ 1 ×' && rezepte.stadt_proviant.bilder === 3, 'Eis, Käse und Proviant zeigen ihr Rezept (Käse: 2 × Rohmilch ▶ 1 × Käse), sonst keine Ware', rezepte);
+check(Object.values(rezepte).every((r) => !r.stoss && r.k >= 0.8), 'Das Rezept berührt keinen Text und bleibt lesbar', rezepte);
 
 // ---------- 1b. Bauhof: eine neue Bäckerei bringt Brot ins Album ----------
 await seed(oldSave());

@@ -62,6 +62,8 @@ const T = {
   boss: { de: 'Ratzenkönig', en: 'The Rat King', es: 'El Rey Ratón', ru: 'Крысиный король' }[L],
   sure: { de: 'Sieg sicher', en: 'Sure win', es: 'Victoria segura', ru: 'Верная победа' }[L],
   strong: { de: 'Zu stark', en: 'Too strong', es: 'Demasiado fuerte', ru: 'Слишком силён' }[L],
+  buffStays: { de: 'Deine Brotzeit bleibt erhalten.', en: 'Your snack break stays with you.', es: 'Tu merienda no se gasta.', ru: 'Твой перекус не пропал.' }[L],
+  buffTip: { de: 'Eine Brotzeit macht die Wache stärker.', en: 'A snack break makes the guard stronger.', es: 'Una merienda hace más fuerte a la guardia.', ru: 'Перекус сделает стражу сильнее.' }[L],
   retreat: { de: 'Rückzug!', en: 'Retreat!', es: '¡Retirada!', ru: 'Отступаем!' }[L],
   bossWin: { de: 'Boss besiegt!', en: 'Boss defeated!', es: '¡Jefe derrotado!', ru: 'Босс побеждён!' }[L],
   autoOn: { de: 'Auto: an', en: 'Auto: on', es: 'Auto: sí', ru: 'Авто: вкл' }[L],
@@ -284,11 +286,34 @@ await setClock('2027-03-06T08:00:00');
 await p.evaluate(`${B}.refresh();`);
 const d1 = await live();
 check(d1.kampf.daily.day === '2027-03-06' && d1.kampf.daily.done === false && d1.kampf.daily.who !== s.kampf.daily.who && (await dailyText()) === T.dailyWait, 'Am nächsten Tag wartet ein anderer Tagesboss', JSON.stringify(d1.kampf.daily));
-await K(`city.kampf.daily.stage = 200;`);
+// Die Brotzeit läuft noch: Nach dem Rückzug bleibt sie, und die Meldung sagt es (Idee 12 aus der Durchsicht nach 0.99.5).
+await K(`city.kampf.daily.stage = 200; city.kampf.buff = { f: 0.35, left: 6 };`);
+const buffText = () => p.evaluate(`${B}.tBuff.text`);
+await p.evaluate(`${B}.refresh();`);
+const buff0 = await buffText();
 await tap(await pos(`${B}.daily.box`)); await p.waitForTimeout(600);
 tx = await texts();
 check(has(tx, T.strong), 'Die Tafel warnt, wenn er zu stark ist');
 await tap(await pos(`${B}.sheetObjs.find(o => o.name === 'dailyGo')`)); await p.waitForTimeout(350);
+// Sobald die Meldung steht, hält die Uhr der Szene an: Sonst ist sie auf langsamen Rechnern schon wieder weg, bevor sie geprüft ist.
+const banner = () => p.waitForFunction(() => { const b = window.__game.scene.getScene('Battle'); if (!b.banner.length) return false; b.time.paused = true; return true; }, null, { timeout: 40000, polling: 50 }).then(() => true, () => false);
+check(await banner(), 'Nach dem Kampf steht die Meldung „Rückzug!“ da');
+tx = await texts();
+check(has(tx, T.retreat) && has(tx, T.buffStays) && !has(tx, T.buffTip), 'Mit laufender Brotzeit: „Deine Brotzeit bleibt erhalten.“', JSON.stringify(tx.slice(-4)));
+check((await live()).kampf.buff?.left === 6 && buff0.includes('6') && (await buffText()) === buff0, 'Die Anzeige „für noch 6 Kämpfe“ springt nicht', `${buff0} -> ${await buffText()}`);
+check((await p.evaluate(`${B}.banner.filter(o => o.type === 'Text').every(t => t.scaleX > 0.8)`)), 'Die Meldung steht in lesbarer Schrift da');
+check(!(await p.evaluate(`!!${B}.foeTag?.scene`)), 'Die Schrift „Neu im Gegner-Album“ liegt nicht über der Meldung');
+await p.waitForTimeout(250);
+await shot('14bossweg');
+await p.evaluate(`${B}.time.paused = false;`);
+await idle(40000);
+// Ohne Brotzeit empfiehlt die Meldung wie bisher eine.
+await K(`city.kampf.buff = null;`);
+await p.evaluate(`${B}.clearBanner(); ${B}.refresh(); ${B}.startDaily();`);
+await banner();
+tx = await texts();
+check(has(tx, T.buffTip) && !has(tx, T.buffStays), 'Ohne Brotzeit empfiehlt die Meldung eine', JSON.stringify(tx.slice(-4)));
+await p.evaluate(`${B}.time.paused = false;`);
 await p.waitForFunction(() => { const b = window.__game.scene.getScene('Battle'); return !b.busy; }, null, { timeout: 40000 }).catch(() => console.log('TAGESBOSS NOT FOUND'));
 await p.waitForTimeout(300);
 s = await live();

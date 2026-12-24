@@ -82,6 +82,8 @@ const MOMENTS = ['tag1', 'kauf', 'helfer', 'sortierer', 'sortierer-greift', 'ord
 const story = { prolog: 'gesehen', later: 0, moments: [...MOMENTS, 'wache'], notes: [], cards: ['k1'], handover: 99 };
 const shop = (o) => ({ day: 20, stars: 30, seen: 15, taler: 5000, upgrades: { h_leitung: 1 }, stock: {}, eventDay: 0, eventId: '', regular: null, streak: 0, totalEarned: 0, xp: 0, level: 0, newSorts: [], tillAt: Date.now(), friends: {}, wishSeen: true, ...o });
 const ids = await p.evaluate(() => window.__schmuck.erfolgeIds);
+/** Bilder von Markise und Schild am Hofladen: rot und Kuhfleck, dann blau und Herz. */
+const NORMAL = 'markise_0:b/schild_0:b', GEPUTZT = 'markise_1:b/schild_1:b';
 /** Stand nach dem Hofladen, im Dorfladen, mit `n` Erfolgen. Ohne Schmuck wie vor 0.60. */
 const oldSave = (n) => ({
   v: 3, mode: 'dorf', shops: { hof: shop({}) }, stadt: 50000, know: 15, news: 15, miles: ['hof-sterne'], started: true, sahne: 5, sahneSpent: 0, perks: {},
@@ -151,7 +153,7 @@ s = await sv();
 check(s.look.hals === 'halstuch' && s.look.markise === 'blau' && s.look.schild === 'herz', 'Halstuch, blaue Markise und Herz angelegt', s.look);
 check((await jackiKeys('Map')).some((k) => k.includes('~stroh~halstuch')), 'Vorschau: Jacki mit Hut und Halstuch', await jackiKeys('Map'));
 const hk = await p.evaluate(() => window.__game.scene.getScene('Map').hofTexture());
-check(hk === 'tb_map_hof~blau~herz', 'Hofladen auf der Karte hat sofort Markise und Schild', hk);
+check(hk === GEPUTZT, 'Hofladen auf der Karte hat sofort Markise und Schild', hk);
 check(!(await outside('Map', 5000)).length, 'Schmuck nach dem Anlegen: Text passt ins Bild', await outside('Map', 5000));
 await shot('4_angelegt');
 // Zurück zu den Erfolgen, kein Punkt mehr
@@ -169,7 +171,7 @@ await shot('5_hofladen');
 // ---------- 3. Neu laden: Schmuck bleibt, auch im Titelbild ----------
 await p.goto(URL0); await bereit(p, 1400);
 await toMap();
-check((await p.evaluate(() => window.__game.scene.getScene('Map').hofTexture())) === 'tb_map_hof~blau~herz', 'nach neuem Laden: Hofladen mit Schmuck');
+check((await p.evaluate(() => window.__game.scene.getScene('Map').hofTexture())) === GEPUTZT, 'nach neuem Laden: Hofladen mit Schmuck');
 s = await sv();
 check(s.look.hut === 'stroh' && s.look.hals === 'halstuch', 'nach neuem Laden: Jacki trägt den Schmuck', s.look);
 await p.evaluate(() => window.__game.scene.getScene('Map').scene.start('Menu'));

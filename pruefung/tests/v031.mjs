@@ -98,10 +98,24 @@ check('Kontrolle: Stadtkasse bekommt nur ihren Teil vom Rest', st.stadt === Math
 check('Kontrolle: Zeile auf dem Bon', (await texts('Shop')).some((t) => t === `−${st.inspectCut}`));
 
 // ---------- 3) Automatisierungsgrad: jeder Kauf bewegt die Zahl ----------
-const auto = () => p.evaluate(() => { const t = []; const walk = (o) => { if (o.type === 'Text') t.push(o.text); if (o.list) o.list.forEach(walk); }; window.__game.scene.getScene('Shop').children.list.forEach(walk); const m = t.map((x) => /(\d+)\s?%\s+·\s+(\d+) \/ (\d+)/.exec(x)).find(Boolean); return m ? { pct: +m[1], done: +m[2], total: +m[3] } : null; });
+// Seit 0.99.11 steht der Grad nur noch im Reiter „Helfer“: links die Prozente, im Balken die Zahl der Käufe.
+const auto = async () => { const t = await texts('Shop'); const n = t.map((x) => /^(\d+) \/ (49)$/.exec(x)).find(Boolean); const g = t.map((x) => /(\d+)\s?%$/.exec(x)).find(Boolean); return n && g ? { pct: +g[1], done: +n[1], total: +n[2] } : null; };
 const tabS = { de: 'Sortierer', en: 'Sorters', es: 'Clasificadores', ru: 'Сортировщики' }[L];
 const tabH = { de: 'Helfer', en: 'Helpers', es: 'Ayudantes', ru: 'Помощники' }[L];
-const price = '\\d (Taler|coins|monedas|тал\\.)';
+// Im Regal kaufen (seit 0.99.11): die Sache antippen, dann den einen Knopf unten, solange er sich drücken lässt.
+const laden = () => p.evaluate(() => { const s = window.__game.scene.getScene('Shop'); const k = s.children.list.find((o) => o.type === 'Container' && o.input && Math.abs(o.x - s.spots.kauf.x) < 3 && Math.abs(o.y - s.spots.kauf.y) < 3); return { an: !!k && k.input.enabled && k.getData('enabled') !== false, spots: { ...s.spots }, wahl: s.wahl }; });
+const kaufe = async (key, nachher) => {
+  const v = await laden();
+  if (v.wahl !== key) { await tap(v.spots[key]); await p.waitForTimeout(250); }
+  for (let guard = 0; guard < 8 && (await laden()).an; guard++) {
+    const d0 = await pctNow();
+    await tap(v.spots.kauf); await p.waitForTimeout(700);
+    const d1 = await pctNow();
+    if (d1 === d0) break;
+    steps++;
+    await nachher(d1);
+  }
+};
 await click(`^${tabH}$`); await shot('helfer0');
 let a = await auto();
 check('Grad: zählt alle Käufe', a && a.total === 49 && a.done === 12 && a.pct === 24, JSON.stringify(a));
@@ -109,36 +123,19 @@ check('Grad: zählt alle Käufe', a && a.total === 49 && a.done === 12 && a.pct 
 let steps = 0, stuck = 0, last = a.pct;
 const pctNow = () => p.evaluate(() => { const up = window.__save().upgrades; const G = ['milch', 'drinks', 'kuehl']; const P = { tempo: 4, arm: 2, mhd: 3, puffer: 3 }; const H = { kasse: 3, molkerei: 1, strom: 1, korb: 2, pfand: 1, dispo: 1 }; let d = 0; for (const g of G) { if (!up['s_' + g]) continue; d++; for (const k in P) d += Math.min(P[k], up[`s_${g}_${k}`] || 0); } d += Math.min(1, up.s_kuehl ? up.s_kuehl_kuehl || 0 : 0); for (const h in H) d += Math.min(H[h], up['h_' + h] || 0); return d; });
 // Helfer: einzeln kaufen und die Anzeige prüfen
-for (let guard = 0; guard < 12; guard++) {
-  const d0 = await pctNow();
-  const pos = await p.evaluate((re) => { const sc = window.__game.scene.getScene('Shop'); const r = new RegExp(re); const c = sc.children.list.filter((o) => o.type === 'Container' && o.input && o.input.enabled && o.list.some((t) => t.type === 'Text' && r.test(t.text))); const lowest = c.sort((x, y) => y.y - x.y)[0]; return lowest ? { x: lowest.x, y: lowest.y } : null; }, price);
-  if (!pos) break;
-  await tap(pos); await p.waitForTimeout(350);
-  const d1 = await pctNow();
-  if (d1 === d0) break;
-  const n = await auto();
-  steps++;
-  if (n.pct <= last) stuck++;
-  last = n.pct;
-}
+for (const h of ['kasse', 'molkerei', 'strom', 'korb', 'pfand', 'dispo']) await kaufe(`h:${h}`, async () => { const n = await auto(); if (n.pct <= last) stuck++; last = n.pct; });
 await shot('helfer1');
 await click(`^${tabS}$`); await shot('sort0');
-const zones = await p.evaluate(() => window.__game.scene.getScene('Shop').children.list.filter((o) => o.type === 'Zone').map((o) => ({ x: o.x, y: o.y })));
-for (const z of zones) {
-  await tap(z); await p.waitForTimeout(400);
-  for (let guard = 0; guard < 16; guard++) {
-    const d0 = await pctNow();
-    const pos = await p.evaluate((re) => { const sc = window.__game.scene.getScene('Shop'); const r = new RegExp(re); const c = sc.children.list.filter((o) => o.type === 'Container' && o.input && o.input.enabled && o.list.some((t) => t.type === 'Text' && r.test(t.text))); return c[0] ? { x: c[0].x, y: c[0].y } : null; }, price);
-    if (!pos) break;
-    await tap(pos); await p.waitForTimeout(350);
-    const d1 = await pctNow();
-    if (d1 === d0) break;
-    steps++;
-    const pct = d1 >= 49 ? 100 : Math.min(99, Math.round(d1 / 49 * 100));
-    if (pct <= last) stuck++;
-    last = pct;
-    if (d1 === 30) await shot('sort1');
-  }
+const zaehl = async (d1) => {
+  const pct = d1 >= 49 ? 100 : Math.min(99, Math.round(d1 / 49 * 100));
+  if (pct <= last) stuck++;
+  last = pct;
+  if (d1 === 30) await shot('sort1');
+};
+for (const g of ['milch', 'drinks', 'kuehl']) {
+  await tap((await laden()).spots[`t:${g}`]); await p.waitForTimeout(400);
+  if ((await laden()).wahl === `t:${g}`) await kaufe(`t:${g}`, zaehl);
+  for (const key of Object.keys((await laden()).spots).filter((k) => k.startsWith('p:'))) await kaufe(key, zaehl);
 }
 await shot('sort2');
 await click(`^${tabH}$`); await shot('helfer2');

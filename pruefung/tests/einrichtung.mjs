@@ -2,8 +2,8 @@
 // 1. Stadt mit allen Vierteln: Hinten in der Bau-Leiste stehen die sieben neuen Stücke mit Bild, Namen und Preis.
 //    Die Jacki-Statue wird gekauft und aufgestellt: Stadtkasse, Einwohner und Stadtchronik zählen sie.
 // 2. Erster Hofladen mit 3 Sternen: noch kein Reiter „Einrichten“, das Tutorial bleibt wie gewohnt.
-// 3. Hofladen mit 12 Sternen: Der Reiter „Einrichten“ pulsiert. Gewohnt ist eingerichtet, die Bauernstube zu haben,
-//    die Blumenwiese gesperrt (ab ★ 20). Tipp auf ein Bild zeigt die große Vorschau. Die Bauernstube wählen kostet nichts
+// 3. Hofladen mit 12 Sternen: Der Reiter „Einrichten“ trägt einen goldenen Punkt. Gewohnt ist eingerichtet, die Bauernstube zu haben,
+//    die Blumenwiese gesperrt (ab ★ 20). Ein Tipp auf ein Bild wählt es aus, der zweite zeigt die große Vorschau. Die Bauernstube wählen kostet nichts
 //    (Looks kosten nur Sterne). Am nächsten Tag: Karo-Wand und drei Pflanzen am Fenster. Zurück zu „Gewohnt“: keine Pflanzen mehr.
 // 4. Alter Stand ohne Einrichtung im Dorfladen (Hofladen geschafft): lädt, alles wie gewohnt, Reiter da, beide Looks gesperrt.
 //   node tests/einrichtung.mjs <port|land> <de|en|es|ru>     Bilder nach /tmp/t (Ei<p|l>_<sprache>_*.png). Endet mit „ALLES OK“.
@@ -54,7 +54,7 @@ const allTexts = (scene) => p.evaluate((sc) => { const out = []; const walk = (o
 const btn = (scene, text) => p.evaluate(([sc, text]) => {
   const s = window.__game.scene.getScene(sc);
   let found = null;
-  const walk = (o, ox, oy) => { if (o.type === 'Container' && o.input && o.list.some((t) => t.type === 'Text' && t.text === text)) found = { x: ox + o.x, y: oy + o.y, on: o.input.enabled && o.getData('enabled') !== false, pulse: s.tweens.getTweensOf(o).length > 0 }; if (o.type === 'Container') o.list.forEach((c) => walk(c, ox + o.x, oy + o.y)); };
+  const walk = (o, ox, oy) => { if (o.type === 'Container' && o.input && o.list.some((t) => t.type === 'Text' && t.text === text)) found = { x: ox + o.x, y: oy + o.y, on: o.input.enabled && o.getData('enabled') !== false, pulse: !!o.getData('hinweis') }; if (o.type === 'Container') o.list.forEach((c) => walk(c, ox + o.x, oy + o.y)); };
   s.children.list.forEach((o) => walk(o, 0, 0));
   return found;
 }, [scene, text]);
@@ -142,7 +142,7 @@ check(!!(await btn('Shop', await tr('Helfer'))), 'die drei gewohnten Reiter sind
 await seed(hofSave({ stars: 12 }));
 await playToShop();
 let tb = await btn('Shop', T.einr);
-check(!!tb && tb.pulse, 'Reiter „Einrichten“ ist da und pulsiert', tb);
+check(!!tb && tb.pulse, 'Reiter „Einrichten“ ist da und macht auf sich aufmerksam', tb);
 await shot('3_laden');
 await tap(tb, 900);
 check((await p.evaluate(`${S}.tab`)) === 'einrichten', 'Reiter „Einrichten“ ist offen');
@@ -151,18 +151,22 @@ check(s.laden.seen.includes('hof_stube') && !s.laden.seen.includes('hof_wiese'),
 const tx = await allTexts('Shop');
 const nm = { stube: await tr('Bauernstube'), wiese: await tr('Blumenwiese') };
 check(tx.includes(T.gewohnt) && tx.includes(nm.stube) && tx.includes(nm.wiese), 'Gewohnt, Bauernstube, Blumenwiese', tx.slice(-14));
-check(tx.includes(T.on), 'das Gewohnte ist eingerichtet');
+/** Ein Bild im Regal antippen, danach steht unten sein Knopf. */
+const zeig = async (id) => { if ((await p.evaluate(`${S}.wahl`)) !== `ev:${id}`) await tap(await p.evaluate(`${S}.spots['ev:${id}']`), 300); };
 const buyB = await btn('Shop', T.waehlen);
+check((await p.evaluate(`${S}.wahl`)) === 'ev:hof_stube' && !!buyB && buyB.on, 'Bauernstube ist vorausgewählt: Knopf „Wählen“ (kein Preis)', buyB);
+await zeig('gewohnt');
+check((await allTexts('Shop')).includes(T.on) && !(await btn('Shop', T.waehlen)), 'das Gewohnte ist eingerichtet');
+await zeig('hof_wiese');
 const lockB = await btn('Shop', await tr('ab ★ {0}', 20));
-const spotStube = await p.evaluate(`${S}.spots['e:hof_stube']`);
-check(!!buyB && buyB.on && Math.abs(buyB.y - spotStube.y) < 4, 'Bauernstube: Knopf „Wählen“ (kein Preis)', [buyB, spotStube]);
+check((await p.evaluate(`${S}.previewOpen`)) === '', 'der erste Tipp wählt nur aus');
 check(!tx.includes(await tr('{0} Taler', 400)), 'kein Taler-Preis im Reiter');
 check(!!lockB && !lockB.on, 'Blumenwiese: „ab ★ 20“, nicht zu drücken', lockB);
 check(!(await outside('Shop')).length, 'Einrichten: Text passt ins Bild', await outside('Shop'));
 await shot('4_einrichten');
 // Große Vorschau
 await tap(await p.evaluate(`${S}.spots['ev:hof_wiese']`), 600);
-check((await p.evaluate(`${S}.previewOpen`)) === 'hof_wiese', 'Tipp aufs Bild: große Vorschau der Blumenwiese, auch wenn sie gesperrt ist');
+check((await p.evaluate(`${S}.previewOpen`)) === 'hof_wiese', 'Zweiter Tipp aufs Bild: große Vorschau der Blumenwiese, auch wenn sie gesperrt ist');
 check(!(await outside('Shop')).length, 'Vorschau: Text passt ins Bild', await outside('Shop'));
 await shot('5_vorschau');
 await tap({ x: 40, y: 40 }, 500);
@@ -170,13 +174,15 @@ check((await p.evaluate(`${S}.previewOpen`)) === '', 'ein Tipp schließt die Vor
 check((await sv()).laden.owned.length === 0, 'dabei wird nichts gewählt');
 // Wählen
 const t0 = (await sv()).taler;
+await zeig('hof_stube');
 await tap(buyB, 900);
 s = await sv();
 check(s.taler === t0 && s.laden.owned.join() === 'hof_stube' && s.laden.on.hof === 'hof_stube', 'Bauernstube gewählt und eingerichtet, die Ladenkasse bleibt gleich', { taler: [t0, s.taler], laden: s.laden });
 check((await stored()).laden.on.hof === 'hof_stube', 'gespeichert');
 check((await p.evaluate(`${S}.flash`)) === '' || (await allTexts('Shop')).includes(await tr('Eingerichtet: {0}', nm.stube)), 'Tafel oben: „Eingerichtet: Bauernstube“');
-const tx2 = await allTexts('Shop');
-check(tx2.includes(T.on) && tx2.includes(T.waehlen), 'Bauernstube eingerichtet, Gewohnt lässt sich wieder wählen');
+const an = (await allTexts('Shop')).includes(T.on);
+await zeig('gewohnt');
+check(an && !!(await btn('Shop', T.waehlen)), 'Bauernstube eingerichtet, Gewohnt lässt sich wieder wählen');
 await shot('6_gewaehlt');
 // Nächster Tag: der Laden sieht anders aus
 await tap(await btn('Shop', await tr('Nächster Tag')), 300);
@@ -193,6 +199,7 @@ await shot('7_spieltag');
 await p.evaluate(() => { window.__game.scene.getScene('Game').timeLeft = 0.01; });
 await shopReady(); await p.waitForTimeout(1500);
 if ((await p.evaluate(`${S}.tab`)) !== 'einrichten') await tap(await btn('Shop', T.einr), 900);
+await zeig('gewohnt');
 await tap(await btn('Shop', T.waehlen), 900);
 s = await sv();
 check(!s.laden.on.hof && s.laden.owned.join() === 'hof_stube' && s.taler >= t0, 'wieder „Gewohnt“: kostet nichts, die Bauernstube bleibt frei', s.laden);
@@ -214,9 +221,12 @@ check(g.wall === 'streifen' && g.plants === 0, 'Spieltag wie gewohnt: Streifen, 
   check(s.laden && s.laden.owned.length === 0 && Object.keys(s.laden.on).length === 0, 'alter Stand: nichts eingerichtet', s.laden);
   await playToShop();
   tb = await btn('Shop', T.einr);
-  check(!!tb && !tb.pulse, 'Hofladen geschafft: Reiter „Einrichten“ ist da, ohne zu pulsieren', tb);
+  check(!!tb && !tb.pulse, 'Hofladen geschafft: Reiter „Einrichten“ ist da, ohne Punkt', tb);
   await tap(tb, 900);
+  const looks = await p.evaluate(`Object.keys(${S}.spots).filter((k) => k.startsWith('ev:') && k !== 'ev:gewohnt').map((k) => k.slice(3))`);
+  await zeig(looks[0]);
   const l1 = await btn('Shop', await tr('ab ★ {0}', 15));
+  await zeig(looks[1]);
   const l2 = await btn('Shop', await tr('ab ★ {0}', 30));
   check(!!l1 && !l1.on && !!l2 && !l2.on, 'Dorfladen: Looks ab 15 und 30 Sternen, noch gesperrt', [l1, l2]);
   check(!(await outside('Shop')).length, 'Einrichten im Dorfladen: Text passt ins Bild', await outside('Shop'));

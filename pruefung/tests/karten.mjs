@@ -124,6 +124,30 @@ const bisAbend = async () => {
   await p.waitForTimeout(900);
 };
 const name = (id) => p.evaluate((id) => window.__karten.name(id), id);
+/** Wie breit der blaue Lieferbalken gemalt wird, wenn der Wagen noch so viele Sekunden braucht. */
+const balken = (rest) => p.evaluate((rest) => {
+  const s = window.__game.scene.getScene('Game'), g = s.hud, war = s.deliveryIn;
+  let farbe = 0, breit = null;
+  g.fillStyle = function (c, ...a) { farbe = c; return Object.getPrototypeOf(this).fillStyle.call(this, c, ...a); };
+  g.fillRoundedRect = function (x, y, w, ...a) { if (farbe === 0x4a90d9) breit = w; return Object.getPrototypeOf(this).fillRoundedRect.call(this, x, y, w, ...a); };
+  s.deliveryIn = rest;
+  s.drawHud();
+  delete g.fillStyle; delete g.fillRoundedRect;
+  s.deliveryIn = war;
+  return breit;
+}, rest);
+/** Lieferverzug: Der Balken wächst vom ersten Augenblick an gleichmäßig, bis der Wagen nach 15 Sekunden da ist, auch nach dem Drehen. */
+const balkenLaeuft = async () => {
+  const weg = [];
+  for (const rest of [15, 12, 9, 6, 3, 0]) weg.push(await balken(rest));
+  const schritt = weg.slice(1).map((x, i) => x - weg[i]);
+  check(schritt.every((x) => x > 20 && Math.abs(x - schritt[0]) < 0.5), 'Lieferverzug: Der Lieferbalken läuft gleichmäßig über alle 15 Sekunden', weg);
+  await p.evaluate(() => { window.__game.scene.getScene('Game').deliveryIn = 7; });
+  await drehen(true);
+  const da = await waitFor(async () => { const x = await G(); return x.event ? x : null; }, 6000) ?? await G();
+  check(da.spaet && da.wagen > 3 && da.wagen <= 7 && Math.abs((await balken(9)) - weg[2]) < 0.5, 'Gedreht mitten im Verzug läuft er da weiter, wo er war', { da, b: await balken(9), weg });
+  await drehen(false);
+};
 
 await p.goto(URL0);
 if (teil.includes('a')) {
@@ -162,7 +186,7 @@ if (teil.includes('a')) {
   const s1 = await sv();
   check(g.event === wahl && !g.event2 && g.karte === wahl && s1.eventId === wahl && s1.eventDay === 6 && g.geld > 1, 'Die gewählte Karte gilt für den Tag', { g, wahl });
   check(!!g.schild && g.schild.includes(await name(wahl)), 'Das Schild im Fenster nennt sie', g.schild);
-  check(g.talk === 'ereignis' && g.text.includes(await name(wahl)), 'Jacki spricht über die erste Karte', g);
+  check(g.talk === 'ereignis' && g.text.includes(await name(wahl)) && !/\d/.test(g.text), 'Jacki spricht über die erste Karte und wiederholt nicht, was darauf steht', g);
   await waitFor(() => p.evaluate(() => { const s = window.__game.scene.getScene('Game'); return s.eventText?.visible && !s.children.list.some((o) => /^karte_/.test(o.name)); }), 4000);
   check(await p.evaluate(() => { const s = window.__game.scene.getScene('Game'); return s.eventText.visible && !s.children.list.some((o) => /^karte_/.test(o.name)); }), 'Die Karte ist ans Schild geflogen, der Tisch ist leer');
   await shot('3_schild');
@@ -215,15 +239,16 @@ if (teil.includes('b')) {
   await shot('6_doppelschild');
 
   // Jede Karte wirkt: Der Stand von früher bestimmt, welche daliegt.
-  for (const id of ['verzug', 'strom', 'hitze', 'verzug+strom']) {
+  for (const id of ['verzug', 'strom', 'hitze', 'verzug+strom', 'hitze+verzug']) {
     await spiel(markt({ eventDay: 16, eventId: id }));
     t = await zumTisch();
     check(!!t && t.find((k) => k.id === id)?.an, `Ein Spielstand mit „${id}“ von heute: Die Karte liegt da und ist gewählt`, t);
-    if (id === 'verzug+strom') await passt('Zwei lange Haken');
+    if (id.includes('+')) await passt(`Zwei lange Haken (${id})`);
     await start();
     g = await G();
-    const soll = { verzug: g.spaet && g.wagen > 3 && g.aus === null, strom: !g.spaet && g.aus >= 25, hitze: !g.spaet && g.aus === null && g.geld === 1.25, 'verzug+strom': g.spaet && g.aus >= 25 && g.geld === 1.55 }[id];
+    const soll = { verzug: g.spaet && g.wagen > 3 && g.aus === null, strom: !g.spaet && g.aus >= 25, hitze: !g.spaet && g.aus === null && g.geld === 1.25, 'verzug+strom': g.spaet && g.aus >= 25 && g.geld === 1.55, 'hitze+verzug': g.spaet && g.aus === null && g.geld === 1.5 }[id];
     check(soll, `„${id}“ wirkt`, g);
+    if (id === 'verzug') await balkenLaeuft();
   }
   await spiel(markt({ eventDay: 16, eventId: 'strom', upgrades: { h_strom: 1 } }));
   t = await zumTisch();

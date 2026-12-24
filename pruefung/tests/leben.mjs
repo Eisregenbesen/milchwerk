@@ -23,13 +23,25 @@ const fails = [];
 const check = (ok, what, info = '') => { console.log(ok ? 'ok    ' : 'FEHLER', what, typeof info === 'string' ? info : JSON.stringify(info)); if (!ok) fails.push(what); };
 p.on('pageerror', (e) => { errs.push(String(e)); console.log('PAGEERROR', (e.stack || '').split('\n').slice(0, 6).join(' | ').slice(0, 900)); });
 p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
-const URL0 = 'file:///home/user/milchwerk/dist-single/index.html';
+const URL0 = process.env.URL || 'file:///home/user/milchwerk/dist-single/index.html';
 await p.goto(URL0);
 await p.waitForTimeout(800);
 const KEY = 'milchwerk-save-v2';
 const shot = (n) => p.screenshot({ path: `/tmp/t/${tag}_${n}.png` });
 const page = (o) => p.evaluate((o) => { const r = window.__game.canvas.getBoundingClientRect(); const k = r.width / window.__game.scale.width; return { x: r.left + o.x * k, y: r.top + o.y * k }; }, o);
 const tap = async (o, ms = 450) => { const q = await page(o); await p.mouse.click(q.x, q.y); await p.waitForTimeout(ms); };
+/** Wartet, bis kein Schild über der Stelle liegt (Schilder gehen beim Tippen vor), und gibt sie zurück. */
+const unbedeckt = async (wo) => {
+  let o;
+  for (let i = 0; i < 40; i++) {
+    o = await wo();
+    const zu = await p.evaluate(`${M}.tags.filter((t) => { const k = t.box.scale; return t.hit && t.box.visible && t.box.alpha >= 0.5 && Math.abs(${o.x} - t.box.x - (t.hit.ox ?? 0) * k) <= t.hit.w * k / 2 && Math.abs(${o.y} - t.box.y - t.hit.oy * k) <= t.hit.h * k / 2; }).map((t) => t.kind + ' ' + t.id)`);
+    if (!zu.length) return o;
+    if (i === 39) console.log('liegt unter', zu);
+    await p.waitForTimeout(250);
+  }
+  return o;
+};
 const seed = (s, url = URL0) => laden(p, KEY, s, { url, ms: 1400 });
 const waitFor = async (fn, ms = 5000) => { const t0 = Date.now(); let v; while (Date.now() - t0 < ms) { v = await fn(); if (v) return v; await p.waitForTimeout(150); } return v; };
 const lt = (de, ...a) => p.evaluate(([de, a]) => window.__leben.lt(de, ...a), [de, a]);
@@ -106,7 +118,7 @@ let pr = await probe();
 check(pr.on && pr.tiere.length === 0, 'Leben ist an, noch keine Tiere', { on: pr.on, n: pr.tiere.length });
 const faces = pr.kunden.map((k) => k.face).sort((a, b) => a - b);
 check(JSON.stringify(faces) === '[0,1,3,4,5,6,8,10,11]', 'genau die bekannten Leute aus dem Album spazieren durch die Stadt', faces);
-check(pr.kunden.every((k) => /^town_kunde\d+_[01]$/.test(k.key)), 'mit eigenen Figuren', pr.kunden.map((k) => k.key));
+check(pr.kunden.every((k) => new RegExp(`^kunde${k.face}_[0-2]_\\d+$`).test(k.key)), 'mit eigenen Figuren', pr.kunden.map((k) => k.key));
 const wer = (await leben()).wer;
 const named = pr.kunden.filter((k) => k.wish !== null);
 check(named.length >= 1 && named.every((k) => wer[String(k.wish)] === k.face), 'manche Wünsche hat jemand aus dem Album (fest gespeichert)', { wer, named: named.map((k) => [k.face, k.wish]) });
@@ -123,7 +135,7 @@ await p.evaluate(`(() => { const m = ${M}; const w = m.walkers.find((x) => x.kun
 await p.waitForTimeout(400);
 pr = await probe();
 check(pr.kunden.filter((k) => k.wish !== null).every((k) => k.alpha > 0.5) && pr.kunden.filter((k) => k.wish === null).every((k) => k.alpha < 0.05), 'Viertel-Ansicht: nur wer einen Wunsch hat, ist zu sehen', pr.kunden.map((k) => [k.face, k.wish, k.alpha]));
-// Tipp auf die Person mit Wunsch (echter Tipp ins Bild)
+// Tipp auf die Person mit Wunsch (echter Tipp ins Bild). Wer wartet, steht nie unter dem Schild eines Markts.
 const k0 = named[0];
 await p.evaluate(`(() => { const m = ${M}; const w = m.walkers.find((x) => x.kunde === ${k0.face}); m.setView(w.fx, w.fy - 40, 1.2); })()`);
 await p.waitForTimeout(400);
@@ -133,8 +145,7 @@ let kp = (await probe()).kunden.find((k) => k.face === k0.face);
 // Wer geht, ist bis zum Tipp einen Schritt weiter, wenn der Rechner langsam ist: bis zu vier Versuche, jedes Mal an der neuen Stelle.
 let say = null;
 for (let versuch = 0; versuch < 4 && !say; versuch++) {
-  kp = (await probe()).kunden.find((k) => k.face === k0.face);
-  await tap({ x: kp.x, y: kp.y - 14 }, 350);
+  await tap(await unbedeckt(async () => { kp = (await probe()).kunden.find((k) => k.face === k0.face); return { x: kp.x, y: kp.y - 14 }; }), 350);
   say = await waitFor(async () => (await probe()).say, 1200);
 }
 const wish = await p.evaluate(`window.__town.city.city.wishes.find((w) => w.id === ${k0.wish})`);
@@ -152,8 +163,8 @@ await shot('1_wunsch');
 // Am Auftragsbrett: die eigene Figur
 await p.evaluate(`(() => { const m = ${M}; m.leben.sayBox.until = 0; m.openHub('wuensche', false); })()`);
 await p.waitForTimeout(500);
-const rows = await p.evaluate(`${M}.children.list.flatMap((o) => o.list ? o.list : [o]).flatMap((o) => o.list ? o.list : [o]).filter((o) => o.type === 'Image' && /^town_(kunde|ped|gast)/.test(o.texture.key)).map((o) => o.texture.key)`);
-check(named.every((k) => rows.includes(`town_kunde${k.face}_0`)), 'Auftragsbrett „Wünsche“: Wünsche mit Namen zeigen die eigene Figur', rows);
+const rows = await p.evaluate(`${M}.children.list.flatMap((o) => o.list ? o.list : [o]).flatMap((o) => o.list ? o.list : [o]).filter((o) => o.type === 'Image' && /^(kunde|ped|gast)\\d+_/.test(o.frame.name)).map((o) => o.frame.name.split('_')[0])`);
+check(named.every((k) => rows.includes(`kunde${k.face}`)), 'Auftragsbrett „Wünsche“: Wünsche mit Namen zeigen die eigene Figur', rows);
 await shot('2_brett');
 await p.evaluate(`${M}.closeCard?.(false)`);
 await p.waitForTimeout(300);
@@ -203,8 +214,7 @@ await p.waitForTimeout(1200);
 const x1 = (await probe()).tiere.find((t) => t.id === 'igel').wx;
 check(Math.abs(x1 - x0) > 3, 'er läuft herum', { x0, x1 });
 // Echter Tipp auf den Igel
-ig = (await probe()).tiere.find((t) => t.id === 'igel');
-await tap({ x: ig.x, y: ig.y - 10 }, 30);
+await tap(await unbedeckt(async () => { ig = (await probe()).tiere.find((t) => t.id === 'igel'); return { x: ig.x, y: ig.y - 10 }; }), 30);
 const hop = await p.evaluate(`(() => { const b = ${M}.leben.beasts.find((x) => x.tier.id === 'igel'); return { hop: b.hop, y: b.img.y }; })()`);
 check(hop.hop > 0 || hop.y < 0, 'er hüpft', hop);
 await p.waitForTimeout(250);

@@ -90,7 +90,7 @@ if (what === 'leiter') {
     console.log(`Tag ${d}: Seiten ${pages.length}, stars ${s.stars}, know ${s.know} |`, notes, '|', pages.map(x => x.slice(0, 70)).join(' >> '));
     if (d === 4) await shot('shop');
     // Seit 0.55 ist der Hofladen schon mit 20 Sternen geschafft: Der Glückwunsch kommt mitten in der Leiter, danach geht es im Hofladen weiter.
-    if (await p.evaluate(() => window.__game.scene.getScene('Shop').stats.done)) { await shot('geschafft'); await click('^(Weiter|Continue|Continuar|Дальше)$', 'Shop'); }
+    if (await p.evaluate(() => window.__game.scene.getScene('Shop').stats.done)) { await shot('geschafft'); await click('^(Im Laden bleiben|Stay in the shop|Quedarme en la tienda|Остаться в лавке)$', 'Shop'); }
     await click(T.next, 'Shop'); await p.waitForTimeout(800);
   }
 }
@@ -103,7 +103,7 @@ if (what === 'fertig') {
   await p.waitForTimeout(6000); await shot('game');
   await finish(8, 0); await shot('done');
   let s = await sv(); console.log('stars', s.stars, 'miles', s.miles, 'sahne', s.sahne, 'stadt', s.stadt);
-  await click('^(Weiter|Continue|Continuar|Дальше)$', 'Shop'); await shot('shop');
+  await click('^(Im Laden bleiben|Stay in the shop|Quedarme en la tienda|Остаться в лавке)$', 'Shop'); await shot('shop');
   // Filialleitung einstellen
   await click('^(Helfer|Helpers|Ayudantes|Помощники)$', 'Shop'); await shot('helfer');
   await click('3600 (Taler|coins|monedas|тал)', 'Shop'); await p.waitForTimeout(300); await shot('leitung');

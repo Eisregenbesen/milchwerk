@@ -1,5 +1,6 @@
 // Geldsenken, Teil 2 (0.37, Etappe 5): Stadthelfer und Stadtprojekte am Auftragsbrett, Projekte in der Landschaft,
-// Gewinn abführen am Blatt eines Markts, Baustoffhandel im Bauhof. Dazu der Umzug eines Stands von vor 0.37.
+// Gewinn abführen am Blatt eines Markts, Baustoffhandel im Bauhof. Dazu der Umzug eines Stands von vor 0.37. Am Ende die Teile, die die
+// Helfer im Bauhof für den nächsten Ausbau aufheben.
 // node tests/helfer.mjs <port|land> <de|en|es|ru>   (URL= für einen anderen Build)
 // Die Regeln allein prüft tests/kreis.ts ohne Browser, den Teilekauf am Gebäude tests/ausbau.mjs.
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
@@ -48,8 +49,8 @@ const hub = async (tab) => { await p.evaluate(`${M}.openHub('${tab}', false)`); 
 const hubTap = async (kind, id, wait = 450) => { const k = await btn(kind, id); if (!k) { console.log('BUTTON NOT FOUND', kind, id); return false; } await tap(k); await p.waitForTimeout(wait); return true; };
 const pay = () => p.evaluate(`${M}.payBtn ? { ...${M}.payBtn } : null`);
 // Die Kennung des Bodens endet außerhalb des Sommers auf die Jahreszeit (~f, ~h, ~w). Die wechselt alle drei Tage und zählt hier nicht.
-const ground = () => p.evaluate(`String(window.__game.registry.get('town_ground')).split(':').pop().replace(/~.$/, '')`);
-const objKeys = () => p.evaluate(`${M}.objLayer.list.map(o => (o.texture ? o.texture.key : '')).filter(Boolean)`);
+const ground = () => p.evaluate(`(() => { const z = ${M}.boden.stand; return z.look + (z.stein ? 's' : '') + (z.steg ? 'g' : ''); })()`);
+const objKeys = () => p.evaluate(`[...${M}.bilder.dinge].map(d => d.key)`);
 const carKeys = () => p.evaluate(`${M}.cars.map(c => c.o.texture.key)`);
 const workBox = () => texts(`${M}.workBox ? [${M}.workBox] : []`);
 const T = {
@@ -198,12 +199,12 @@ s = await live();
 check(s.stadt === 12000 && s.city.works.wochenmarkt === 1, 'Erste Rate für den Wochenmarkt: 3.000 Taler', JSON.stringify([s.stadt, s.city.works]));
 await closeCard();
 await toMap();
-const site = await p.evaluate(`(() => { const h = ${M}.hits.find(x => x.kind === 'projekt' && x.id === 'wochenmarkt'); return h ? { x: h.x, fy: h.fy, h: h.h } : null; })()`);
-check(!!site && (await objKeys()).includes('tb_baustelle_1'), 'Am Platz des Wochenmarkts steht eine Baustelle', JSON.stringify(site));
+const site = await p.evaluate(`(() => { const h = ${M}.hits.find(x => x.kind === 'projekt' && x.id === 'wochenmarkt'); return h ? { ...h.at } : null; })()`);
+check(!!site && (await objKeys()).includes('baustelle_1'), 'Am Platz des Wochenmarkts steht eine Baustelle', JSON.stringify(site));
 if (site) {
-  await p.evaluate(`${M}.setView(${site.x}, ${site.fy - 60}, 0.8)`); await p.waitForTimeout(350);
+  await p.evaluate(`${M}.setView(${site.x}, ${site.y}, 0.8)`); await p.waitForTimeout(350);
   await shot('3baustelle');
-  await tap(await p.evaluate(`${M}.toScreen(${site.x}, ${site.fy - 50})`)); await p.waitForTimeout(700);
+  await tap(await p.evaluate(`${M}.toScreen(${site.x}, ${site.y})`)); await p.waitForTimeout(700);
   check((await cardId()) === 'brett' && !!(await btn('projekt', 'wochenmarkt')) && has(await cardTexts(), T.page(1, 2)), 'Ein Tipp auf die Baustelle öffnet am Brett die Seite mit dem Projekt', JSON.stringify(await cardId()));
   await closeCard();
 }
@@ -246,7 +247,7 @@ let keys = await objKeys();
 let cars = await carKeys();
 const town = await p.evaluate(`(() => { const t = ${M}.t; return { lamps: t.lamps.length, sites: t.sites.map(x => x.id) }; })()`);
 check(s.city.works.steinbruecke === 9 && s.taler.hof === 3000 && s.taler.dorf === 10000 && s.stadt === 5000000, 'Stand mit sieben Märkten: acht Projekte stehen bei neun Raten', JSON.stringify(s.city.works));
-check((await ground()) === '1' && keys.filter((k) => k.startsWith('tb_baustelle_')).length === 4 && !keys.includes('tb_laterne_1') && !cars.includes('town_bus') && cars.length >= 8, 'Vier Baustellen, keine Laterne, kein Bus: Fertig ist erst das Pflaster', JSON.stringify([await ground(), keys.filter((k) => /baustelle/.test(k)), cars]));
+check((await ground()) === '1' && keys.filter((k) => k.startsWith('baustelle_')).length === 4 && !keys.includes('deko_laterne') && !cars.some((k) => k.startsWith('bus_')) && cars.length >= 8, 'Vier Baustellen, keine Laterne, kein Bus: Fertig ist erst das Pflaster', JSON.stringify([await ground(), keys.filter((k) => /baustelle/.test(k)), cars]));
 // Stadtschreiber, Stufe 3: führt die Gewinne ab, nur nicht dort, wo gerade gespielt wird, und nicht ohne Filialleitung.
 await hub('helfer');
 ct = await cardTexts();
@@ -284,9 +285,9 @@ await toMap();
 keys = await objKeys();
 cars = await carKeys();
 check((await ground()) === '2sg', 'Die Landschaft zeigt Asphalt, Steinbrücke und Steg', await ground());
-check(town.sites.every((id) => keys.includes(`tb_${id}_1`)) && !keys.some((k) => k.startsWith('tb_baustelle_')), 'Wochenmarkt, Stadtpark, Aussichtsturm und Haltestelle stehen fertig da', JSON.stringify(keys.filter((k) => town.sites.some((id) => k.includes(id)))));
-check(town.lamps >= 10 && keys.filter((k) => k === 'tb_laterne_1').length === town.lamps, 'An der Straße stehen die Laternen', `${keys.filter((k) => k === 'tb_laterne_1').length} von ${town.lamps}`);
-check(cars.filter((k) => k === 'town_bus').length === 2, 'Mit der Buslinie fahren zwei Busse', JSON.stringify(cars));
+check(town.sites.every((id) => keys.includes(`${id}_1`)) && !keys.some((k) => k.startsWith('baustelle_')), 'Wochenmarkt, Stadtpark, Aussichtsturm und Haltestelle stehen fertig da', JSON.stringify(keys.filter((k) => town.sites.some((id) => k.includes(id)))));
+check(town.lamps >= 10 && keys.filter((k) => k === 'deko_laterne').length === town.lamps, 'An der Straße stehen die Laternen', `${keys.filter((k) => k === 'deko_laterne').length} von ${town.lamps}`);
+check(cars.filter((k) => k.startsWith('bus_')).length === 2, 'Mit der Buslinie fahren zwei Busse', JSON.stringify(cars));
 await p.evaluate(`(() => { const s = ${M}; const b = s.t.bridge; s.setView(b.x + 300, b.y + 300, 0.5); })()`); await p.waitForTimeout(600);
 await shot('5fertig');
 await hub('projekte');
@@ -337,6 +338,94 @@ check(tb.length === 28 && tb.every((x) => !x.on), 'Ist das Brett voll, sind alle
 await tap(tb[0]); await p.waitForTimeout(350);
 check((await live()).stadt === 100000, 'Bei vollem Brett wird nichts gekauft');
 await shot('6voll');
+
+// ---------- 7. Teile für den nächsten Ausbau (Idee 3 aus der Durchsicht nach 0.99.5) ----------
+// Bahnhofsküche auf Stufe 9 (Bahnsteig), Käserei auf Stufe 6 (Schaufenster), Bauernhaus auf Stufe 3 (Balken). Die Regeln prüft tests/kreis.ts.
+const HOUSE = { kueche: { de: 'Bahnhofsküche', en: 'Station kitchen', es: 'Cocina de la estación', ru: 'Вокзальная кухня' }[L], kaese: { de: 'Käserei', en: 'Cheese dairy', es: 'Quesería', ru: 'Сыроварня' }[L] };
+const SAVE = { de: 'Teile mit einem Häuschen heben sie für den nächsten Ausbau auf.', en: 'They save parts with a little house for your next upgrade.', es: 'Guardan las piezas con una casita para la próxima mejora.', ru: 'Детали с домиком они берегут для следующего улучшения.' }[L];
+const crates = [[0, 'laternen', 4], [8, 'laternen', 4], [5, 'glas', 3], [10, 'glas', 3], [21, 'holz', 2], [22, 'holz', 1], [40, 'beton', 4]];
+const board = Array(42).fill(null);
+crates.forEach(([i, chain, tier]) => { board[i] = { chain, tier }; });
+await seed(v3({
+  stadt: 5000, miles: ALL.map((m) => `${m}-sterne`), marktOpen: true, shops: Object.fromEntries(ALL.slice(1).map((m) => [m, shop({ upgrades: {} })])), upgrades: {},
+  city: {
+    goals: Array(7).fill(true), shipped: ALL, rankMin: 0, feste: [], made: {}, stock: {}, ruf: { level: 2, xp: 0 }, firstOrders: 3, orders: [], tally: { orders: 5 }, rush: {}, fresh: {}, plots: Array(7).fill([]), dekoBought: 0,
+    built: { bahnhofskueche: 1, kaeserei: 1, bauernhaus: 1 }, board, ramp: {}, plans: ['riesenrad'], progress: {}, yard: { haendler: 1, stapler: 5, schulung: 2 }, yardOff: ['haendler', 'stapler'],
+    town: { placed: [['bauhof', 1], ['bahnhofskueche', 9], ['kaeserei', 6], ['bauernhaus', 3]].map(([id, level], i) => ({ uid: i + 1, id, c: 8 + 3 * i, r: 8, level })), stock: [], uid: 9 },
+  },
+}));
+const yardOpen = async () => { await p.waitForFunction(() => { const s = window.__game.scene.getScene('Bauhof'); return window.__game.scene.isActive('Bauhof') && s.crates.length === 42 && s.crates.some(Boolean); }, null, { timeout: 20000 }).catch(() => console.log('BAUHOF NOT FOUND')); await p.waitForTimeout(300); };
+await p.evaluate(() => window.__game.scene.getScenes(true).find(s => s.scene.key !== 'Cursor').scene.start('Bauhof', { back: 'Map' }));
+await yardOpen();
+// Welche Felder tragen den Anhänger? Gelesen wird das Bild der Kiste, nicht die Regel.
+const tags = () => p.evaluate(`${B}.crates.map((c, i) => (c && c.texture.key.endsWith('_haus') ? i : -1)).filter((i) => i >= 0)`);
+const onBoard = () => p.evaluate(`${B}.src.city.board.map((c) => (c ? c.chain + c.tier : ''))`);
+const cellAt = async (i, dx = 0, dy = 0) => { const q = await p.evaluate(`(() => { const s = ${B}; const c = s.cellPos(${i}); return { x: c.x + ${dx} * s.L.cell, y: c.y + ${dy} * s.L.cell }; })()`); return page(q); };
+const noteText = () => p.evaluate(`${B}.note ? ${B}.note.box.list.filter((o) => o.type === 'Text').map((o) => o.text).join(' | ') : ''`);
+const until = (what) => p.waitForFunction(what, null, { timeout: 8000, polling: 50 }).then(() => true, () => false);
+const drag = async (from, to) => { await p.mouse.move(from.x, from.y); await p.mouse.down(); await p.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 4 }); await p.mouse.move(to.x, to.y, { steps: 4 }); await p.mouse.up(); await p.waitForTimeout(300); };
+check((await tags()).join() === '0,5,21', 'Das Häuschen hängt an je einem Bahnsteig, Schaufenster und Balken, nicht am zweiten gleichen Teil', (await tags()).join());
+await shot('7haus');
+// Antippen, einmal unten links und einmal rechts am Rand der Kiste: Der Zettel nennt Gebäude und Stufe, bewegt wird nichts.
+const before7 = JSON.stringify(await onBoard());
+for (const [i, dx, dy, name, level] of [[0, -0.42, 0.42, HOUSE.kueche, '10'], [5, 0.42, 0.1, HOUSE.kaese, '7']]) {
+  const q = await cellAt(i, dx, dy);
+  await p.mouse.click(q.x, q.y);
+  await until(`!!${B}.note && ${B}.note.box.scaleX === 1 && !${B}.tweens.isTweening(${B}.note.box)`);
+  const t = await noteText();
+  check(t.includes(name) && t.includes(level), `Tipp auf das Teil: Der Zettel sagt, für wen es ist (${name})`, t);
+  const r = await p.evaluate(`(() => { const b = ${B}.note.box.getBounds(); const g = window.__game.scale; return { l: b.left, r: g.width - b.right, t: b.top, b: g.height - b.bottom }; })()`);
+  check(Math.min(r.l, r.r, r.t, r.b) >= 0, 'Der Zettel steht ganz im Bild', JSON.stringify(r));
+  await shot(`7zettel_${level}`);
+}
+check(JSON.stringify(await onBoard()) === before7, 'Antippen bewegt keine Kiste');
+const plain = await cellAt(40);
+await p.mouse.click(plain.x, plain.y); await p.waitForTimeout(200);
+check(await noteText() === '', 'Ein Tipp auf eine gewöhnliche Kiste schließt den Zettel und öffnet keinen');
+// Schnell hintereinander tippen lässt höchstens einen Zettel stehen, er geht von selbst wieder weg.
+const at0 = await cellAt(0), at5 = await cellAt(5);
+for (let k = 0; k < 6; k++) { const q = k % 2 ? at5 : at0; await p.mouse.click(q.x, q.y); }
+const papers = () => p.evaluate(`${B}.children.list.filter((o) => o.type === 'Container' && o.depth === 300).length`);
+check(await papers() === 1, 'Nach sechs schnellen Tipps steht genau ein Zettel da', String(await papers()));
+check(await until(`!${B}.note`) && await papers() === 0, 'Der Zettel geht von selbst weg');
+// Ziehen: In der Hand steht unten, wofür das Teil ist. Danach hängt das Häuschen am Bahnsteig, den der Ausbau nehmen würde.
+await p.mouse.move(at0.x, at0.y); await p.mouse.down(); const at30 = await cellAt(30); await p.mouse.move(at30.x, at30.y, { steps: 5 });
+const held = await p.evaluate(`({ hint: ${B}.hint.text, tex: ${B}.crates[0].texture.key })`);
+await p.mouse.up(); await p.waitForTimeout(300);
+check(held.hint.includes(HOUSE.kueche) && held.tex.endsWith('_haus'), 'In der Hand behält das Teil sein Häuschen, unten steht, für wen es ist', JSON.stringify(held));
+check((await onBoard())[30] === 'laternen4' && (await tags()).join() === '5,8,21', 'Nach dem Umlegen hängt ein Häuschen an einem der beiden Bahnsteige', (await tags()).join());
+// Zusammenlegen: Der Spieler darf das aufgehobene Schaufenster verbauen. Dann ist das nächste Teil an der Reihe.
+await drag(await cellAt(10), await cellAt(5));
+check((await onBoard())[5] === 'glas4' && (await tags()).join() === '8,21', 'Zusammengelegt: Die neue Kiste trägt kein Häuschen mehr', (await tags()).join());
+// Auf den Bauplan und in den Verkauf: beides geht wie immer.
+const plan7 = await page(await p.evaluate(`(() => { const r = ${B}.planRects[0].rect; return { x: r.centerX, y: r.centerY }; })()`));
+await drag(await cellAt(8), plan7);
+check((await onBoard())[8] === '' && (await tags()).join() === '21,30', 'Das aufgehobene Teil darf auf den Bauplan, der andere Bahnsteig bekommt das Häuschen', (await tags()).join());
+const sell7 = await page(await p.evaluate(`({ x: ${B}.L.sell.x, y: ${B}.L.sell.y })`));
+await drag(await cellAt(21), sell7);
+check((await onBoard())[21] === '' && (await tags()).join() === '30', 'Verkauft: kein Balken, kein Häuschen', (await tags()).join());
+// Drehen: Das Häuschen bleibt an derselben Kiste.
+await p.setViewportSize({ width: VH, height: VW });
+await until(`window.__game.scale.width ${fmt === 'port' ? '>' : '<'} window.__game.scale.height && ${B}.sys.isActive() && ${B}.crates.some(Boolean)`); await p.waitForTimeout(500);
+check((await tags()).join() === '30', 'Nach dem Drehen hängt es an derselben Kiste', (await tags()).join());
+await shot('7gedreht');
+await p.setViewportSize({ width: VW, height: VH });
+await until(`window.__game.scale.width ${fmt === 'port' ? '<' : '>'} window.__game.scale.height && ${B}.sys.isActive() && ${B}.crates.some(Boolean)`); await p.waitForTimeout(500);
+// Der Händler räumt ein volles Brett, während der Bauhof offen ist: Der letzte Bahnsteig bleibt.
+await C(`city.board = city.board.map((x, i) => x || { chain: 'holz', tier: i % 2 ? 4 : 1 }); city.yardOff = ['stapler'];`);
+await until(`window.__save().city.board.filter((x) => !x).length >= 6`);
+await p.waitForTimeout(400);
+check((await onBoard())[30] === 'laternen4' && (await onBoard()).filter((x) => !x).length === 6 && (await tags()).includes(30), 'Der Händler schafft Platz und lässt den Bahnsteig für die Bahnhofsküche liegen', JSON.stringify(await tags()));
+// Die Tafel der Helfer erklärt das Häuschen.
+await click({ de: '^Helfer$', en: '^Helpers$', es: '^Ayudantes$', ru: '^Помощники$' }[L], 'Bauhof');
+const room = await p.evaluate(`(() => {
+  const s = ${B}; const t = s.listObjs.find((o) => o.type === 'Text' && o.text === ${JSON.stringify(SAVE)}); const h = s.listObjs.find((o) => o.type === 'Image' && o.texture.key === 'bh_haus');
+  if (!t || !h) return null;
+  const a = t.getBounds(), b = h.getBounds(), L = s.L.list; const done = s.listObjs.filter((o) => o.type === 'Container' && o.input).map((o) => o.getBounds()).sort((x, y) => y.bottom - x.bottom)[0];
+  return { scale: t.scaleX, left: b.left - L.x, right: L.x + L.w - a.right, below: done.top - Math.max(a.bottom, b.bottom), gap: a.left - b.right };
+})()`);
+check(!!room && room.scale > 0.8 && room.left > 0 && room.right > 0 && room.below > 0 && room.gap >= 0, 'Auf der Tafel der Helfer steht ein Satz mit dem Häuschen, er passt über den Knopf', JSON.stringify(room));
+await shot('7tafel');
 
 const miss = await p.evaluate(`[...window.__i18n.missing]`); const table = await p.evaluate(`window.__i18n.checkTable()`);
 console.log('missing', miss, 'table', table);

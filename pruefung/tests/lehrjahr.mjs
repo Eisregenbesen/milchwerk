@@ -151,13 +151,13 @@ const sh = await p.evaluate(() => {
   const s = window.__game.scene.getScene('Shop');
   const b = window.__story.bubbles().find((x) => x.scene === s);
   const jacki = s.children.list.filter((o) => o.who === 'jacki').length;
-  return { stars: s.stats.stars, jacki, coach: s.coachOn, spots: s.spots, b: b && { text: b.text.text, pages: b.pages.length, target: b.target, skip: b.skipAt() } };
+  return { stars: s.stats.stars, jacki, coach: s.coachOn, wahl: s.wahl, spots: s.spots, b: b && { text: b.text.text, pages: b.pages.length, target: b.target, skip: b.skipAt() } };
 });
 check(sh.stars === 3, 'Erster Tag mit drei Sternen', sh.stars);
 check(sh.jacki >= 1, 'Am Abend jubelt Jacki neben den Sternen', sh.jacki);
 check(sh.coach === 'kauf' && !!sh.b, 'Erster Kauf: Jacki erklärt Sterne', sh.coach);
-const cheapest = sh.spots['u:kombo'];
-check(sh.b && sh.b.target && cheapest && Math.abs(sh.b.target.x - cheapest.x) < 2 && Math.abs(sh.b.target.y - cheapest.y) < 10, 'Finger zeigt auf den günstigsten Ausbau (Flinke Finger)', { target: sh.b && sh.b.target, cheapest });
+const cheapest = sh.wahl === 'u:kombo' && sh.spots.kauf;
+check(sh.b && sh.b.target && cheapest && Math.abs(sh.b.target.x - cheapest.x) < 2 && Math.abs(sh.b.target.y - cheapest.y) < 10, 'Der günstigste Ausbau (Flinke Finger) ist gewählt, der Finger zeigt auf den Kaufknopf', { target: sh.b && sh.b.target, cheapest });
 check(!!(sh.b && sh.b.skip), 'Erster Kauf: Überspringen da');
 check(!(await bubbleOutside()).length, 'Blase im Laden passt ins Bild', await bubbleOutside());
 await shot('4_abend_erster_kauf');
@@ -185,7 +185,7 @@ await p.evaluate(() => window.__game.scene.getScenes(true).find((s) => s.scene.k
 await p.waitForTimeout(1500);
 await press('Game', T.shift);
 await p.waitForTimeout(400);
-const ALL = ['khelfer', 'ereignis', 'doppel', 'angebot', 'eil', 'gross', 'noergler', 'schnapper', 'stamm', 'vor', 'pfand', 'kuehl', 'mittag', 'kontrolle', 'ordnung', 'joghurt'];
+const ALL = ['kh-uhr', 'ereignis', 'doppel', 'angebot', 'eil', 'gross', 'noergler', 'schnapper', 'stamm', 'vor', 'pfand', 'kuehl', 'mittag', 'kontrolle', 'ordnung', 'joghurt'];
 const got = [];
 const force = (id) => p.evaluate((id) => {
   const s = window.__game.scene.getScene('Game');
@@ -224,7 +224,7 @@ while (got.length < ALL.length && rounds++ < 80) {
   g = await G();
   if (!g.active) { check(false, 'Spieltag endete vor allen Momenten', await active()); break; }
   if (!g.talk) {
-    const todo = ALL.find((id) => !got.includes(id) && !['khelfer', 'ereignis', 'doppel', 'angebot'].includes(id));
+    const todo = ALL.find((id) => !got.includes(id) && !['kh-uhr', 'ereignis', 'doppel', 'angebot'].includes(id));
     if (!todo) { await p.waitForTimeout(300); continue; }
     // Damit der Tag nicht vorher endet: Uhr zurückdrehen.
     await p.evaluate(() => { const s = window.__game.scene.getScene('Game'); if (s.timeLeft < 50) s.timeLeft = 80; });
@@ -255,6 +255,13 @@ while (got.length < ALL.length && rounds++ < 80) {
     // Blättern bis zur letzten Seite, dann die Handlung.
     for (let k = 0; k < 4 && g.b && g.b.page < g.b.pages - 1; k++) { await tap(g.b.center, 300); g = await G(); }
     check(g.talk === 'joghurt', 'Joghurtbereiter wartet auf die Handlung', g.talk);
+    await settle();
+    // Auf jeder Milch liegt andere Ware (kommt bei vollen Lieferungen vor): Der Finger zeigt trotzdem auf eine, die man greifen kann.
+    await p.evaluate(() => {
+      const s = window.__game.scene.getScene('Game'), milch = ['vollmilch', 'fettarm'], fremd = s.products.find((q) => !milch.includes(q.id));
+      s.items.filter((i) => i.st === 'pile' && milch.includes(i.product.id)).forEach((m) => s.spawn(fremd, 6, m.x + 20, m.y + 6, m.x + 20, m.y + 6, 0));
+    });
+    await p.waitForTimeout(700);
     await settle();
     g = await G();
     if (g.b && g.b.source) await drag(g.b.source, g.b.target);
@@ -295,7 +302,7 @@ await p.waitForTimeout(400);
 await force('sortierer-greift');
 await p.waitForTimeout(5000);
 check(!(await story()).moments.includes('sortierer-greift'), 'Am Abend erklärt: kein zweites Mal im Spieltag', (await story()).moments);
-await seed(v3({ day, stars: 26, seen: 14, know: 14, news: 14, level: 6, xp: 1900, taler: 500, upgrades: { s_milch: 1 }, eventDay: day, eventId: 'schule', story: { ...STORY(['tag1', 'kauf', 'helfer', ...ALL]), handover: 99 } }));
+await seed(v3({ day, stars: 26, seen: 14, know: 14, news: 14, level: 6, xp: 1900, taler: 500, upgrades: { s_milch: 1 }, eventDay: day, eventId: 'schule', story: { ...STORY(['tag1', 'kauf', 'helfer', 'khelfer', ...ALL]), handover: 99 } }));
 await p.evaluate(() => window.__game.scene.getScenes(true).find((s) => s.scene.key !== 'Cursor').scene.start('Game'));
 await p.waitForTimeout(1500);
 await press('Game', T.shift);
@@ -353,7 +360,7 @@ await p.setViewportSize(VP);
 await p.waitForTimeout(1200);
 
 // ---------- 4. Erster Helfer und erster Sortierer im Laden ----------
-const shopState = () => p.evaluate(() => { const s = window.__game.scene.getScene('Shop'); const b = window.__story.bubbles().find((x) => x.scene === s); return { tab: s.tab, coach: s.coachOn, spots: s.spots, b: b && { target: b.target, text: b.text.text } }; });
+const shopState = () => p.evaluate(() => { const s = window.__game.scene.getScene('Shop'); const b = window.__story.bubbles().find((x) => x.scene === s); return { tab: s.tab, coach: s.coachOn, wahl: s.wahl, spots: s.spots, b: b && { target: b.target, text: b.text.text } }; });
 await seed(v3({ day: 6, stars: 4, seen: 3, know: 3, news: 3, level: 1, xp: 200, taler: 2000, story: STORY(['tag1', 'kauf', 'khelfer']) }));
 await p.evaluate(() => window.__game.scene.getScene('Menu').scene.start('Game'));
 await p.waitForTimeout(1500);
@@ -371,7 +378,7 @@ check(q.coach === 'helfer' && q.b && q.b.target && Math.abs(q.b.target.x - q.spo
 await shot('9_helfer_reiter');
 if (q.b && q.b.target) await tap(q.b.target, 700);
 q = await shopState();
-check(q.tab === 'helfer' && q.b && q.b.target && q.spots['h:kasse'] && Math.abs(q.b.target.y - q.spots['h:kasse'].y) < 10, 'Dann zeigt sie auf die Kassenkraft', q);
+check(q.tab === 'helfer' && q.b && q.b.target && q.wahl === 'h:kasse' && Math.abs(q.b.target.y - q.spots.kauf.y) < 10, 'Dann ist die Kassenkraft gewählt, und sie zeigt auf den Kaufknopf', q);
 await shot('10_helfer_kasse');
 if (q.b && q.b.target) await tap(q.b.target, 900);
 q = await shopState();
@@ -386,7 +393,7 @@ q = await shopState();
 check(q.coach === 'sortierer' && q.b && q.b.target && Math.abs(q.b.target.x - q.spots['tab:sortierer'].x) < 2, 'Am nächsten Abend zeigt Jacki auf den Reiter „Sortierer“', q);
 if (q.b && q.b.target) await tap(q.b.target, 900);
 q = await shopState();
-check(q.tab === 'sortierer' && q.b && q.b.target && q.spots['s:milch'] && Math.abs(q.b.target.y - q.spots['s:milch'].y) < 10, 'Dann zeigt sie auf den Sortierer', q);
+check(q.tab === 'sortierer' && q.b && q.b.target && q.wahl === 't:milch' && Math.abs(q.b.target.y - q.spots.kauf.y) < 10, 'Dann ist der Milch-Sortierer gewählt, und sie zeigt auf den Kaufknopf', q);
 await shot('11_sortierer');
 if (q.b && q.b.target) await tap(q.b.target, 900);
 q = await shopState();

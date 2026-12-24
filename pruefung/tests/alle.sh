@@ -130,6 +130,8 @@ for f in port land; do for l in de en es ru; do TMO=600 run kapitel_${f}_$l node
 TMO=1200 run ersttag node tests/ersttag.mjs
 for f in port land klein; do run ladenbild_$f node tests/ladenbild.mjs $f alle; done
 for f in port land; do run kartenbild_$f node tests/kartenbild.mjs $f; done
+# Karte im schrägen Blick (seit 0.99.8): vergessene Grafik, Bögen, Ausbau, Dächer, Blatt, Verstecke und Kostüme
+for f in port land; do run karte3d_$f node tests/karte3d.mjs $f; done
 # Version 0.60: Schmuck als Belohnung für Erfolge
 for f in port land; do for l in de en es ru; do run schmuck_${f}_$l node tests/schmuck.mjs $f $l; done; done
 run regeln_schmuck bash -c 'npx esbuild tests/schmuck.ts --bundle --platform=node --outfile=/tmp/schmuck.cjs --log-level=error && node /tmp/schmuck.cjs'
@@ -152,6 +154,8 @@ for f in port land; do for l in de en es ru; do run erinnerung_${f}_$l node test
 run regeln_erinnerung bash -c 'npx esbuild tests/erinnerung.ts --bundle --platform=node --outfile=/tmp/erinnerung.cjs --log-level=error && TZ=Europe/Berlin node /tmp/erinnerung.cjs'
 # Mehr Deko und Läden einrichten (seit 0.68)
 for f in port land; do for l in de en es ru; do run einrichtung_${f}_$l node tests/einrichtung.mjs $f $l; done; done
+for f in port land; do for l in de en es ru; do run regal_${f}_$l node tests/regal.mjs $f $l; done; done
+run regal_lang_de node tests/regal.mjs lang de
 run regeln_einrichtung bash -c 'npx esbuild tests/einrichtung.ts --bundle --platform=node --outfile=/tmp/einrichtung.cjs --log-level=error && node /tmp/einrichtung.cjs'
 # Version 0.69: Meisterprüfungen und Tages-Challenge (Ideen 10 und 11)
 for f in port land; do for l in de en es ru; do run meister_${f}_$l node tests/meister.mjs $f $l; done; done
@@ -178,6 +182,9 @@ run regeln_ueberraschung bash -c 'npx esbuild tests/ueberraschung.ts --bundle --
 # Kundschaft geht mit Tüte heim, kleine Helfer zum Antippen
 for f in port land; do for l in de en es ru; do run kundschaft_${f}_$l node tests/kundschaft.mjs $f $l; done; done
 run regeln_kundschaft bash -c 'npx esbuild tests/kundschaft.ts --bundle --platform=node --outfile=/tmp/kundschaft.cjs --log-level=error && node /tmp/kundschaft.cjs'
+# Der Bestellzettel zeigt, was noch fehlt, und beim Antippen leuchtet die passende Ware (Idee 2 aus der Durchsicht nach 0.99.5); „handy“ und ru mit großer Schrift
+for f in port land; do for l in de en es ru; do TMO=600 run bestellzettel_${f}_$l node tests/bestellzettel.mjs $f $l; done; done
+for l in de es ru; do TMO=600 run bestellzettel_handy_$l node tests/bestellzettel.mjs handy $l; done
 # Mehr Klang (Idee 8 nach 0.77): Umgebung auf der Karte, Regler „Umgebung“, zweites Lied je Ort; mit de zusätzlich offline gerechnet
 for f in port land; do for l in de en es ru; do TMO=900 run klang_${f}_$l node tests/klang.mjs $f $l; done; done
 run regeln_klang bash -c 'npx esbuild tests/klang.ts --bundle --platform=node --outfile=/tmp/klang.cjs --log-level=error && node /tmp/klang.cjs'
@@ -225,13 +232,18 @@ run belohnung_port node tests/belohnung.mjs port
 run belohnung_land node tests/belohnung.mjs land
 # Sammeln: Tagesgeschenk, Puzzle mit Jackis Fotos, Lohn für volle Album-Blätter; „handy“ ist ein schmales Handy mit 360 × 780
 for l in de en es ru; do for f in port land handy; do for t in a b; do run sammeln_${f}_${l}_$t node tests/sammeln.mjs $f $l $t; done; done; done
-# Der Zettel „Heute“ (seit 0.99.2): Aussehen und Texte überall (a), Wege und Belohnungen einmal je Sprache (b, c)
+# Der Zettel „Heute“ (seit 0.99.2): Aussehen und Texte überall (a), Wege und Belohnungen einmal je Sprache (b, c), Fest und voller Zettel (d)
 for l in de en es ru; do for f in port land handy; do run zettel_${f}_${l}_a node tests/zettel.mjs $f $l a; done; done
 for t in b c; do run zettel_port_de_$t node tests/zettel.mjs port de $t; run zettel_land_en_$t node tests/zettel.mjs land en $t; run zettel_handy_es_$t node tests/zettel.mjs handy es $t; run zettel_land_ru_$t node tests/zettel.mjs land ru $t; done
+for f in port land handy; do for l in es ru; do run zettel_${f}_${l}_d node tests/zettel.mjs $f $l d; done; done; run zettel_port_de_d node tests/zettel.mjs port de d; run zettel_land_en_d node tests/zettel.mjs land en d
+run regeln_heute bash -c 'npx esbuild tests/heute.ts --bundle --platform=node --outfile=/tmp/heute.cjs --log-level=error && node /tmp/heute.cjs'
 # Neues kommt einzeln (seit 0.99.4): je Morgen eine neue Sache, je Abend eine Erklärung, ruhiges Titelbild am Anfang
 for l in de en es ru; do for t in a b; do run lehrplan_port_${l}_$t node tests/lehrplan.mjs port $l $t; done; done
 run lehrplan_land_en_a node tests/lehrplan.mjs land en a; run lehrplan_land_de_b node tests/lehrplan.mjs land de b; run lehrplan_handy_ru_a node tests/lehrplan.mjs handy ru a; run lehrplan_handy_es_b node tests/lehrplan.mjs handy es b
 run regeln_lehrplan bash -c 'npx esbuild tests/lehrplan.ts --bundle --platform=node --outfile=/tmp/lehrplan.cjs --log-level=error && node /tmp/lehrplan.cjs'
+# Einstieg für neue Spieler (seit 0.99.10): Helfer als Belohnung, Karten erst später, Hinweis „Tippen für weiter“
+for f in port land; do for l in de en es ru; do run einstieg_${f}_$l node tests/einstieg.mjs $f $l; done; done
+for l in de ru; do run einstieg_handy_$l node tests/einstieg.mjs handy $l; done
 # Tageskarten (seit 0.99.5): drei Karten vor der Schicht, eine kommt mit in den Tag
 for l in de en es ru; do for t in a b; do run karten_port_${l}_$t node tests/karten.mjs port $l $t; run karten_land_${l}_$t node tests/karten.mjs land $l $t; done; done
 for l in de ru; do for t in a b; do run karten_handy_${l}_$t node tests/karten.mjs handy $l $t; done; done

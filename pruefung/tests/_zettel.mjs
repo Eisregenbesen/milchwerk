@@ -13,8 +13,8 @@ export const zettel = (p) => {
     return h.knopf.scene && g.scene.isActive(h.knopf.scene) && h.heuteKnopfStand() ? { ...h.knopf } : null;
   });
   const stand = () => p.evaluate(() => JSON.parse(JSON.stringify(window.__heute.state)));
-  /** Was in dieser Zeile stünde, ohne den Zettel zu öffnen. Null, wenn es sie nicht gibt. */
-  const zeile = (id) => p.evaluate((id) => window.__heute.heuteStand().zeilen.find((z) => z.id === id) ?? null, id);
+  /** Was in dieser Zeile stünde, ohne den Zettel zu öffnen. Null, wenn es sie nicht gibt. Das Fest steht bei dem, was mehrere Tage läuft. */
+  const zeile = (id) => p.evaluate((id) => { const h = window.__heute.heuteStand(); return id === 'fest' ? h.fest : h.zeilen.find((z) => z.id === id) ?? null; }, id);
   const hit = async (id) => (await stand()).hits.find((h) => h.id === id) ?? null;
   /** Warum der Zettel zu bleibt: was gerade auf der Karte offen oder beschäftigt ist. */
   const warum = () => p.evaluate(() => {

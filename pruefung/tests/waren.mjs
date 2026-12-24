@@ -163,6 +163,29 @@ await tap(t); await p.waitForTimeout(600);
 ct = await cardTexts();
 check((await cardId()) === 'haus' && ct.some((x) => x.includes(T.milk)), 'Ein Tipp darauf öffnet das Blatt der Eisdiele: Sie wartet auf Rohmilch', JSON.stringify(ct));
 await shot('3eisdiele');
+// Auf dem Blatt steht das Rezept in Bildchen, dazu, was im Stadtlager liegt (Idee 6 aus der Durchsicht nach 0.99.5).
+const rezept = () => p.evaluate(`(() => {
+  const s = ${M}; const sheet = s.card.parts.find((o) => o.type === 'Container');
+  const r = sheet.list.find((o) => o.name && o.name.startsWith('rezept:'));
+  const bb = sheet.getBounds ? { top: sheet.y } : {};
+  const btns = s.hubBtns.filter((b) => b.kind === 'haus').map((b) => b.y);
+  if (!r) return { name: null, top: bb.top, btns, H: s.scale.height };
+  const text = [], bild = [], k = [];
+  r.list.forEach((c) => { if (c.type === 'Container') { k.push(c.scaleX); c.list.forEach((o) => { if (o.type === 'Text') text.push(o.text.replace(/\u00a0/g, ' ')); if (o.type === 'Image') bild.push(o.texture.key); }); } });
+  const b = r.list.filter((c) => c.type === 'Container').map((c) => c.getBounds());
+  return { name: r.name, text, bild, k: Math.min(...k), top: bb.top, btns, H: s.scale.height, frei: b.length < 2 || b[0].right <= b[1].x, drin: b.every((q) => q.x >= sheet.x + r.x && q.right <= sheet.x + r.x + r.width) };
+})()`);
+let rz = await rezept();
+check(rz.name === 'rezept:eis' && JSON.stringify(rz.bild) === '["good_rohmilch","good_eis","good_rohmilch"]' && rz.text.filter((x) => x === '1 ×').length === 2, 'Das Blatt zeigt das Rezept: 1 × Rohmilch wird 1 × Eis', JSON.stringify(rz));
+check(rz.text.includes('!') && rz.text.some((x) => /^0 \S+ 1$/.test(x)) && !rz.text.some((x) => x.includes('✓')), 'Die fehlende Rohmilch trägt ein „!“ und „0 von 1“, auch ohne Farbe zu sehen', JSON.stringify(rz.text));
+check(rz.k >= 0.8 && rz.frei && rz.drin, 'Rezept und Bestand stehen lesbar nebeneinander', JSON.stringify(rz));
+check(rz.top >= 0 && rz.btns.every((y) => y < rz.H - 30), 'Das höhere Blatt passt ganz ins Bild', JSON.stringify([rz.top, rz.btns, rz.H]));
+// Nach einer Pause wechseln Speicher und Lager auf einmal. Aus „1 Eis, 12 Rohmilch“ wird „11 Eis, 2 Rohmilch“: Das Blatt muss es merken.
+const eisRoh = async (eis, roh) => { await p.evaluate(`(() => { const c = window.__save().city; c.made.eisdiele = ${eis}; c.stock.rohmilch = ${roh}; ${M}.houseLive(); })()`); return { r: (await rezept()).text, ct: await cardTexts() }; };
+const alt = await p.evaluate(`(() => { const c = window.__save().city; return [c.made.eisdiele ?? 0, c.stock.rohmilch ?? 0]; })()`);
+const eis1 = await eisRoh(1, 12), eis2 = await eisRoh(11, 2);
+check(eis1.r.includes('12 ✓') && eis2.r.includes('2 ✓') && eis1.ct.some((x) => /^1 \S+ 16$/.test(x)) && eis2.ct.some((x) => /^11 \S+ 16$/.test(x)), 'Das offene Blatt zeigt nach einer Pause Speicher und Lager richtig', JSON.stringify([eis1, eis2]));
+await eisRoh(...alt);
 await p.evaluate(`${M}.closeCard(false)`);
 t = await centre('ware', 'baeckerei');
 await tap(t); await p.waitForTimeout(500);
@@ -173,15 +196,20 @@ await p.evaluate(`(() => { const s = ${M}; s.openHouse(window.__save().city.town
 ct = await cardTexts();
 check(ct.some((x) => x.includes(T.milk) && x.includes('12')) && ct.some((x) => /30\D+48/.test(x)), 'Blatt der Kuhweide: 12 Rohmilch je Stunde für beide zusammen, 30 von 48 im Speicher', JSON.stringify(ct));
 await shot('3kuhweide');
+check((await rezept()).name === null, 'Die Kuhweide braucht keine Zutaten: kein Rezept, das Blatt bleibt, wie es war');
 check(await click(T.collect, 'Map'), 'Knopf zum Einsammeln auf dem Blatt');
 await p.waitForTimeout(400);
 s = await live();
 check(s.city.stock.rohmilch === 30 && (await cardId()) === null, 'Die 30 Rohmilch liegen im Stadtlager, das Blatt ist zu', JSON.stringify(s.city.stock));
 check(!(await tagOf('fehlt', 'eisdiele')), 'Die Eisdiele hat wieder Rohmilch: keine blasse Blase mehr');
-// Die Übersicht (Knopf mit der Karte) sammelt je Viertel alles ein, auch wenn die Karte ganz herausgezoomt ist (Weitblick seit 0.86).
+await p.evaluate(`(() => { const s = ${M}; s.openHouse(window.__save().city.town.placed.find(q => q.id === 'eisdiele')); })()`); await p.waitForTimeout(500);
+rz = await rezept();
+check(rz.text.some((x) => /^\d+ ✓$/.test(x)) && !rz.text.includes('!'), 'Liegt genug Rohmilch im Stadtlager, steht ein Haken an der Zutat', JSON.stringify(rz.text));
+await p.evaluate(`${M}.closeCard(false)`);
+// Die Übersicht (Knopf mit der Karte) sammelt je Viertel alles ein, auch wenn die Karte ganz herausgezoomt ist.
 await p.evaluate(`(() => { const c = window.__save().city; c.made.kuhweide = 12; c.made.baeckerei = 6; c.made.schreinerei = 2; ${M}.goodsTick(); })()`);
 await p.evaluate(`(() => { const s = ${M}; const q = s.t.quarters[0]; s.setView(q.mid.x, q.mid.y, s.probe().zMin); })()`); await p.waitForTimeout(500);
-check((await p.evaluate(`${M}.probe().lod`)) === 'weit', 'Ganz herausgezoomt zeigt die Karte den Weitblick');
+check((await p.evaluate(`${M}.probe().lod`)) === 'mittel', 'Ganz herausgezoomt stehen noch Häuser im Bild');
 await p.evaluate(`${M}.openOverview(false)`); await p.waitForTimeout(500);
 let far = (await p.evaluate(`${M}.overviewBtns`)).filter((o) => o.kind === 'collect');
 check(far.length >= 1, 'In der Übersicht gibt es je Viertel mit Ware „Einsammeln“', JSON.stringify(far));

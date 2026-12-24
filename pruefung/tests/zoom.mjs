@@ -1,5 +1,5 @@
-// Zoom-Grenze (0.51, seit 0.86 neu): Kein Weg führt unter die Grenze. Sie liegt dort, wo die ganze Stadt auf den Bildschirm passt, und
-// dort zeigt die Karte den Weitblick als Landkarte. Der Knopf mit der Karte öffnet die Übersicht (Hinfliegen, Einsammeln).
+// Zoom-Grenze (0.51, von 0.86 bis 0.99.9 offen, seit 0.99.10 wieder da): Kein Weg führt unter die Grenze. Man sieht das eigene Viertel und
+// seine Nachbarn, nie die ganze Karte und nie den Weitblick. Der Knopf mit der Karte öffnet die Übersicht (Hinfliegen, Einsammeln).
 // Mausrad, Tasten, Controller, zwei Finger und der Knopf, in vier Sprachen.
 //   node tests/zoom.mjs <port|land>     Bilder nach /tmp/t (Z<p|l>_*.png). Endet mit „ALLES OK“.
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
@@ -48,7 +48,8 @@ await calm();
 let s = await probe();
 const q = await p.evaluate(`${M}.quarterZoom()`);
 console.log('Start', JSON.stringify(s), 'Viertel-Zoom', q.toFixed(3));
-check(s.zMin >= 0.12 && s.zMin <= 0.26 && s.zMin < q * 0.6, 'Grenze: die ganze Stadt passt auf den Bildschirm (Weitblick), weit unter dem Viertel-Zoom', `${s.zMin.toFixed(3)} gegen ${q.toFixed(3)}`);
+const ganz = await p.evaluate(`${M}.zFit`);
+check(s.zMin >= 0.49 && s.zMin <= 0.6 && s.zMin >= ganz * 1.8 && s.zMin < q, 'Grenze: weiter heraus als das Viertel, aber nie die ganze Karte', `${s.zMin.toFixed(3)}, Viertel ${q.toFixed(3)}, ganze Karte ${ganz.toFixed(3)}`);
 
 // 1. Mausrad
 await reset();
@@ -57,7 +58,9 @@ for (let k = 0; k < 40; k++) await p.mouse.wheel(0, 240);
 await p.waitForTimeout(400);
 s = await probe(); above(s, 'Mausrad');
 check(Math.abs(s.view.z - s.zMin) < 0.005, 'Mausrad heraus endet genau an der Grenze', s.view.z.toFixed(3));
-check(s.lod === 'weit', 'An der Grenze zeigt die Karte den Weitblick (seit 0.86)', s.lod);
+check(s.lod === 'mittel', 'An der Grenze stehen Häuser und Schilder, nicht der Weitblick', s.lod);
+const eckig = await p.evaluate(`(() => { const s = ${M}; return s.t.quarters.filter((q) => { const o = s.toScreen(q.mid.x, q.mid.y); return o.x > 0 && o.x < s.scale.width && o.y > 72 && o.y < s.scale.height; }).length; })()`);
+check(eckig <= 4, 'Höchstens vier der sieben Viertel sind zugleich im Bild', String(eckig));
 await shot('1rad');
 
 // 2. Tasten + und −
@@ -93,7 +96,7 @@ const pinchLod = (await probe()).lod;
 await touch('touchEnd', []);
 await p.waitForTimeout(1200);
 s = await probe(); above(s, 'Zwei Finger');
-check(minZ >= s.zMin * 0.85 - 0.002 && pinchLod === 'weit', 'Beim Zusammenziehen federt die Karte höchstens bis 0,85 × Grenze, im Weitblick', `${minZ.toFixed(3)} ${pinchLod}`);
+check(minZ >= 0.46 - 0.002 && minZ >= s.zMin * 0.85 - 0.002 && pinchLod === 'mittel', 'Beim Zusammenziehen gibt die Karte nur wenig nach, nie bis in den Weitblick', `${minZ.toFixed(3)} ${pinchLod}`);
 await shot('2klein');
 
 // 5. Der Knopf mit der Karte öffnet die Übersicht

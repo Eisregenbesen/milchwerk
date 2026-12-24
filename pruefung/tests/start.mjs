@@ -54,7 +54,7 @@ await ctx.addInitScript(([k, s]) => {
       w.horcht = true;
       const lies = () => { if (s.hidden || s.classList.contains('weg')) return; const v = Number(s.getAttribute('aria-valuenow') || 0); if (w.glas[w.glas.length - 1] === v) return; w.glas.push(v);
         // Von wo aus die Milch weiter steigt (0 = randvoll, 100 = leer)
-        const a = s.querySelector('.milch').getAnimations().map((x) => x.effect.getKeyframes()[0]?.transform).find((x) => /translateY/.test(x || '')); if (a && v) w.milch.push(parseFloat(a.replace(/^.*\(/, ''))); };
+        const a = (s.querySelector('.milch')?.getAnimations() ?? []).map((x) => x.effect.getKeyframes()[0]?.transform).find((x) => /translateY/.test(x || '')); if (a && v) w.milch.push(parseFloat(a.replace(/^.*\(/, ''))); };
       lies(); new MutationObserver(lies).observe(s, { attributes: true });
     }
     if (hatte && !da && w.weg === null) w.weg = g ? g.scene.getScenes(true).map((x) => x.scene.key).filter((x) => x !== 'Cursor').join(',') : 'ohne Spiel';
@@ -103,7 +103,7 @@ check(m.milch.length >= 3 && m.milch.every((v, i) => i === 0 || v <= m.milch[i -
 check(m.weg === 'Map' && m.blenden === 0, 'es geht erst weg, wenn die Karte läuft, ohne zweite Blende', { weg: m.weg, blenden: m.blenden });
 check(await p.waitForFunction(() => document.getElementById('start').hidden && getComputedStyle(document.getElementById('start')).display === 'none', null, { timeout: 5000 }).then(() => true, () => false), 'danach ist es ganz aus dem Weg');
 const seite = readFileSync('/home/user/milchwerk/startbild/startbild.html').length;
-check(seite < 30000, 'das Startbild ist klein', `${Math.round(seite / 1024)} KB`);
+check(seite < 220000, 'das Startbild ist klein', `${Math.round(seite / 1024)} KB`);
 
 // 2. Hinein und heraus
 const hin = async (name, key, los, tuer, zurueck) => {

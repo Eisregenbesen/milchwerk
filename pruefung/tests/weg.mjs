@@ -163,7 +163,9 @@ const ok = await s.hub('weg', 'ok');
 if (ok) { await s.tap(ok); await p.waitForTimeout(400); }
 check(await s.cardId() === null, '„Weiter“ schließt die Tafel');
 await p.evaluate(`${M}.scene.restart({ quiet: true })`); await s.mapReady(); await p.waitForTimeout(1000);
-check(await s.cardId() === null, 'Beim nächsten Aufbau der Karte kommt sie nicht noch einmal');
+check(await s.cardId() !== 'weg', 'Beim nächsten Aufbau der Karte kommt sie nicht noch einmal');
+// Eine andere Tafel (ein volles Blatt im Album) darf kommen, sie ist nur im Weg.
+for (let i = 0; i < 4; i++) { await p.waitForTimeout(500); if (await s.cardId()) await p.evaluate(`${M}.closeCard(false)`); }
 
 console.log('== Im Hintergrund ==');
 await p.evaluate(() => {

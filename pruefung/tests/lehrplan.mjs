@@ -111,6 +111,15 @@ if (teil.includes('a')) {
     return { x: t.x, y: t.y, text: t.text, drin: r.x > q.x + 16 && r.right < q.right - 16 && r.y > q.y + 16 && r.bottom < q.bottom - 14, r: [r.x, r.y, r.right, r.bottom], q: [q.x, q.y, q.right, q.bottom] };
   });
   check(!!holen && holen.text === await lt('Schon gespielt? Spielstand holen') && holen.drin, 'Wer schon gespielt hat, holt hier seine Sicherung, die Zeile liegt in der Tafel', holen);
+  // Ein ehrlicher Satz (Idee 8 aus der Durchsicht nach 0.99.5): Mit 20 Sternen wird das Hofviertel Bauland, mehr verspricht das Titelbild nicht.
+  const satz = await p.evaluate(() => {
+    const s = window.__game.scene.getScene('Menu'), soll = window.__funde.tr('Mach Omas Hofladen wieder flott.\nMit {0} Sternen bauen wir das Hofviertel auf!', 20);
+    const t = s.children.list.find((o) => o.type === 'Text' && o.text === soll), h = s.children.getByName('spielstand-holen').getBounds(), q = s.children.getByName('titeltafel').getBounds();
+    if (!t) return null;
+    const r = t.getBounds();
+    return { text: t.text, k: t.scaleX, passt: r.x > q.x + 14 && r.right < q.right - 14 && r.bottom <= h.y + 2 };
+  });
+  check(!!satz && /\b20\b/.test(satz.text) && satz.k >= 0.8 && satz.passt, 'Titelbild: „Mit 20 Sternen bauen wir das Hofviertel auf!“ steht lesbar in der Tafel', satz);
   await shot('1_neu');
   if (holen) await tap({ x: holen.x + 40, y: holen.y + 6 }, 900);
   check(await p.evaluate(() => window.__sichern.isOpen()), 'Ein Tipp öffnet die Tafel „Spielstand sichern“');
@@ -132,15 +141,16 @@ if (teil.includes('a')) {
 
   // ---------- 2. Morgentafel ----------
   console.log('== Morgen ==');
-  await load(hof({ day: 5, stars: 13 }));
+  // Die kleinen Helfer sind hier schon da: Ihre Belohnungen kämen sonst zuerst (`tests/einstieg.mjs`).
+  await load(hof({ day: 5, stars: 13, da: ['khelfer'] }));
   await inDenLaden();
   let g = await G();
   check(g.neu.length === 1 && g.neu[0].includes(await name('ordnung')) && g.lektion === 'ordnung', 'Sechs Sachen warten, eine kommt: Ordnungsbonus', g);
-  check(!g.kann.ordnung && !g.event && (await sv()).lern.da.length === 0, 'Gemerkt ist sie noch nicht, ein Tagesereignis gibt es auch nicht', g);
+  check(!g.kann.ordnung && !g.event && !(await sv()).lern.da.includes('ordnung'), 'Gemerkt ist sie noch nicht, ein Tagesereignis gibt es auch nicht', g);
   await shot('5_morgen');
   await los();
   let s = await sv();
-  check(s.lern.da.join() === 'ordnung' && s.lern.tag === 'hof:5:ordnung' && !(await G()).kann.eil, '„Schicht starten“ merkt sie sich, die anderen gelten noch nicht', s.lern);
+  check(s.lern.da.join() === 'kh-uhr,kh-hanne,kh-regen,ordnung' && s.lern.tag === 'hof:5:ordnung' && !(await G()).kann.eil, '„Schicht starten“ merkt sie sich, die anderen gelten noch nicht', s.lern);
   // Neu geladen, bevor der Tag vorbei ist: Es bleibt bei der einen.
   s.lern = { ...s.lern };
   await load(s);
@@ -180,7 +190,7 @@ if (teil.includes('a')) {
     }
     return out;
   });
-  check(alle.length === 16 && alle.every((x) => x.bild && x.gross && x.passt && x.px >= 24), 'Alle 16 Lektionen: Bild da, Name passt auf die Tafel', alle.filter((x) => !(x.bild && x.gross && x.passt && x.px >= 24)));
+  check(alle.length === 18 && alle.every((x) => x.bild && x.gross && x.passt && x.px >= 24), 'Alle 18 Lektionen: Bild da, Name passt auf die Tafel', alle.filter((x) => !(x.bild && x.gross && x.passt && x.px >= 24)));
 }
 
 if (teil.includes('b')) {

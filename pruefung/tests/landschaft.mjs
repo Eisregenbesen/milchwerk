@@ -1,8 +1,8 @@
 // Landschaft der Karte (G2 der Reihe nach 0.77, seit 0.84), im Browser (nur die Karte, `town.html?demo=4`):
 //   node tests/landschaft.mjs      (Adresse mit DIST=file:///…/town.html ändern; Voreinstellung: dist-town der Hauptlinie)
-// 1. Alle Baumbilder jeder Jahreszeit: Laubbäume sind im Sommer und Frühling grün (nicht grau), im Herbst warm, im Winter mit
-//    Schnee; Nadelbäume bleiben grün (außer im Winter).
-// 2. Die Karte baut in jeder Jahreszeit ihren Boden ohne Fehler, die Felder stehen im Modell, der Boden steht im Bild.
+// 1. Bäume und Hecken aus dem Kartenpaket: Laub ist im Sommer und Frühling grün (mit Blüten), im Herbst warm, im Winter mit
+//    Schnee; Tannen bleiben grün (außer im Winter).
+// 2. Die Karte legt in jeder Jahreszeit ihren Boden ohne Fehler, die Felder stehen im Modell.
 // Bilder nach /tmp/t (Land_<Jahreszeit>.png). Endet mit „ALLES OK“.
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
 const DIST = process.env.DIST || 'file:///home/user/milchwerk/dist-town/town.html';
@@ -21,65 +21,56 @@ await p.waitForFunction(() => window.__game && window.__game.scene.isActive('Tow
 await p.waitForTimeout(1500);
 const T = `window.__game.scene.getScene('Town')`;
 
-// ---------- 1. Baumbilder je Jahreszeit ----------
-const ROWS = ['linde', 'apfel', 'birke', 'pappel', 'eiche', 'weide', 'fichte', 'tanne', 'kiefer', 'busch', 'stein', 'hecke'];
-const stats = (season) => p.evaluate(([season, rows]) => {
-  const scene = window.__game.scene.getScene('Town');
-  const cv = window.__town.baumSheet(scene, season, 1);
-  const cx = cv.getContext('2d');
-  const W = cv.width, H = cv.height, rowH = H / rows.length;
-  const img = cx.getImageData(0, 0, W, H).data;
-  const bg = [img[0], img[1], img[2]];
-  const hue = (r, g, b) => { const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; if (d < 1) return -1; let h = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return h * 60; };
-  const out = {};
-  rows.forEach((name, row) => {
-    let n = 0, green = 0, warm = 0, white = 0, grey = 0, snow = 0;
-    for (let y = Math.floor(row * rowH); y < Math.floor((row + 1) * rowH); y++) {
-      for (let x = 0; x < W; x++) {
-        const i = (y * W + x) * 4;
-        const r = img[i], g = img[i + 1], bl = img[i + 2];
-        if (img[i + 3] < 200) continue;
-        // Schnee: bläulich weiß (der Hintergrund ist im Winter blass grünlich, dort ist Blau nicht größer als Grün)
-        if (r >= 235 && g >= 238 && bl >= r + 4 && bl >= g) snow++;
-        // nur Bildpunkte, die sich vom Hintergrund unterscheiden
-        if (Math.abs(r - bg[0]) + Math.abs(g - bg[1]) + Math.abs(bl - bg[2]) < 60) continue;
-        const mx = Math.max(r, g, bl), mn = Math.min(r, g, bl);
-        const l = (mx + mn) / 510, d = (mx - mn) / 255;
-        const s = d < 1e-6 ? 0 : d / (1 - Math.abs(2 * l - 1));
-        const h = hue(r, g, bl);
-        // Stamm (Braun) und dunkle Kontur zählen nicht
-        if (l < 0.18) continue;
-        if (h >= 15 && h <= 40 && l < 0.45) continue;
+// ---------- 1. Bäume je Jahreszeit ----------
+// Die Sommerbilder aus dem Kartenpaket färbt das Spiel um. Hier stehen sie einmal nebeneinander auf rosa Grund (den gibt es in keinem Baum).
+const ROWS = ['baum_0', 'baum_1', 'baum_2', 'baum_3', 'obst_0', 'tanne_0', 'tanne_1', 'tanne_2', 'deko_hecke'];
+const KW = 140, KH = 200, SP = 5;
+const fertig = async () => { await p.waitForTimeout(250); await p.waitForFunction(`(() => { const t = ${T}; return t.sys.settings.status === 5 && t.bilder?.jahr === t.season && t.bilder.aufgebaut && t.boden.aufgebaut; })()`, null, { timeout: 40000 }).catch(() => console.log('KARTE NICHT FERTIG')); };
+const stats = async () => {
+  await p.evaluate(({ rows, KW, KH, SP }) => {
+    const sc = window.__game.scene.getScene('Town');
+    const teile = [sc.add.rectangle(0, 0, SP * KW, 2 * KH, 0xff00ff).setOrigin(0).setDepth(9000)];
+    rows.forEach((n, i) => teile.push(sc.bilder.ausschnitt(n, (i % SP + 0.5) * KW, (Math.floor(i / SP) + 1) * KH - 6).setOrigin(0.5, 1).setDepth(9001)));
+    window.__blatt = teile;
+  }, { rows: ROWS, KW, KH, SP });
+  await p.waitForFunction(() => window.__blatt.slice(1).every((o) => o.texture.key !== '__DEFAULT'), null, { timeout: 20000 });
+  await p.waitForTimeout(400);
+  return p.evaluate(({ rows, KW, KH, SP }) => new Promise((res) => window.__game.renderer.snapshotArea(0, 0, SP * KW, 2 * KH, (im) => {
+    for (const o of window.__blatt) o.destroy();
+    const cv = document.createElement('canvas'); cv.width = SP * KW; cv.height = 2 * KH;
+    const cx = cv.getContext('2d'); cx.drawImage(im, 0, 0);
+    const out = {};
+    rows.forEach((name, i) => {
+      const d = cx.getImageData((i % SP) * KW, Math.floor(i / SP) * KH, KW, KH).data;
+      let n = 0, green = 0, warm = 0, snow = 0, blossom = 0;
+      for (let k = 0; k < d.length; k += 4) {
+        const r = d[k], g = d[k + 1], b = d[k + 2];
+        // rosa Grund und weicher Rand
+        if (r > g + 90 && b > g + 90) continue;
+        const mx = Math.max(r, g, b), mn = Math.min(r, g, b), e = mx - mn;
         n++;
-        if (l > 0.86) white++;
-        if (s < 0.2) grey++;
-        if (h >= 62 && h <= 175 && s >= 0.2) green++;
-        if (((h >= 0 && h <= 70) || h >= 335) && s >= 0.25) warm++;
+        const h = e < 1 ? -1 : (mx === r ? ((g - b) / e + 6) % 6 : mx === g ? (b - r) / e + 2 : (r - g) / e + 4) * 60;
+        if (h >= 62 && h <= 175 && e > 25) green++;
+        if ((h >= 0 && h < 58 || h > 335) && e > 40) warm++;
+        if (mn > 170 && b >= r) snow++;
+        if (r > 200 && r > g + 15 && b > g - 15 && mn > 120) blossom++;
       }
-    }
-    out[name] = { n, green: n ? green / n : 0, warm: n ? warm / n : 0, white: n ? white / n : 0, grey: n ? grey / n : 0, snow };
-  });
-  return out;
-}, [season, ROWS]);
-const S = {};
-for (const se of ['sommer', 'fruehling', 'herbst', 'winter']) S[se] = await stats(se);
+      out[name] = { n, green: green / n, warm: warm / n, snow: snow / n, blossom: blossom / n };
+    });
+    res(out);
+  })), { rows: ROWS, KW, KH, SP });
+};
 const f = (x) => Math.round(x * 100) / 100;
-for (const a of ['linde', 'eiche', 'pappel', 'busch', 'hecke']) {
-  check(S.sommer[a].n > 200 && S.sommer[a].green >= 0.6, `Sommer: ${a} ist grün`, { n: S.sommer[a].n, grün: f(S.sommer[a].green) });
-  check(S.fruehling[a].n > 200 && S.fruehling[a].green >= 0.45 && S.fruehling[a].grey < 0.4, `Frühling: ${a} ist frisch grün, nicht grau`, { grün: f(S.fruehling[a].green), grau: f(S.fruehling[a].grey) });
-}
-check(S.fruehling.apfel.grey < 0.4, 'Frühling: der Apfelbaum ist nicht grau', f(S.fruehling.apfel.grey));
-for (const a of ['linde', 'eiche', 'busch', 'hecke']) check(S.herbst[a].warm >= 0.35, `Herbst: ${a} hat warmes Laub`, { warm: f(S.herbst[a].warm), grün: f(S.herbst[a].green) });
-for (const a of ['fichte', 'tanne']) {
-  check(S.sommer[a].green >= 0.5, `Sommer: ${a} ist grün`, f(S.sommer[a].green));
-  check(S.herbst[a].green >= 0.45, `Herbst: ${a} bleibt grün`, f(S.herbst[a].green));
-}
-for (const a of ['linde', 'eiche']) check(S.winter[a].snow >= 120, `Winter: ${a} trägt Schnee`, S.winter[a].snow);
-for (const a of ['fichte', 'busch', 'hecke']) check(S.winter[a].snow >= 25, `Winter: ${a} trägt Schnee`, S.winter[a].snow);
-check(S.sommer.linde.snow < 20, 'Sommer: kein Schnee auf der Linde', S.sommer.linde.snow);
-check(ROWS.every((a) => S.sommer[a].n > 60), 'jede Sorte hat ein Bild', ROWS.filter((a) => S.sommer[a].n <= 60));
+const zahlen = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, k === 'n' ? v : f(v)]));
+const laub = ['baum_0', 'baum_1', 'baum_2', 'baum_3', 'obst_0', 'deko_hecke'], nadel = ['tanne_0', 'tanne_1', 'tanne_2'];
+const farben = {
+  sommer: (S) => { for (const a of [...laub, ...nadel]) check(S[a].n > 1500 && S[a].green >= 0.6 && S[a].snow < 0.02, `Sommer: ${a} ist grün`, zahlen(S[a])); },
+  fruehling: (S) => { for (const a of laub) check(S[a].green >= 0.4, `Frühling: ${a} ist frisch grün`, zahlen(S[a])); check(laub.some((a) => S[a].blossom > 0.05), 'Frühling: Laubbäume blühen', laub.map((a) => f(S[a].blossom))); for (const a of nadel) check(S[a].green >= 0.6, `Frühling: ${a} bleibt grün`, zahlen(S[a])); },
+  herbst: (S) => { for (const a of laub) check(S[a].warm >= 0.5, `Herbst: ${a} hat warmes Laub`, zahlen(S[a])); for (const a of nadel) check(S[a].green >= 0.5, `Herbst: ${a} bleibt grün`, zahlen(S[a])); },
+  winter: (S) => { for (const a of [...laub, ...nadel]) check(S[a].snow >= 0.05 && S[a].green < 0.35, `Winter: ${a} trägt Schnee`, zahlen(S[a])); },
+};
 
-// ---------- 2. Boden in jeder Jahreszeit ----------
+// ---------- 2. Jede Jahreszeit auf der Karte ----------
 const model = await p.evaluate(() => { const t = window.__town.town(); return { fields: t.fields.length, hecken: t.scenery.filter((o) => o.kind === 'hecke').length }; });
 check(model.fields >= 15 && model.hecken >= 200, 'die Karte kennt Felder und Hecken', model);
 for (const want of ['sommer', 'fruehling', 'herbst', 'winter']) {
@@ -89,12 +80,13 @@ for (const want of ['sommer', 'fruehling', 'herbst', 'winter']) {
     await p.waitForTimeout(500);
     got = await p.evaluate(`${T}.season`);
   }
-  await p.waitForTimeout(1500);
+  await fertig();
   check(got === want, `die Karte steht im ${want}`, got);
-  const info = await p.evaluate(`(() => { const s = ${T}; const k = s.textures.getTextureKeys().filter((x) => x.startsWith('town_g')); const b = s.textures.getTextureKeys().filter((x) => x.startsWith('town_b_')); return { chunks: k.length, baeume: b.length }; })()`);
-  check(info.chunks >= 4, `${want}: Boden gebacken`, info);
+  farben[want](await stats());
   await p.evaluate(`${T}.setView(1000, 3300, 0.8)`);
-  await p.waitForTimeout(1500);
+  await fertig(); await p.waitForTimeout(300);
+  const teile = await p.evaluate(`(() => { const b = ${T}.boden; return { da: b.grob.filter((q) => q.bild).length, soll: b.grob.length, jahr: b.stand.jahr }; })()`);
+  check(teile.da === teile.soll && teile.soll >= 8 && teile.jahr === want, `${want}: Der Boden liegt ganz da`, teile);
   await p.screenshot({ path: `/tmp/t/Land_${want}.png` });
 }
 check(errs.length === 0, 'keine Fehler im Browser', errs.slice(0, 3));
