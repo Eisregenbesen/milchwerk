@@ -192,9 +192,15 @@ const zep = `const a = k.anbau.zeppelin(), z = m.view.z; return { x: m.world.x +
 wo = await lies(zep);
 check(nah(wo, 120), '„Hinfliegen“ findet den Zeppelin, wo er gerade ist', wo);
 await ruhe();
-await tap(await lies(zep), 350);
+// Schilder und Blasen liegen über ihm: Zieht er gerade darunter durch, zählt der Tipp für das Schild. Also dort tippen, wo er frei zu sehen ist.
+const frei = `const a = k.anbau.zeppelin(), z = m.view.z, x0 = m.world.x + a.x * z, y0 = m.world.y + a.y * z;
+  const unter = (x, y) => m.tags.some((t) => t.hit && t.box.visible && t.box.alpha >= 0.5 && Math.abs(x - t.box.x - (t.hit.ox ?? 0) * t.box.scale) <= t.hit.w * t.box.scale / 2 + 6 && Math.abs(y - t.box.y - t.hit.oy * t.box.scale) <= t.hit.h * t.box.scale / 2 + 6);
+  const o = [[0, 0], [30, 0], [-30, 0], [0, -18], [0, 18]].map(([x, y]) => ({ x: x0 + x * z, y: y0 + y * z })).find((q) => !unter(q.x, q.y)); return o ?? null`;
+check(await warte(frei, 60000), 'Der Zeppelin ist frei zu sehen');
+await tap(await lies(frei) ?? await lies(zep), 350);
 await shot('4_zeppelin');
-check((await lies(zep)).t === 1 && !(await lies('return m.card')), 'Ein Tipp auf den Zeppelin: Er antwortet, und kein Blatt geht auf');
+await warte('return k.anbau.tipps === 1 || m.card', 15000);
+check((await lies(zep)).t === 1 && !(await lies('return m.card')), 'Ein Tipp auf den Zeppelin: Er antwortet, und kein Blatt geht auf', await lies('return { t: k.anbau.tipps, blatt: m.card?.id ?? null }'));
 await p.waitForTimeout(2300);
 const weiter = await lies(zep);
 check(Math.hypot(weiter.x - wo.x, weiter.y - wo.y) > 6, 'Er zieht gemütlich weiter', { wo, weiter });
