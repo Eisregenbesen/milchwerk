@@ -150,7 +150,8 @@ console.log('== Extras ==');
 await hinein(stand({ mode: 'dorf', fertig: false, taler: 90000 }));
 let v = await bild();
 check(!v.spots['tab:extras'] && !v.texte.includes(TXT.extras), 'Markt noch nicht geschafft: kein Reiter „Extras“');
-await hinein(stand({ mode: 'dorf', taler: 90000 }));
+// Die Murmelbahn ist schon ganz da (seit 0.99.13 kann man sie wirklich kaufen): So geht es hier nur um den bunten Tag.
+await hinein(stand({ mode: 'dorf', taler: 90000, extra: { murmel: { dorf: 3 } } }));
 v = await bild();
 check(v.knoepfe.some((k) => k.t === TXT.extras && k.punkt) && v.knoepfe.filter((k) => Math.abs(k.y - v.spots['tab:laden'].y) < 3).length === 5, 'Geschafft: „Extras“ ist der fünfte Reiter, mit Punkt', v.knoepfe.map((k) => k.t));
 await auf('tab:extras');

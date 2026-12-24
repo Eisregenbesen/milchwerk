@@ -247,6 +247,13 @@ for l in de ru; do run einstieg_handy_$l node tests/einstieg.mjs handy $l; done
 # Neues zum Ausgeben und Freuen (seit 0.99.12): Sahne-Laden mit zwei Reitern, Torte, Flaschenorgel, Tupfer; Extras, Wunschzettel, Kuckucksuhr und Kassenlade im Laden; Freuden auf der Karte
 for f in port land; do for l in de en es ru; do TMO=900 run sahne_${f}_$l node tests/sahne.mjs $f $l; TMO=900 run ladenextras_${f}_$l node tests/ladenextras.mjs $f $l; TMO=900 run karte_geld_${f}_$l node tests/karte_geld.mjs $f $l; done; done
 for t in sahne ladenextras karte_geld; do TMO=900 run ${t}_lang_de node tests/$t.mjs lang de; done
+# Schöne Stadt, Milchseilbahn, Festprogramm, Milchmurmelbahn und Fassade (seit 0.99.13)
+for l in de en es ru; do TMO=1500 run schoen_a_port_$l node tests/schoen_a.mjs port $l; TMO=1500 run schoen_b_port_$l node tests/schoen_b.mjs port $l; done
+for l in de ru; do TMO=1500 run schoen_a_land_$l node tests/schoen_a.mjs land $l; TMO=1500 run schoen_b_land_$l node tests/schoen_b.mjs land $l; done
+TMO=1500 run schoen_a_lang_de node tests/schoen_a.mjs lang de
+TMO=1500 run schoen_b_lang_es node tests/schoen_b.mjs lang es
+for f in port land; do for l in de en es ru; do TMO=900 run murmelbahn_${f}_$l node tests/murmelbahn.mjs $f $l; done; done
+TMO=900 run murmelbahn_lang_de node tests/murmelbahn.mjs lang de
 # Tageskarten (seit 0.99.5): drei Karten vor der Schicht, eine kommt mit in den Tag
 for l in de en es ru; do for t in a b; do run karten_port_${l}_$t node tests/karten.mjs port $l $t; run karten_land_${l}_$t node tests/karten.mjs land $l $t; done; done
 for l in de ru; do for t in a b; do run karten_handy_${l}_$t node tests/karten.mjs handy $l $t; done; done
