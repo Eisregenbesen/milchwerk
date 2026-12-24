@@ -231,6 +231,8 @@ run tempo_tag_port node tests/tempo_tag.mjs port
 run tempo_tag_land node tests/tempo_tag.mjs land
 run tempo_laden_port node tests/tempo_laden.mjs port
 run tempo_laden_land node tests/tempo_laden.mjs land
+run vorab_port node tests/vorab.mjs port
+run vorab_land node tests/vorab.mjs land
 run regeln_schaerfe bash -c 'npx esbuild tests/schaerfe.ts --bundle --platform=node --outfile=/tmp/schaerfe.cjs --log-level=error && node /tmp/schaerfe.cjs'
 # Logikfehler aus der Durchsicht (seit 0.99): XP-Reste, Kassenkraft, Ware in der Hand, volle Fächer, fester Tag, Laden im Minus, Doppeltipps
 for f in port land; do for l in de en es ru; do run logik_${f}_$l node tests/logik.mjs $f $l; done; done
