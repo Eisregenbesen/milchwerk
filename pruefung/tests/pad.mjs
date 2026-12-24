@@ -32,7 +32,8 @@ const press = async (i, ms = 120) => { await p.evaluate((i) => { window.__pad.bu
 const active = () => p.evaluate(`window.__game.scene.getScenes(true).map(s => s.scene.key)`);
 console.log('before pad', await ptr());
 // Tempo messen: 0,5 s voller Ausschlag nach rechts
-await p.evaluate(() => { window.__padOn = true; });
+// Der Browser meldet einen Controller nach dem ersten Tastendruck, erst dann fragt das Spiel ihn ab (seit 0.99.14).
+await p.evaluate(() => { window.__padOn = true; window.dispatchEvent(new Event('gamepadconnected')); });
 await p.waitForTimeout(200);
 const a0 = await ptr();
 for (const lvl of [1, 5, 10]) {

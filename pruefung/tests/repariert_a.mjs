@@ -99,6 +99,7 @@ await run('zeiger', async () => {
   const s = await auf({ [KEY]: dorf({}) }, { init: () => {
     window.__pad = { axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), connected: true, id: 'Mock', index: 0, mapping: 'standard', timestamp: 0 };
     navigator.getGamepads = () => [window.__pad];
+    window.addEventListener('load', () => window.dispatchEvent(new Event('gamepadconnected')));
   } });
   const { p } = s;
   for (const key of ['Raetsel', 'Tages']) {
