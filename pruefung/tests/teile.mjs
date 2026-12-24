@@ -51,6 +51,8 @@ const messe = (name, arg) => p.evaluate(async ([n, a]) => {
   return { url: url.slice(0, 22), W, H, bbox: [x0, y0, x1, y1], n: n1, hell, gelb, navy, ecken: [ecke(0, 0), ecke(W - 1, 0), ecke(0, H - 1), ecke(W - 1, H - 1)], key: keysVor, hash: url.length + ':' + url.slice(-48) };
 }, [name, arg]);
 
+// Im Titelbild entsteht schon der Spieltag (seit 0.99.15, `src/vorab.ts`): Erst wenn das fertig ist, zählt, was die Teile selbst ablegen.
+await p.waitForFunction(() => !window.__vorab?.offen(), null, { timeout: 120000 });
 const keysVorher = await p.evaluate(() => window.__game.scene.getScenes(true)[0].textures.getTextureKeys().slice().sort());
 const teile = {};
 for (const n of ['kopf', 'jacki', 'sonne', 'wolke']) {

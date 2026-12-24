@@ -63,7 +63,7 @@ const look = () => p.evaluate(() => {
   const s = window.__game.scene.getScene('Game');
   const all = s.items.concat(s.shelves.flatMap((sh) => sh.items));
   return all.map((it) => ({
-    life: it.life, sour: it.sour, badge: it.badge.visible ? it.badge.texture.key : '', face: it.face.visible, num: it.num.visible && it.num.text !== '',
+    life: it.life, sour: it.sour, badge: it.badge.visible ? it.badge.texture.key : '', face: it.face.visible, num: 'num' in it,
     digits: it.list.filter((c) => c.type === 'Text' && c.visible && /\d/.test(c.text) && !/%|×/.test(c.text)).map((c) => c.text),
   }));
 });
@@ -71,6 +71,7 @@ let items = await look();
 const want = { 7: 'fbadge_gq', 5: 'fbadge_gq', 4: 'fbadge_o', 3: 'fbadge_o', 2: 'fbadge_r', 1: 'fbadge_r' };
 check(items.length === LIVES.length, 'sechs Waren geliefert', items.length);
 check(items.every((it) => it.badge === want[it.life]), 'Kreise: grün (klein im ruhigen Regal) ab 5, gelb bei 3 und 4, rot bis 2', items.map((it) => `${it.life}:${it.badge}`));
+// Seit 0.99.14 legt die Ware den unsichtbaren Text für die Zahl gar nicht mehr an (`num`).
 check(items.every((it) => !it.face && !it.num && it.digits.length === 0), 'keine Zahl und kein Gesicht auf der Ware selbst', items);
 check(await p.evaluate(() => ['g', 'gq', 'o', 'r', 's0', 's1', 's2'].every((k) => window.__game.textures.exists('fbadge_' + k))), 'alle sieben Kreise gezeichnet');
 await shot('1_lieferung');
@@ -91,7 +92,7 @@ const sour = await p.evaluate(() => {
   it.sick = 2; s.makeSour(it);
   const keys = [0, 1, 2].map((k) => { it.sick = k; it.drawBadge(); return it.badge.texture.key; });
   it.sick = 1; it.drawBadge();
-  return { keys, visible: it.badge.visible, num: it.num.visible };
+  return { keys, visible: it.badge.visible, num: 'num' in it };
 });
 check(sour.keys.join() === 'fbadge_s0,fbadge_s1,fbadge_s2' && sour.visible && !sour.num, 'saure Ware: lila Kreis mit drei möglichen Ekel-Gesichtern', sour);
 const sick = await p.evaluate(() => window.__game.scene.getScene('Game').items.map((i) => i.sick));
@@ -139,7 +140,7 @@ const pfand = await p.evaluate(() => {
   const s = window.__game.scene.getScene('Game');
   s.bringEmpties(300, 700, 1);
   const it = s.empties[s.empties.length - 1];
-  return { empty: it.empty, badge: it.badge.visible, num: it.num.visible };
+  return { empty: it.empty, badge: it.badge.visible, num: 'num' in it };
 });
 check(pfand.empty && !pfand.badge && !pfand.num, 'Leergut ohne Kreis und ohne Zahl', pfand);
 await p.waitForTimeout(700);

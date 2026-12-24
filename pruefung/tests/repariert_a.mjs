@@ -99,6 +99,7 @@ await run('zeiger', async () => {
   const s = await auf({ [KEY]: dorf({}) }, { init: () => {
     window.__pad = { axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), connected: true, id: 'Mock', index: 0, mapping: 'standard', timestamp: 0 };
     navigator.getGamepads = () => [window.__pad];
+    window.addEventListener('load', () => window.dispatchEvent(new Event('gamepadconnected')));
   } });
   const { p } = s;
   for (const key of ['Raetsel', 'Tages']) {
@@ -388,7 +389,8 @@ await run('rund', async () => {
   await s.p.waitForTimeout(1500);
   await s.shot('rund');
   // Auf der Karte gleich mit: Auch die Postkarte liegt nach einer neuen Fenstergröße wieder in der Mitte.
-  await s.p.evaluate(() => window.__game.scene.getScene('Map').enterPhoto());
+  // Rund fünf Sekunden nach dem Start legt die Karte von selbst eine Tafel hin. Auf einem langsamen Rechner liegt sie hier schon, und dann geht der Fotomodus nicht auf.
+  await s.p.evaluate(() => { const m = window.__game.scene.getScene('Map'); if (m.card) m.closeCard(false); m.enterPhoto(); });
   await s.p.waitForTimeout(600);
   await s.p.evaluate(() => window.__game.scene.getScene('Map').shoot());
   await s.until('return window.__foto.isOpen();', 'Postkarte ist offen');

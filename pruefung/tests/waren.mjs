@@ -275,7 +275,7 @@ const till = await p.evaluate(`(() => { const st = ${M}.src.market('hof'); retur
 check(till.rush && till.state === 'laeuft', 'Der Hofladen läuft im Hochbetrieb', JSON.stringify(till));
 await p.evaluate(`${M}.openCard('hof')`); await p.waitForTimeout(700);
 ct = await cardTexts();
-check(ct.some((x) => x.includes(T.rush) && x.includes('50')) && ct.includes(T.basket), 'Blatt des Hofladens: Hochbetrieb mit +50 % und der Lieferkorb', JSON.stringify(ct));
+check(ct.some((x) => x.includes(T.rush) && x.includes('25')) && ct.includes(T.basket), 'Blatt des Hofladens: Hochbetrieb mit +25 % und der Lieferkorb', JSON.stringify(ct));
 await shot('5hof');
 await p.evaluate(`${M}.closeCard(false)`);
 await p.evaluate(`${M}.openCard('dorf')`); await p.waitForTimeout(700);

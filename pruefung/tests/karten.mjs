@@ -126,13 +126,11 @@ const bisAbend = async () => {
 const name = (id) => p.evaluate((id) => window.__karten.name(id), id);
 /** Wie breit der blaue Lieferbalken gemalt wird, wenn der Wagen noch so viele Sekunden braucht. */
 const balken = (rest) => p.evaluate((rest) => {
-  const s = window.__game.scene.getScene('Game'), g = s.hud, war = s.deliveryIn;
-  let farbe = 0, breit = null;
-  g.fillStyle = function (c, ...a) { farbe = c; return Object.getPrototypeOf(this).fillStyle.call(this, c, ...a); };
-  g.fillRoundedRect = function (x, y, w, ...a) { if (farbe === 0x4a90d9) breit = w; return Object.getPrototypeOf(this).fillRoundedRect.call(this, x, y, w, ...a); };
+  // Seit 0.99.14 hat jeder Balken der Kopfleiste sein eigenes Bild und merkt sich seine Breite, die Lieferung ist der dritte.
+  const s = window.__game.scene.getScene('Game'), b = s.balken[2], war = s.deliveryIn;
   s.deliveryIn = rest;
   s.drawHud();
-  delete g.fillStyle; delete g.fillRoundedRect;
+  const breit = b.g === s.hud && b.g.commandBuffer.length ? b.breit : null;
   s.deliveryIn = war;
   return breit;
 }, rest);

@@ -72,6 +72,8 @@ await p.keyboard.press('q');
 check(await ambOn(true), 'nach einer Taste: die Umgebung läuft auf der Karte', await amb());
 await setClock('sommer', 20);
 await waitMix('abend', 'sommer');
+// Seit 0.99.14 rechnet ein eigener Faden die Klänge: Die Grillen beginnen, sobald sie fertig sind.
+await until('(a) => (a.beds.grillen ?? 0) > 0');
 let a = await amb();
 check(a.zeit === 'abend' && a.season === 'sommer' && (a.beds.grillen ?? 0) > 0, 'Sommerabend: Grillen zirpen', a.beds);
 await until('(a) => (a.beds.grillen ?? 0) > (a.beds.wind ?? 0)', 4000);
@@ -121,6 +123,17 @@ await p.waitForFunction(() => Object.values(window.__klang.ambient.now().count).
 a = await amb();
 const heardCount = Object.values(a.count).reduce((s, n) => s + n, 0);
 check(heardCount >= 1 && a.sources >= 2, 'es erklingen Rufe', a.count);
+// Schon der erste Zug zischt beim Halten und pfeift bei der Abfahrt (seit 0.99.14 rechnet ein eigener Faden die Klänge, sie dürfen dabei
+// nicht verloren gehen). Die Karte steht solange still, damit nur dieser Zug gemeldet wird.
+const zug = await p.evaluate(async () => {
+  const a = window.__klang.ambient, m = window.__game.scene.getScene('Map'), h = a.now().heard, vor = a.now().count;
+  m.scene.pause();
+  for (const halt of [false, true, false]) for (const bis = performance.now() + 2600; performance.now() < bis;) { a.hear({ ...h, zug: { x: h.view.x, y: h.view.y, halt } }); await new Promise((r) => setTimeout(r, 100)); }
+  const nach = a.now().count;
+  m.scene.resume();
+  return { zischt: (nach.dampf ?? 0) - (vor.dampf ?? 0), pfeift: (nach.pfiff ?? 0) - (vor.pfiff ?? 0) };
+});
+check(zug.zischt >= 1 && zug.pfeift >= 1, 'schon der erste Zug zischt und pfeift', zug);
 // Drehen: Die Karte baut sich neu auf, die Umgebung läuft weiter.
 await p.setViewportSize({ width: VH, height: VW });
 await p.waitForTimeout(1800);

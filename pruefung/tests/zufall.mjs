@@ -123,8 +123,9 @@ const einbauen = () => p.evaluate(({ KEY, zahl }) => {
     if (!raw) return;
     const J = JSON.parse(raw), c = J.city;
     // Unter null dürfen nur die Ladenkasse (Schulden), der Tag der letzten Post und die Tage der Sammel-Tafel (−1: noch keiner).
+    // Seit 0.99.12 auch die Summe aller Ausgaben, aber nur genau −1: Ein alter Stand hat sie noch nicht geschätzt.
     const go = (o, path) => {
-      if (typeof o === 'number') { if (o < 0 && !/post\.tag|sammeln\.(tag|heute|block)|taler$/.test(path)) fund(`Unter null ${path}`, o); if (!Number.isInteger(o) && /(taler|stadt)$/i.test(path)) fund(`Krumme Taler ${path}`, o); }
+      if (typeof o === 'number') { if (o < 0 && !/post\.tag|sammeln\.(tag|heute|block)|taler$/.test(path) && !(o === -1 && path.endsWith('.extra.summe'))) fund(`Unter null ${path}`, o); if (!Number.isInteger(o) && /(taler|stadt)$/i.test(path)) fund(`Krumme Taler ${path}`, o); }
       else if (o && typeof o === 'object') for (const [a, v] of Object.entries(o)) go(v, `${path}.${/^\d+$/.test(a) ? '#' : a}`);
     };
     go(J, '');

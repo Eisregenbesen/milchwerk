@@ -217,9 +217,13 @@ pr = await probe();
 const pill = await texts(`${M}.partyPill ? [${M}.partyPill] : []`);
 check(pr.guests === 6 && pill.some((x) => x.startsWith(T.pill)) && (await p.evaluate(`${M}.partyBits.length`)) === 22 && !(await p.evaluate(`!!${M}.festBox`)), 'Während des Fests: sechs Gäste, Konfetti und ein Schild mit der Restzeit', JSON.stringify([pr.guests, pill]));
 await shot('4karte');
-// Ein Tipp auf das Schild führt zum Reiter „Wünsche“: Dort steht die Restzeit statt des Knopfs.
+// Ein Tipp auf das Schild führt zum Festprogramm (seit 0.99.13, vorher zum Reiter „Wünsche“).
 const pp = await p.evaluate(`({ x: ${M}.partyPill.x, y: ${M}.partyPill.y })`);
 await tap(pp); await p.waitForTimeout(500);
+check((await cardId()) === 'schoen' && !!(await btn('programm', 'kapelle')), 'Ein Tipp auf das Schild öffnet das Festprogramm');
+await closeCard();
+// Am Reiter „Wünsche“ steht die Restzeit statt des Knopfs.
+await hub('wuensche');
 ct = await cardTexts();
 check((await cardId()) === 'brett' && !(await btn('fest', '')) && ct.some((x) => (L === 'en' ? x.endsWith(T.left) : x.startsWith(T.left))), 'Am Brett steht jetzt die Restzeit, feiern geht erst wieder danach', JSON.stringify(ct.filter((x) => x.includes(T.left.trim()))));
 await closeCard();
