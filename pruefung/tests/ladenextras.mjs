@@ -80,6 +80,19 @@ const auf = async (k, ms = 420) => {
   await tap(o, ms);
   await imLaden();
 };
+/** Zwei Tipps kurz nacheinander, wie mit dem Finger: Der zweite wartet nicht, bis das Spiel den ersten verarbeitet hat. */
+const cdp = await p.context().newCDPSession(p);
+const doppel = async (k) => {
+  const q = await p.evaluate((k) => { const o = window.__game.scene.getScene('Shop').spots[k]; const r = window.__game.canvas.getBoundingClientRect(); const f = r.width / window.__game.scale.width; return { x: r.left + o.x * f, y: r.top + o.y * f }; }, k);
+  await p.mouse.move(q.x, q.y);
+  const alle = [];
+  for (let i = 0; i < 2; i++) {
+    for (const type of ['mousePressed', 'mouseReleased']) alle.push(cdp.send('Input.dispatchMouseEvent', { type, ...q, button: 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount: 1 }));
+    await new Promise((r) => setTimeout(r, 120));
+  }
+  await Promise.all(alle);
+  await p.waitForTimeout(900);
+};
 /** Was auf der Tafel und dem Blatt daneben steht. Schilder und Tafeln darüber zählen nicht. */
 const bild = () => p.evaluate(() => {
   const s = window.__game.scene.getScene('Shop'); const W = s.scale.width; const H = s.scale.height; const T = []; const K = [];
@@ -137,7 +150,8 @@ console.log('== Extras ==');
 await hinein(stand({ mode: 'dorf', fertig: false, taler: 90000 }));
 let v = await bild();
 check(!v.spots['tab:extras'] && !v.texte.includes(TXT.extras), 'Markt noch nicht geschafft: kein Reiter „Extras“');
-await hinein(stand({ mode: 'dorf', taler: 90000 }));
+// Die Murmelbahn ist schon ganz da (seit 0.99.13 kann man sie wirklich kaufen): So geht es hier nur um den bunten Tag.
+await hinein(stand({ mode: 'dorf', taler: 90000, extra: { murmel: { dorf: 3 } } }));
 v = await bild();
 check(v.knoepfe.some((k) => k.t === TXT.extras && k.punkt) && v.knoepfe.filter((k) => Math.abs(k.y - v.spots['tab:laden'].y) < 3).length === 5, 'Geschafft: „Extras“ ist der fünfte Reiter, mit Punkt', v.knoepfe.map((k) => k.t));
 await auf('tab:extras');
@@ -252,8 +266,7 @@ v = await bild();
 check(!(await sv()).extra.wunschLaden.markt && !v.zettel.length && !v.balken, 'Noch einmal: Der Zettel ist wieder weg');
 await auf('t:drinks');
 // Doppeltipp: Der zweite Tipp nimmt den Zettel nicht gleich wieder ab.
-await auf('merken', 90);
-await auf('merken', 700);
+await doppel('merken');
 await auf('tab:laden');
 v = await passt('Balken von einem anderen Reiter aus');
 check((await sv()).extra.wunschLaden.markt === 't:drinks' && !!v.balken, 'Eine andere Sache gemerkt: Der Balken bleibt in jedem Reiter');
