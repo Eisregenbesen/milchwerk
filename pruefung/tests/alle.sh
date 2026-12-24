@@ -244,6 +244,9 @@ run regeln_lehrplan bash -c 'npx esbuild tests/lehrplan.ts --bundle --platform=n
 # Einstieg für neue Spieler (seit 0.99.10): Helfer als Belohnung, Karten erst später, Hinweis „Tippen für weiter“
 for f in port land; do for l in de en es ru; do run einstieg_${f}_$l node tests/einstieg.mjs $f $l; done; done
 for l in de ru; do run einstieg_handy_$l node tests/einstieg.mjs handy $l; done
+# Neues zum Ausgeben und Freuen (seit 0.99.12): Sahne-Laden mit zwei Reitern, Torte, Flaschenorgel, Tupfer; Extras, Wunschzettel, Kuckucksuhr und Kassenlade im Laden; Freuden auf der Karte
+for f in port land; do for l in de en es ru; do TMO=900 run sahne_${f}_$l node tests/sahne.mjs $f $l; TMO=900 run ladenextras_${f}_$l node tests/ladenextras.mjs $f $l; TMO=900 run karte_geld_${f}_$l node tests/karte_geld.mjs $f $l; done; done
+for t in sahne ladenextras karte_geld; do TMO=900 run ${t}_lang_de node tests/$t.mjs lang de; done
 # Tageskarten (seit 0.99.5): drei Karten vor der Schicht, eine kommt mit in den Tag
 for l in de en es ru; do for t in a b; do run karten_port_${l}_$t node tests/karten.mjs port $l $t; run karten_land_${l}_$t node tests/karten.mjs land $l $t; done; done
 for l in de ru; do for t in a b; do run karten_handy_${l}_$t node tests/karten.mjs handy $l $t; done; done
@@ -286,4 +289,6 @@ for f in port land; do run repariert_e_${f}_de_d node tests/repariert_e.mjs $f d
 for f in port land; do for l in de en es ru; do TMO=600 run repariert_f_${f}_$l node tests/repariert_f.mjs $f $l; done; done
 run regeln_repariert_f bash -c 'npx esbuild tests/repariert_f.ts --bundle --platform=node --outfile=/tmp/repariert_f.cjs --log-level=error && TZ=Europe/Berlin node /tmp/repariert_f.cjs'
 run repariert_g_port node tests/repariert_g.mjs port de; run repariert_g_land node tests/repariert_g.mjs land en
+# Neues zum Ausgeben und Freuen (seit 0.99.12): Preise, Reihenfolge, Spielstand, Urkunden
+run regeln_ausgaben bash -c 'npx esbuild tests/ausgaben.ts --bundle --platform=node --format=esm --outfile=/tmp/ausgaben.mjs --log-level=error && node /tmp/ausgaben.mjs'
 echo ALLDONE

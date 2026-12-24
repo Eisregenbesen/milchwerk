@@ -107,7 +107,7 @@ check(s.look.told === want, 'alle verdienten Stücke sind angesagt', { told: s.l
 check(tt.includes(head) && tt.includes(await tr('{0} Stücke im Schmuck', want)), 'Schild: neue Belohnungen mit Zahl', tt);
 await p.waitForTimeout(400);
 await shot('1_tafel');
-check((await p.evaluate(() => window.__game.scene.getScene('Map').hofTexture())) === 'tb_map_hof', 'Hofladen auf der Karte wie gewohnt', await p.evaluate(() => window.__game.scene.getScene('Map').hofTexture()));
+check((await p.evaluate(() => window.__game.scene.getScene('Map').hofTexture())) === NORMAL, 'Hofladen auf der Karte wie gewohnt', await p.evaluate(() => window.__game.scene.getScene('Map').hofTexture()));
 await p.goto(URL0); await bereit(p, 1400);
 await toMap();
 tt = await alleToasts('Map');
