@@ -1,6 +1,6 @@
 // Milchwerk ohne Netz: Diese Datei hält das Spiel im Speicher des Geräts.
 // STAND ändert sich mit jeder neuen Fassung (tools/github.mjs setzt ihn), dann holt der Browser alles neu.
-const STAND = '0.99.14-885aa94e73';
+const STAND = '0.99.14-fba6efada0';
 const CACHE = 'milchwerk-' + STAND;
 // Die Bilderpakete sind groß und ändern sich selten: Sie haben ihren eigenen Speicher und bleiben über neue Fassungen hinweg liegen.
 const PAKETE = ["karte3d.pack?v=7023277046","stil3d.pack?v=1b7a32db83"];

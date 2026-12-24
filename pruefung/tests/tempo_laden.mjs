@@ -182,6 +182,17 @@ check(await ev('return T.beimGehen === false'), 'Laden verlassen: der Hintergrun
 check(await ev(`return !S.textures.exists('bg_shop') && !S.textures.exists('laden_bretter')`), 'Laden verlassen: der Speicher ist frei');
 await geh('Shop', { visit: true });
 await pruefe('Laden, wiedergekommen', 'Shop', SHOP);
+// Genau in dem Augenblick gedreht, in dem der nächste Ort schon bestellt ist: Nur der kommt, nicht der Laden dazu. (Bis 0.99.13 lagen beide übereinander.)
+{
+  const n = await starts();
+  await ev(`S.game.loop.sleep(); S.scene.start('Menu')`);
+  await p.setViewportSize({ width: VH, height: VW }); await p.waitForTimeout(400);
+  await ev('S.game.loop.wake()'); await laeuft('Menu', n);
+  const da = await ev(`return S.game.scene.getScenes(true).map((x) => x.scene.key).filter((k) => k !== 'Cursor')`);
+  check(da.join() === 'Menu', 'Beim Verlassen gedreht: Es gibt nur einen Ort', da);
+  check(await ev(`return (S.scale.width > S.scale.height) === (innerWidth > innerHeight)`), 'Beim Verlassen gedreht: Der neue Ort hat gleich das neue Format');
+  await p.setViewportSize({ width: VW, height: VH }); await p.waitForTimeout(600);
+}
 // Feierabend: erst die Feier (frisch), dann ein Tipp mitten hinein, dann nach der Feier.
 await geh('Shop', { ...stats, visit: false, stars: 3, earned: 420, served: 14, made: 3, total: 15 });
 check(await ev(`return !!S.feier`), 'Laden am Abend: Die Feier läuft');

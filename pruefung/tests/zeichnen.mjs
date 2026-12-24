@@ -87,6 +87,8 @@ const r = await p.evaluate(() => {
   const takt = (hz) => { const st = window.__takt.stat; let bilder = 0; const f = () => { bilder++; }; g.events.on('postrender', f); let z = performance.now() + 1e4 + hz * 1e4; const aus = st.ausgelassen; for (let i = 0; i < hz; i++) { z += 1000 / hz + (i % 2 ? 0.3 : -0.3); g.loop.step(z); } g.events.off('postrender', f); return { bilder, ausgelassen: st.ausgelassen - aus }; };
   alles.destroy(); s.textures.remove('zeichnen_probe');
   out.takt = { an: window.__takt.stat.an, hz60: takt(60), hz90: takt(90), hz100: takt(100), hz120: takt(120), hz144: takt(144) };
+  // Ein Wechsel der Schärfe leert die Zeichenfläche: Gleich das nächste Bild (8 ms danach) muss kommen, sonst wäre der Bildschirm kurz schwarz.
+  { let bilder = 0; const f = () => { bilder++; }; const k = window.__hidpi.factor(); let z = performance.now() + 5e6; g.loop.step(z); g.events.on('postrender', f); for (const neu of [k === 1 ? 1.25 : 1, k]) { window.__hidpi.set(neu); g.loop.step(z += 8.3); } g.events.off('postrender', f); out.takt.nachWechsel = bilder; }
   g.loop.wake();
   return out;
 });
@@ -101,6 +103,7 @@ const T = r.takt;
 check(T.an === handy, handy ? 'Am Handy ist der Takt an' : 'Am Rechner bleibt der Takt frei', String(T.an));
 check(T.hz60.bilder === 60 && T.hz90.bilder === 90 && T.hz100.bilder === 100, 'Bei 60, 90 und 100 Hz wird jedes Bild gezeichnet', T);
 check(handy ? Math.abs(T.hz120.bilder - 60) <= 1 && Math.abs(T.hz144.bilder - 72) <= 1 : T.hz120.bilder === 120 && T.hz144.bilder === 144, handy ? 'Bei 120 und 144 Hz wird jedes zweite Bild gezeichnet' : 'Am Rechner wird auch bei 120 und 144 Hz jedes Bild gezeichnet', T);
+check(T.nachWechsel === 2, 'Nach einem Wechsel der Schärfe wird das nächste Bild immer gezeichnet', T);
 
 // ---------- 4. Messung ----------
 await p.waitForTimeout(2500);
