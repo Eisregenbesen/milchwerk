@@ -152,6 +152,8 @@ await bis('return s.zeig && s.zeig.o === s.orders[0];', 'Tipp links', 3000);
 z = await glanz();
 check(z.ware === '0:3 0:6', 'Eine andere Bestellung angetippt: Nur ihre Ware leuchtet noch', z);
 // Greifen und einräumen, mit der Maus
+// Der Kranz erlischt nach 2,6 Sekunden. Auf einem langsamen Rechner wäre das vor der letzten Prüfung, deshalb hier länger.
+await g('s.zeig.uhr.delay = 9000;');
 const vorher = await g(`const it = s.items.find((i) => i.life === 3); return { x: it.x, y: it.y, d: it.depth, w: it.angle };`);
 const fach = await g('return s.slotPos(s.stockOf(s.products[0]), 0);');
 const q0 = await seite(vorher), q1 = await seite(fach);
@@ -165,6 +167,7 @@ await bis(`return s.stockOf(s.products[0]).items.length === 2;`, 'Ware eingeräu
 await bis(`return s.orders[0].needs[0].text.text === '2/3';`, 'Zettel zählt weiter', 4000);
 z = await glanz();
 check(!z.schild.length && z.ware === '0:6', 'Eingeräumt: Der Zettel zählt weiter, das alte Schild ist weg, der Rest leuchtet noch', z);
+await g('if (s.zeig) s.zeig.uhr.delay = 2600;');
 await bis('return !s.zeig;', 'Das Leuchten hört von selbst auf', 12000);
 check(!(await glanz()).ware && !(await g(`return s.children.list.some((c) => c.type === 'Item' || (c.list && c.list.some((q) => q.texture && q.texture.key === 'zeig_schein')));`)), 'Danach leuchtet nirgends mehr etwas');
 const ruhe = await g(`return s.items.map((i) => ({ id: i.product.id, k: i.scale, t: i.depth, n: i.list.length }));`);

@@ -1,11 +1,11 @@
 // Bilder vom Spieltag in allen sieben Läden (seit 0.57, für den Vorher-Nachher-Vergleich der Grafik im Laden).
-//   node tests/ladenbild.mjs <port|land|klein> <name>   Bilder nach /tmp/t/LB_<name>_<format>_<laden>.png (SCALE=2 für doppelte Auflösung, SEED=1 für festen Zufall, EVENT=hitze für ein festes Tagesereignis)
-// „klein“ ist ein Handy mit 360 Punkten Breite: Dort muss alles noch lesbar sein.
+//   node tests/ladenbild.mjs <port|land|klein|lang> <name>   Bilder nach /tmp/t/LB_<name>_<format>_<laden>.png (SCALE=2 für doppelte Auflösung, SEED=1 für festen Zufall, EVENT=hitze für ein festes Tagesereignis)
+// „klein“ ist ein Handy mit 360 Punkten Breite: Dort muss alles noch lesbar sein.  „lang“ ist ein langes Handy (390×812).
 // Dazu die Galerie-Seiten Waren und Kundschaft. Endet mit „ALLES OK“, wenn es keine Fehler im Browser gab.
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
 import { bereit } from './_laden.mjs';
 const [fmt = 'port', name = 'nachher', only = ''] = process.argv.slice(2);
-const [VW, VH] = fmt === 'port' ? [720, 1280] : fmt === 'klein' ? [360, 640] : [1280, 720];
+const [VW, VH] = fmt === 'port' ? [720, 1280] : fmt === 'klein' ? [360, 640] : fmt === 'lang' ? [390, 812] : [1280, 720];
 const BASE = process.env.URL || 'file:///home/user/milchwerk/dist-single/index.html';
 const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 const ctx = await b.newContext({ viewport: { width: VW, height: VH }, deviceScaleFactor: +(process.env.SCALE || 1) });
