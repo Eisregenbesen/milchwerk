@@ -99,6 +99,8 @@ for (const M of order) {
   }
 
   // 4. Der Laden läuft: Ware steht im Regal (die Preisschilder sitzen im Regalbild), Bild gemacht.
+  // Bei wenigen Bildern je Sekunde kommt die erste Lieferung später an.
+  await p.waitForFunction(`(${S})?.items.length > 0`, null, { timeout: 30000 }).catch(() => {});
   const run = await p.evaluate(`(() => { const s = ${S}; return { items: s.items.length, shelf: s.shelves.map(x => x.items.length).reduce((a, c) => a + c, 0) }; })()`);
   check(run.items > 0 && run.shelf > 0, `${M}: im Laden steht Ware im Regal`, JSON.stringify(run));
   await p.screenshot({ path: `/tmp/t/${tag}_${M}.png` });
