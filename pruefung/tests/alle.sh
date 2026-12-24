@@ -221,6 +221,17 @@ run teile node tests/teile.mjs
 run tempo_port node tests/tempo.mjs port
 run tempo_land node tests/tempo.mjs land
 run tempo_handy node tests/tempo.mjs port handy
+# Schneller zeichnen, gleichmäßiger Takt am Handy, Schärfe nach Tempo (seit 0.99.14).
+run zeichnen_handy node tests/zeichnen.mjs handy
+run zeichnen_rechner node tests/zeichnen.mjs rechner
+# Dasselbe Bild mit weniger Arbeit: Karte beim Schieben, Balken im Spieltag, Laden nach einem Tipp (seit 0.99.14).
+run tempo_karte_port node tests/tempo_karte.mjs port
+run tempo_karte_land node tests/tempo_karte.mjs land
+run tempo_tag_port node tests/tempo_tag.mjs port
+run tempo_tag_land node tests/tempo_tag.mjs land
+run tempo_laden_port node tests/tempo_laden.mjs port
+run tempo_laden_land node tests/tempo_laden.mjs land
+run regeln_schaerfe bash -c 'npx esbuild tests/schaerfe.ts --bundle --platform=node --outfile=/tmp/schaerfe.cjs --log-level=error && node /tmp/schaerfe.cjs'
 # Logikfehler aus der Durchsicht (seit 0.99): XP-Reste, Kassenkraft, Ware in der Hand, volle Fächer, fester Tag, Laden im Minus, Doppeltipps
 for f in port land; do for l in de en es ru; do run logik_${f}_$l node tests/logik.mjs $f $l; done; done
 # Zufallstipper (seit 0.99): Tausende Tipps kreuz und quer, ohne zu zeichnen

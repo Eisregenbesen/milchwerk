@@ -74,7 +74,7 @@ check(s2.view.z > s.view.z + 0.05, 'Taste + zoomt wieder hinein', s2.view.z.toFi
 
 // 3. Controller: linke Schultertaste zoomt heraus
 await reset();
-await p.evaluate(() => { const btns = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })); btns[4] = { pressed: true, value: 1 }; window.__pad = { id: 'test', index: 0, connected: true, axes: [0, 0, 0, 0], buttons: btns, mapping: 'standard', timestamp: 0 }; });
+await p.evaluate(() => { const btns = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })); btns[4] = { pressed: true, value: 1 }; window.__pad = { id: 'test', index: 0, connected: true, axes: [0, 0, 0, 0], buttons: btns, mapping: 'standard', timestamp: 0 }; window.dispatchEvent(new Event('gamepadconnected')); });
 await p.waitForTimeout(2500);
 await p.evaluate(() => { window.__pad = null; });
 s = await probe(); above(s, 'Controller');
