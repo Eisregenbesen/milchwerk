@@ -223,6 +223,12 @@ await lies(`f.urkunde.schliessen()`);
 check(await lies(`return s.extra.urkunde === 3 && !f.urkunde && !m.children.getByName('urkunde')`), 'Geschlossen ist sie gemerkt und weg');
 await p.waitForTimeout(2600);
 check(!(await lies(`return !!f.urkunde`)), 'Sie kommt nicht noch einmal');
+// Schließt etwas anderes die Karte darunter (hier das Menü), geht die Urkunde sauber mit.
+await lies(`s.extra.urkunde = 2`);
+check(await warte(`return !!f.urkunde?.fertig()`, 45000), 'Eine neue Urkunde kommt von selbst');
+await lies(`m.openMenu(false)`);
+check(await lies(`return !f.urkunde && !m.children.getByName('urkunde') && m.card?.id === 'menu'`), 'Geht das Menü auf, ist sie weg', await lies(`return m.card?.id`));
+await lies(`m.closeCard(false)`);
 await lies(`m.openMenu(false)`);
 await p.waitForTimeout(300);
 await tap(await lies(`return m.hubBtns.find((b) => b.kind === 'menu' && b.id === 'statistik')`), 500);

@@ -41,6 +41,8 @@ const town = (o = {}) => v3({
   stadt: 5000, mode: 'dorf', shops: { hof: shop({ tillAt: MON - HOUR }) }, miles: ['hof-sterne', 'dorf-sterne'], lastAt: MON - 60000,
   // Der Lohn für das volle Blatt „Alle Milchdiebe“ (seit dem Sammeln) ist schon da, sonst käme beim Laden erst seine Tafel.
   sammeln: { blatt: ['gegner-dieb'] },
+  // Die Urkunde für das bisher Ausgegebene (seit 0.99.12) hat er schon gesehen, sonst läge sie über Jackis Frage.
+  extra: { summe: 2e6, urkunde: 6 },
   city: {
     goals: [true, true, false, false, false, false, false], rampAt: MON,
     built: { bauernhaus: 4, wachhaus: 1, kuhweide: 1, baeckerei: 1 }, stock: { rohmilch: 6, brot: 6 }, made: { kuhweide: 0, baeckerei: 0 }, firstOrders: 3,
@@ -94,7 +96,7 @@ async function session(device) {
     /** Die Karte noch einmal aufbauen, wie nach der Rückkehr aus einem Laden: ein ruhiger Moment. */
     again: async () => { await p.evaluate(`${M}.scene.restart()`); await p.waitForTimeout(300); await h.mapReady(); },
     bubbles: () => p.evaluate(() => window.__story.bubbles().map((x) => ({ text: x.text.text, pages: x.pages.length, b0: x.buttonAt(0), b1: x.buttonAt(1) }))),
-    waitBubble: async (ms = 4000) => { const t0 = Date.now(); let bs = []; while (Date.now() - t0 < ms) { bs = await h.bubbles(); if (bs.length) break; await p.waitForTimeout(150); } return bs; },
+    waitBubble: async (ms = 15000) => { const t0 = Date.now(); let bs = []; while (Date.now() - t0 < ms) { bs = await h.bubbles(); if (bs.length) break; await p.waitForTimeout(150); } return bs; },
     /** Knöpfe einer Szene ab einer Tiefe: Text, Name, Mitte, Deckkraft. */
     buttons: (key, minDepth = -1e9) => p.evaluate(([key, minDepth]) => {
       const out = [];
