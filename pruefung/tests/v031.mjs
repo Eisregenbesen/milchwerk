@@ -70,7 +70,7 @@ check('Verzug: Kundschaft vor der Lieferung', firstOrder > 0 && firstOrder < 6, 
 check('Verzug: Wagen kommt trotz Disponent erst spät', firstDelivery >= 14.5 && firstDelivery < 17, `erste Lieferung ${firstDelivery.toFixed(1)} s, Ware fehlte vorher: ${lackSeen}`);
 await shot('verzug1');
 
-// ---------- 2) Kontrolle vom Amt: durchgefallen kostet 75 % vom Verdienst ----------
+// ---------- 2) Kontrolle vom Amt: 10 % je Mangel, bis zu 30 % und im Hofladen höchstens 1.000 Taler ----------
 await p.evaluate(`(() => { const s = ${S}; s.setSpeed(1); s.inspectAt = 90 - s.timeLeft + 10.5; const it = s.shelves.flatMap(sh => sh.items)[0] || s.items[0]; s.makeSour(it); })()`);
 await p.waitForTimeout(1200);
 await shot('kontrolle0');
@@ -90,7 +90,8 @@ await p.waitForTimeout(1500);
 await shot('bon');
 const st = await p.evaluate(() => JSON.parse(JSON.stringify(window.__game.scene.getScene('Shop').stats)));
 const after = await p.evaluate(() => ({ taler: window.__save().taler, stadt: window.__save().stadt }));
-check('Kontrolle: Abzug ist 75 % vom Verdienst', st.inspectCut === Math.round(st.earned * 0.75) && st.inspectCut >= 750, `verdient ${st.earned}, Abzug ${st.inspectCut}`);
+check('Kontrolle: richtige Stufe und Grenze im Hofladen', st.inspectIssues > 0 && st.inspectRate === Math.min(3, st.inspectIssues) * 10 && st.inspectCap === 1000);
+check('Kontrolle: Abzug entspricht dem Urteil', st.inspectCut === Math.min(1000, Math.floor(st.earned * st.inspectRate / 100)), `verdient ${st.earned}, Abzug ${st.inspectCut}`);
 check('Kontrolle: Kasse stimmt', after.taler === before.taler + (st.earned - before.earned) + st.bonus - st.penalty - st.untidy - st.rent - st.inspectCut, `${before.taler} → ${after.taler}`);
 check('Kontrolle: Sterne-Bonus bleibt', st.bonus > 0, `${st.bonus}`);
 // Der Anteil der Stadtkasse ist seit 0.63 10 % (vorher 15 %).

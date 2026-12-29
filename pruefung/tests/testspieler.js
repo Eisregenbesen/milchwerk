@@ -12,13 +12,54 @@
   function botStep(s, dt) {
     const cfg = window.__botCfg;
     if (!cfg.on || !s.running) return;
+    if (window.rufProbe && s.zeig?.ruf) {
+      const {o,ruf}=s.zeig;
+      const p=window.rufProbe;
+      if (!p.dauer) {
+        p.auftrag=o.kind;
+        p.ware=ruf.product.id;
+        p.zeit=o.patience;
+        p.reaktion=s.__cd;
+        p.leben=ruf.life;
+        window.rufStart={o,ruf};
+      }
+      p.dauer += dt;
+    } else if (window.rufProbe?.dauer && window.rufStart) {
+      const {o,ruf}=window.rufStart;
+      window.rufProbe.ende={fertig:o.ready,ort:ruf.st,leben:ruf.life,zeit:o.patience};
+      window.rufStart=null;
+    }
     s.__cd = (s.__cd ?? 0.5) - dt;
     if (s.__cd > 0) return;
+    if (cfg.alltag) {
+      // Eigener Strom für wechselnde Griffdauer und kurze Denkpausen.
+      // Kein Einfluss auf die Zufallsfolge für Lieferungen oder Bestellungen.
+      const zufall = () => (cfg.takt = (Math.imul(cfg.takt,1664525)+1013904223)>>>0) / 4294967296;
+      if (zufall() < .025) { s.__cd = .7 + zufall()*1.6; act('pause'); return; }
+      cfg.drag = cfg.zug * (.74 + zufall()*.52);
+      cfg.serve = cfg.kasse * (.7 + zufall()*.6);
+      cfg.abgelenkt = zufall() < .12;
+    }
     // 1) fertige Bestellung abkassieren (wenig Geduld zuerst)
+    if (window.rufProbe && s.zeig?.ruf) window.rufProbe.aktionen++;
     let o = null;
     for (const x of s.orders) if (x && x.ready && (!o || x.patience < o.patience)) o = x;
+    if (cfg.nurKasse) {
+      // Pro Bestellung erst nach einer Reaktionszeit tippen, sonst alles den Helfern überlassen.
+      if (s.__gesehen !== o) { s.__gesehen = o; s.__warten = cfg.serve; }
+      if (!o || (s.__warten -= dt) > 0) return;
+      s.tryServe(o); act('serve'); return;
+    }
     if (o) { s.tryServe(o); s.__cd = cfg.serve; act('serve'); return; }
     const room = (sh) => sh.cap - sh.items.length;
+    // Wer Jackis einmaligen Tipp befolgt, räumt die markierte Ware vor dem Aufräumen ein.
+    // Keine Abkürzung bei Reaktion, Griffdauer oder Fehlgriffchance.
+    const hinweis = window.rufFolgen && s.zeig?.ruf;
+    if (hinweis && hinweis.st === 'pile' && !hinweis.sour && room(s.stockOf(hinweis.product)) > 0) {
+      window.griffZahl++;
+      einraeumen(hinweis);
+      return;
+    }
     // 2) Saures aus dem Regal
     for (const sh of s.shelves) {
       const i = sh.items.findIndex((it) => it.sour);
@@ -38,10 +79,13 @@
     // 4) Maschine füllen
     const mode = window.__save().mode;
     const inp = INPUT[mode] || [];
-    const idle = (s.stations || []).find((st) => st.left <= 0 && s.shelves.some((sh) => sh.product === st.product) && s.stockOf(st.product).items.length <= 2 && room(s.stockOf(st.product)) > 0);
+    // Zusatzprobe im Hof. Nur bei Bedarf kochen, sofern keine passende Ware schon zum Einräumen bereitliegt.
+    const fehlt = p => (need.get(p) || 0) > s.stockOf(p).items.length;
+    const direkt = cfg.gezielt && pile.some(it => !it.sour && fehlt(it.product));
+    const idle = !direkt && (s.stations || []).find((st) => (!cfg.gezielt || fehlt(st.product)) && st.left <= 0 && s.shelves.some((sh) => sh.product === st.product) && s.stockOf(st.product).items.length <= 2 && room(s.stockOf(st.product)) > 0);
     if (idle) {
       const milk = pile.filter((it) => !it.sour && !it.pack && inp.includes(it.product.id)).sort((a, b) => a.life - b.life)[0];
-      if (milk && (s.stockOf(milk.product).items.length >= 2 || milk.life <= 3 || room(s.stockOf(milk.product)) <= 0)) {
+      if (milk && (!cfg.gezielt || !need.has(milk.product)) && (s.stockOf(milk.product).items.length >= 2 || milk.life <= 3 || room(s.stockOf(milk.product)) <= 0)) {
         s.cook(milk, idle); s.__cd = cfg.drag; act('cook'); return;
       }
     }
@@ -56,12 +100,27 @@
       if (ca !== cb) return cb - ca;
       return a.life - b.life;
     });
-    const it = cands[0];
+    if(cfg.rat){
+      // Jackis Tipp zum Wartebalken. Bei gleichem Bedarf bleibt die bisherige Reihenfolge.
+      const dringend=new Map();
+      for(const x of s.orders)if(x&&!x.ready&&x.kind!=='schnapper'&&x.kind!=='pendler'){
+        for(const z of x.needs)if(s.stockOf(z.product).items.length<z.n)
+          dringend.set(z.product,Math.min(dringend.get(z.product)??2,x.patience/x.max));
+      }
+      cands.sort((a,b)=>(dringend.get(a.product)??2)-(dringend.get(b.product)??2));
+    }
+    const it = cfg.abgelenkt && cands.length>1 ? cands[1] : cands[0];
     if (pal && (!it || need.has(pal.product) || !need.has(it.product))) {
       s.unpack(pal, s.stockOf(pal.product)); s.__cd = cfg.drag; act('unpack'); return;
     }
-    if (it) {
+    if (it) return einraeumen(it);
+    function einraeumen(it) {
       const sh = s.stockOf(it.product);
+      // Eigener Zufallsstrom für einen echten Griff ins falsche Fach.
+      // Weder Waren noch Kunden hängen vom Ziehen dieses Wurfs ab.
+      if (cfg.fehlgriff && (cfg.griffSeed = (Math.imul(cfg.griffSeed,1664525) + 1013904223) >>> 0) < cfg.fehlgriff * 4294967296) {
+        s.reject(it, 'Falsches Fach', true); s.__cd = cfg.drag; act('fehlgriff'); return;
+      }
       let at = sh.items.findIndex((x) => !x.sour && x.life > it.life);
       if (at < 0) at = sh.items.length;
       s.place(it, sh, at, true); s.__cd = cfg.drag; act('place'); return;

@@ -231,8 +231,11 @@ const pb = await buttons('Game', 5000);
 await shot('6_pause');
 // Der Knopf zum Abbrechen ist der vorletzte der Pause-Tafel (darunter steht nur "Weiterspielen").
 const quit = pb.sort((a, z) => a.y - z.y)[pb.length - 2];
-await tap(quit); await mapReady();
-check((await active()) === 'Map', '"Tag abbrechen" in der Pause führt auf die Karte', `${await active()} | ${quit && quit.text}`);
+await tap(quit);
+check((await active()) === 'Game', 'Der erste Tipp auf „Tag abbrechen“ lässt die Pause offen');
+check(await press('Game', '^(Ja, abbrechen|Yes, abandon|Sí, abandonar|Да, прервать)$', 5010), 'Der Abbruch lässt sich bestätigen');
+await mapReady();
+check((await active()) === 'Map', 'Der bestätigte Abbruch führt auf die Karte', `${await active()} | ${quit && quit.text}`);
 // Ende eines Tages: Der Knopf unten links heißt "Karte" und führt dorthin.
 await p.evaluate(`${M}.openMenu(false)`); await p.waitForTimeout(300);
 await tap(await hub('menu', 'weiter')); await on('Game');

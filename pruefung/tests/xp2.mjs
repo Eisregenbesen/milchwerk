@@ -30,7 +30,13 @@ j = await sv(); console.log('2 after level-up day', { level: j.level, xp: j.xp, 
 await seed({ upgrades: {}, xp: 200, level: 1 });
 await start();
 await p.evaluate(`${S}.gainXp(50)`); await p.keyboard.press('Escape'); await p.waitForTimeout(500);
-await p.mouse.click(640, 360 + 287 - 108); await p.waitForTimeout(800);
+for (const name of ['tag-abbrechen', 'abbruch-ja']) {
+  const { x, y } = await p.evaluate(name => {
+    const o = window.__game.scene.getScene('Game').children.getByName(name);
+    return { x: o.x, y: o.y };
+  }, name);
+  await p.mouse.click(x, y); await p.waitForTimeout(450);
+}
 j = await sv(); console.log('3 after abort', await p.evaluate(`window.__game.scene.getScenes(true).map(s => s.scene.key)`), 'xp in memory via slot panel n/a, saved xp', j.xp);
 // 4 Sahne-Ausbau "Bekannte Marke" 2: nur noch 4 Stufen, alles frei bei 960
 await seed({ upgrades: {}, xp: 955, level: 3, sahne: 6, sahneSpent: 5, perks: { sorte: 2 }, erfolge: [] });

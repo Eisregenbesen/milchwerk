@@ -3,7 +3,7 @@
 // 1. Alter Spielstand ohne Musik-Art: gemütlich. Welches Lied wo: Karte, Laden und Spieltag eines Markts, Milchwache,
 //    zurück zur Karte, Titelbild. Drehen mitten im Spieltag wechselt das Lied nicht.
 // 2. Einstellungen (Karte und Pause): das Feld unter „Musik“ zeigt die Art, ein Tipp wechselt (gespeichert, für alle
-//    Spielstände), alle Texte bleiben in der Tafel. Mit Techno spielt die Karte wie bis 0.64 das Stück des Markts.
+//    Spielstände), alle Texte bleiben in der Tafel. Die Karte spielt ihr eigenes Techno-Set.
 // 3. Kurze Melodien an den richtigen Stellen: drei Sterne (nicht bei zwei), Viertelfest, Finale.
 // 4. Nur mit Sprache de (der Klang hängt nicht an der Sprache): jedes Lied offline gerechnet: nicht stumm, kein Übersteuern,
 //    so laut wie Techno, nicht mehr Klangquellen als Techno; Übergang zwischen zwei Liedern ohne Loch und ohne Knall;
@@ -139,8 +139,8 @@ await shot('3_einstellungen_gemuetlich');
 await tap({ x: pn.zone.x, y: pn.zone.y });
 check((await p.evaluate(() => window.__save().musicStyle)) === 'techno', 'ein Tipp: Techno');
 check((await p.evaluate((k) => JSON.parse(localStorage.getItem(k)).musicStyle, KEY)) === 'techno', 'und gespeichert');
-// Mit Techno spielt die Karte wie bis 0.64 das Stück des aktuellen Markts (Dorfladen: das vom Hofladen).
-check((await want()) === 'techno:hof' && (await playing('techno:hof')) === 'techno:hof', 'Techno auf der Karte: das Stück wie früher', await now());
+// Die Karte hat ein eigenes Techno-Set.
+check((await want()) === 'techno:karte' && (await playing('techno:karte')) === 'techno:karte', 'Techno auf der Karte: eigenes Set', await now());
 pn = await checkPanel('Map', 'Einstellungen mit Techno');
 await shot('4_einstellungen_techno');
 // Die Art gilt für alle Spielstände, wie Lautstärke und Sprache.
@@ -148,7 +148,7 @@ await p.evaluate(() => window.__sichern.slotSave && 0);
 // Neu laden: bleibt Techno.
 await p.goto('about:blank'); await p.goto(URL0);
 await on('Map');
-check((await p.evaluate(() => window.__save().musicStyle)) === 'techno' && (await want()) === 'techno:hof', 'nach dem Neuladen: weiter Techno');
+check((await p.evaluate(() => window.__save().musicStyle)) === 'techno' && (await want()) === 'techno:karte', 'nach dem Neuladen: weiter Techno');
 // Im Spieltag (Pause) gibt es dasselbe Feld; zurück auf gemütlich.
 await p.evaluate(() => window.__town.play(window.__game.scene.getScene('Map')));
 await on('Shop');

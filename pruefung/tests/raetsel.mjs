@@ -9,12 +9,13 @@
 // 6. Alles liegt im Bild, Schrift mindestens 20 Spielpunkte (hochkant), auch bei 360 × 780. „Weniger Bewegung“ geht. Mit `?titel` kein Knopf.
 //    Keine fehlenden Übersetzungen, keine Seitenfehler.
 //   node tests/raetsel.mjs <port|land> <de|en|es|ru>     Bilder nach /tmp/t (Rae<p|l>_<sprache>_*.png). Endet mit „ALLES OK“.
-import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
+import { chromium } from 'playwright-core';
+import { existsSync } from 'node:fs';
 const [fmt = 'port', L = 'de'] = process.argv.slice(2);
 const VP = fmt === 'port' ? { width: 360, height: 780 } : { width: 1280, height: 720 };
 const VR = { width: VP.height, height: VP.width };
 const tag = `Rae${fmt[0]}_${L}`;
-const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+const b = await chromium.launch({ executablePath: process.env.CHROME || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : '/usr/bin/google-chrome'), args: process.env.CANVAS === '1' ? ['--disable-webgl'] : ['--no-sandbox', '--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
 const ctx = await b.newContext({ viewport: VP, deviceScaleFactor: fmt === 'port' ? 2 : 1 });
 const p = await ctx.newPage();
 const errs = [];
@@ -65,11 +66,11 @@ const layout = async (what) => {
 const drehen = async (v) => { await p.setViewportSize(v); await p.waitForTimeout(700); };
 
 // ---------- 1. Alter Stand, Knopf im Titelbild ----------
-await p.goto(URL0);
+await p.goto(URL0, {timeout: 150000});
 await waitFor(() => p.evaluate(() => !!window.__raetsel && !!window.__save));
 await p.evaluate(([k, l]) => { const s = JSON.parse(JSON.stringify(window.__save())); delete s.raetsel; Object.assign(s, { started: true, tutDone: true, day: 4, money: 200, stadt: 500, lang: l, music: 0, sound: 0 }); s.story = { ...s.story, asked: true, prolog: true }; localStorage.clear(); localStorage.setItem(k, JSON.stringify(s)); Storage.prototype.setItem = () => {}; }, [KEY, L]);
-await p.goto(URL0);
-await waitFor(async () => (await active()).includes('Menu'), 20000);
+await p.goto(URL0, {timeout: 150000});
+await p.waitForFunction(() => __game.scene.isActive('Menu') && !document.querySelector('#start')?.getClientRects().length, null, {timeout: 150000});
 await p.waitForTimeout(900);
 check(await p.evaluate(() => window.__save().raetsel?.st === ''), 'Alter Stand lädt, die Rätsel beginnen leer');
 check((await p.evaluate(() => window.__i18n.checkTable())).length === 0, 'Tabellen der Texte vollständig');
@@ -150,8 +151,8 @@ await shot('4gedreht');
 await drehen(VP);
 check(JSON.stringify((await pruef()).brett) === brettVor, 'und zurückgedreht auch');
 // Neu laden mittendrin
-await p.goto(URL0);
-await waitFor(async () => (await active()).includes('Menu'), 20000);
+await p.goto(URL0, {timeout: 150000});
+await p.waitForFunction(() => __game.scene.isActive('Menu') && !document.querySelector('#start')?.getClientRects().length, null, {timeout: 150000});
 await p.waitForTimeout(300);
 await start({ nr: 6 });
 check(JSON.stringify((await pruef()).brett) === brettVor && (await pruef()).zuege === 1, 'Nach dem Neuladen auch');
@@ -170,9 +171,11 @@ check(s.ende && st.raetsel.st === '333333' && st.raetsel.lauf === null, `Rätsel
 check(st.stadt === vorKasse + 15, 'Fünfzehn Taler liegen sofort in der Stadtkasse', [vorKasse, st.stadt]);
 await waitFor(async () => !!(await hit('weiter')), 6000);
 await waitFor(async () => (await pruef()).feier === 0, 6000);
-await p.waitForTimeout(1300);
+// Die Feier endet, wenn die Münzen abheben. Das Zählwerk startet erst bei ihrer Ankunft.
+const kassenstand = () => pruef().then(q => q.texte.some(t => t.t.replace(/\D/g, '') === String(st.stadt)));
+await waitFor(kassenstand, 15000);
 await layout('Schlussbild');
-check((await pruef()).texte.some((t) => t.t.replace(/\D/g, '') === String(st.stadt)), 'Die Stadtkasse im Bild hat hochgezählt');
+check(await kassenstand(), 'Die Stadtkasse im Bild hat hochgezählt');
 await shot('5schluss');
 await drehen(VR);
 check((await stored()).stadt === st.stadt && !!(await hit('weiter')), 'Drehen auf dem Schlussbild zahlt nichts doppelt');
@@ -182,10 +185,18 @@ await press('nochmal', 700);
 s = await pruef();
 check(s.nr === 6 && s.zuege === 0 && !s.ende, '„Nochmal“ stellt dasselbe Regal wieder hin');
 await loesen();
-await waitFor(async () => !!(await hit('weiter')), 6000);
+await waitFor(async () => !!(await hit('uebersicht')), 6000);
 check((await stored()).stadt === st.stadt, 'Noch einmal gelöst: keine Taler doppelt');
-await press('weiter', 700);
-check((await pruef()).nr === 7, '„Weiter“ führt zum nächsten Rätsel');
+check(!await hit('weiter') && !await hit('nochmal'), 'Nach zwei Abschlüssen ist nur die Übersicht erreichbar');
+await press('uebersicht', 450);
+check(!(await hit('los')).on && !(await hit('nr6')).on, 'Start und Einzelkiste gesperrt');
+await tap(await hit('nr6'), 200);
+check((await pruef()).nr === 0, 'Kein Start über die Einzelkiste');
+await p.evaluate(() => { const ab = __save().raetsel.vollAb; __town.clock = () => new Date(ab - __raetsel.LADEZEIT); });
+await waitFor(async () => (await hit('los'))?.on);
+await press('los', 700);
+check((await pruef()).nr === 7, 'Nach dem Auffüllen geht es zum nächsten Rätsel');
+await p.evaluate(() => { __town.clock = () => new Date(); });
 
 // ---------- 5. Geschenk, Ablage, zweite Reihe ----------
 await start({ nr: 10 }, { st: '333333333' });
@@ -219,7 +230,11 @@ await start({ nr: 28 }, { st: '3'.repeat(27), deko: 2 });
 const hinten = s.brett.h.filter(Boolean).length;
 let verkauft = false;
 for (let i = 0; i < 40 && !verkauft; i++) { const x = await plan(); if (!x?.n) break; await zug(x.z); const t = await pruef(); verkauft = t.brett.h.filter(Boolean).length < hinten; if (t.ende) break; }
-await p.waitForTimeout(1100);
+// Erst nach Ende der Fluganimation alle Positionen prüfen, auch bei gedrosseltem Browser.
+await waitFor(async () => {
+  const b = await pruef();
+  return b.bild.every(x => { const [c, i] = x.k.split('.').map(Number); const o = ort(b, {c, s:i}); return Math.hypot(o.x-x.x,o.y-x.y)<3; });
+}, 6000);
 s = await pruef();
 check(verkauft && s.bild.length === s.brett.f.flat().concat(s.brett.a).filter((x) => x !== -1).length, 'Drei Gleiche vorn: verkauft, die hintere Reihe steht vorn', s.bild.length);
 check(s.bild.every((x) => { const [c, i] = x.k.split('.').map(Number); const o = ort(s, { c, s: i }); return x.sorte === (s.brett.f[c] ?? s.brett.a)[i] && Math.hypot(o.x - x.x, o.y - x.y) < 3; }), 'Bild und Brett sind gleich');
@@ -254,7 +269,7 @@ const heim = await p.evaluate(() => window.__town.menu?.() !== null);
 if (heim) check(eintrag.includes('raetsel'), 'Eintrag im Menü der Karte', eintrag);
 const missing = await p.evaluate(() => [...window.__i18n.missing]);
 check(missing.length === 0, 'Keine fehlenden Übersetzungen', missing);
-await p.goto(`${URL0}?titel`);
+await p.goto(`${URL0}?titel`, {timeout: 150000});
 await waitFor(async () => (await active()).some((x) => x === 'Menu' || x === 'Map'), 20000);
 await p.waitForTimeout(400);
 check(!(await p.evaluate(() => window.__raetsel.offen())), 'Mit `?titel` gibt es keinen Knopf');

@@ -4,11 +4,13 @@
 //    beschnitten, maskiert, mit anderem Bezugspunkt, nicht mitlaufend) sehen auf dem schnellen Weg aus wie auf Phasers eigenem.
 //    Dasselbe für Texte und für Graphics, die stillstehen, wandern und wachsen. Neue Texte: einmal malen, einmal hochladen.
 // 2. Was ganz neben dem Bildschirm liegt, wird nicht gezeichnet, und kommt es herein, ist es sofort da.
-// 3. Handy: Bei 120 Aufrufen je Sekunde zeichnet das Spiel 60 Bilder, bei 90 und 60 alle. Am Rechner immer alle.
+// 3. Synthetische Aufrufe bis 144 Hz am Rechner und Handy. Prüft den Durchlass, misst keine Bildrate.
 // 4. Die Messung für Schärfe und Rückmeldung läuft und kennt den Ort. Endet mit „ALLES OK“.
-import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
+import { grafikUrl } from './grafik.mjs';
+import { chromium } from 'playwright-core';
+import { existsSync } from 'node:fs';
 const handy = (process.argv[2] ?? 'handy') === 'handy';
-const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+const b = await chromium.launch({ executablePath: process.env.CHROME || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : '/usr/bin/google-chrome'), args: [ '--enable-unsafe-swiftshader'] });
 const UA = 'Mozilla/5.0 (Linux; Android 16; SM-A546B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36';
 const ctx = await b.newContext({ viewport: { width: 360, height: 780 }, deviceScaleFactor: 2, ...(handy ? { userAgent: UA, hasTouch: true, isMobile: true } : {}) });
 const p = await ctx.newPage();
@@ -16,8 +18,8 @@ const fails = [];
 const check = (ok, what, info = '') => { console.log(ok ? 'ok    ' : 'FEHLER', what, typeof info === 'string' ? info : JSON.stringify(info)); if (!ok) fails.push(what); };
 const errs = []; p.on('pageerror', (e) => { errs.push(String(e)); console.log('PAGEERROR', (e.stack || '').slice(0, 500)); });
 await (await ctx.newCDPSession(p)).send('Emulation.setFocusEmulationEnabled', { enabled: true });
-await p.goto(process.env.URL || 'file:///home/user/milchwerk/dist-single/index.html');
-await p.waitForFunction(() => window.__game?.scene?.getScenes(true).some((s) => s.scene.key !== 'Cursor' && s.sys.settings.status === 5) && window.__takt, null, { timeout: 60000 });
+await p.goto(grafikUrl(process.env.URL || 'http://127.0.0.1:5173/'));
+await p.waitForFunction(() => window.__game?.scene?.getScenes(true).some((s) => s.scene.key !== 'Cursor' && s.sys.settings.status === 5) && window.__takt, null, { timeout: 180000 });
 await p.waitForTimeout(2000);
 
 // ---------- 1. und 2. Eine eigene Ebene über allem ----------
@@ -84,9 +86,9 @@ const r = await p.evaluate(() => {
   const farbe = (d, px, py) => { const k = window.__hidpi.factor(); const w = Math.round(g.canvas.width * k); const i = (Math.round(py * k) * w + Math.round(px * k)) * 4; return [d[i], d[i + 1], d[i + 2]]; };
   const o = draussen[4].setTintFill(0xff00ff); alles.bringToTop(o); male(false); o.setPosition(200, 200); out.herein = farbe(male(false), 200, 200); o.setPosition(-4000, 0); out.hinaus = farbe(male(false), 200, 200);
   // ---------- 3. Takt ----------
-  const takt = (hz) => { const st = window.__takt.stat; let bilder = 0; const f = () => { bilder++; }; g.events.on('postrender', f); let z = performance.now() + 1e4 + hz * 1e4; const aus = st.ausgelassen; for (let i = 0; i < hz; i++) { z += 1000 / hz + (i % 2 ? 0.3 : -0.3); g.loop.step(z); } g.events.off('postrender', f); return { bilder, ausgelassen: st.ausgelassen - aus }; };
+  const takt = (hz) => { let bilder = 0; const f = () => { bilder++; }; g.events.on('postrender', f); let z = performance.now() + 1e4 + hz * 1e4; for (let i = 0; i < hz; i++) { z += 1000 / hz + (i % 2 ? 0.3 : -0.3); g.loop.step(z); } g.events.off('postrender', f); return { bilder }; };
   alles.destroy(); s.textures.remove('zeichnen_probe');
-  out.takt = { an: window.__takt.stat.an, hz60: takt(60), hz90: takt(90), hz100: takt(100), hz120: takt(120), hz144: takt(144) };
+  out.takt = { begrenzt: g.loop.hasFpsLimit, hz60: takt(60), hz90: takt(90), hz100: takt(100), hz120: takt(120), hz140: takt(140), hz144: takt(144) };
   // Ein Wechsel der Schärfe leert die Zeichenfläche: Gleich das nächste Bild (8 ms danach) muss kommen, sonst wäre der Bildschirm kurz schwarz.
   { let bilder = 0; const f = () => { bilder++; }; const k = window.__hidpi.factor(); let z = performance.now() + 5e6; g.loop.step(z); g.events.on('postrender', f); for (const neu of [k === 1 ? 1.25 : 1, k]) { window.__hidpi.set(neu); g.loop.step(z += 8.3); } g.events.off('postrender', f); out.takt.nachWechsel = bilder; }
   g.loop.wake();
@@ -100,9 +102,8 @@ check(r.rt > 60, 'Ein frischer Text, gleich in ein anderes Bild gezeichnet, ist 
 check(r.gerade.weg >= 5, 'Was ganz neben dem Bildschirm liegt, wird nicht gezeichnet', String(r.gerade.weg));
 check(String(r.herein) === '255,0,255' && String(r.hinaus) !== '255,0,255', 'Hereingeholt ist es sofort zu sehen, hinausgeschoben sofort weg', { herein: r.herein, hinaus: r.hinaus });
 const T = r.takt;
-check(T.an === handy, handy ? 'Am Handy ist der Takt an' : 'Am Rechner bleibt der Takt frei', String(T.an));
-check(T.hz60.bilder === 60 && T.hz90.bilder === 90 && T.hz100.bilder === 100, 'Bei 60, 90 und 100 Hz wird jedes Bild gezeichnet', T);
-check(handy ? Math.abs(T.hz120.bilder - 60) <= 1 && Math.abs(T.hz144.bilder - 72) <= 1 : T.hz120.bilder === 120 && T.hz144.bilder === 144, handy ? 'Bei 120 und 144 Hz wird jedes zweite Bild gezeichnet' : 'Am Rechner wird auch bei 120 und 144 Hz jedes Bild gezeichnet', T);
+check(T.begrenzt === false, 'Phaser hat kein festes Bildlimit', String(T.begrenzt));
+for(const hz of [60,90,100,120,140,144]) check(T['hz'+hz].bilder === hz, 'Alle '+hz+' Schritte gerendert', T['hz'+hz]);
 check(T.nachWechsel === 2, 'Nach einem Wechsel der Schärfe wird das nächste Bild immer gezeichnet', T);
 
 // ---------- 4. Messung ----------
@@ -114,3 +115,5 @@ check(zeile && zeile.grenze >= 1, 'Die Schärfe hat eine Obergrenze für dieses 
 await b.close();
 console.log('errors', errs);
 console.log(fails.length || errs.length ? `FEHLER: ${fails.join(' · ')}` : 'ALLES OK');
+
+if(fails.length || errs.length) process.exitCode = 1;

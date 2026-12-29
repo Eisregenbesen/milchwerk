@@ -5,7 +5,7 @@
 // 2. Nur auf der Karte: Laden, Spieltag, Milchwache und Titelbild sind still, zurück auf der Karte geht es weiter.
 // 3. Regler unter „Töne“ in den Einstellungen der Karte und in der Pause: zeigt die Stufe, ein Tipp eine Stufe weiter
 //    (gespeichert, für alle Spielstände), mit Meise zum Reinhören, „aus“ macht die Karte still, Texte bleiben in der Tafel.
-// 4. Zweites Lied: beim Betreten abwechselnd, Laden und Spieltag spielen dasselbe weiter.
+// 4. Musik: beim Betreten reihum, Laden und Spieltag spielen dasselbe weiter.
 // 5. Mit `?titel`: nichts Neues (kein Regler, keine Umgebung, nur das erste Lied).
 // 6. Nur mit Sprache de (der Klang hängt nicht an der Sprache): offline gerechnet. Umgebung nie stumm, sehr leise gegen die Musik,
 //    kein Übersteuern (auch mit Musik), wenig Klangquellen; zweite Lieder wie die ersten; Wechsel nach einem Durchlauf ohne Loch.
@@ -160,7 +160,7 @@ await p.evaluate(() => window.__game.scene.getScene('Game').scene.start('Map'));
 await on('Map');
 check(await ambOn(true), 'zurück auf der Karte: die Umgebung kommt wieder');
 const music2 = await mus();
-check(music2.song === 'karte' && music1.song === 'karte' && music2.nr !== music1.nr, 'Karte: beim nächsten Betreten das andere Lied', { vorher: music1.nr, jetzt: music2.nr });
+check(music2.song === 'karte' && music1.song === 'karte' && music2.nr !== music1.nr, 'Karte: beim nächsten Betreten das nächste Lied', { vorher: music1.nr, jetzt: music2.nr });
 await p.evaluate(() => window.__town.doors.wachhaus.go(window.__game.scene.getScene('Map')));
 await on('Battle');
 check(!(await ambOn(false, 3000)), 'in der Milchwache: keine Umgebung');
@@ -257,7 +257,7 @@ check(missing.length === 0, 'keine fehlenden Übersetzungen', missing);
 const T = URL0 + (URL0.includes('?') ? '&' : '?') + 'titel';
 await load(v3({ mode: 'dorf', stars: 12, seen: 6, shops: { hof: shop({}) }, city: cityA, miles: ['hof-sterne'] }), T);
 await p.waitForTimeout(1500);
-check(await p.evaluate(() => !window.__town.hear && !window.__klang.klangConfig.on && !window.__klang.liedConfig.zwei), '?titel: keine Umgebung, keine zweiten Lieder');
+check(await p.evaluate(() => !window.__town.hear && !window.__klang.klangConfig.on && !window.__klang.liedConfig.wechsel), '?titel: keine Umgebung, keine zweiten Lieder');
 const key0 = await p.evaluate(() => window.__game.scene.getScenes(true)[0]?.scene.key);
 await p.evaluate((k) => { const s = window.__game.scene.getScene(k); window.__sehen.settings(s, {}); }, key0);
 await p.waitForTimeout(600);

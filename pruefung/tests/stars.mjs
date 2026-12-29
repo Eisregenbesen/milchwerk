@@ -290,7 +290,8 @@ if (what === 'dorf') {
   await call(0); await stock(); await serve('erna');
   const mid = await p.evaluate(() => window.__save().friends.erna);
   await g(`s.pause();`); await p.waitForTimeout(500);
-  await click('Tag abbrechen|Abandon day|Abandonar el día|Прервать день'); await p.waitForTimeout(700);
+  await click('Tag abbrechen|Abandon day|Abandonar el día|Прервать день');
+  await click('Ja, abbrechen|Yes, abandon|Sí, abandonar|Да, прервать'); await p.waitForTimeout(700);
   console.log('abbruch: erna im Tag', mid, 'danach', await p.evaluate(() => window.__save().friends.erna), await active());
 
   // Im Hofladen gibt es keine Stammkundschaft mit Wünschen.

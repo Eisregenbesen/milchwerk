@@ -63,7 +63,7 @@ const look = () => p.evaluate(() => {
   const s = window.__game.scene.getScene('Game');
   const all = s.items.concat(s.shelves.flatMap((sh) => sh.items));
   return all.map((it) => ({
-    life: it.life, sour: it.sour, badge: it.badge.visible ? it.badge.texture.key : '', face: it.face.visible, num: 'num' in it,
+    life: it.life, sour: it.sour, badge: it.badge.visible ? it.badge.texture.key : '', face: 'face' in it || it.list.some((c) => c.texture?.key.startsWith('wface_')), num: 'num' in it,
     digits: it.list.filter((c) => c.type === 'Text' && c.visible && /\d/.test(c.text) && !/%|×/.test(c.text)).map((c) => c.text),
   }));
 });
@@ -71,7 +71,7 @@ let items = await look();
 const want = { 7: 'fbadge_gq', 5: 'fbadge_gq', 4: 'fbadge_o', 3: 'fbadge_o', 2: 'fbadge_r', 1: 'fbadge_r' };
 check(items.length === LIVES.length, 'sechs Waren geliefert', items.length);
 check(items.every((it) => it.badge === want[it.life]), 'Kreise: grün (klein im ruhigen Regal) ab 5, gelb bei 3 und 4, rot bis 2', items.map((it) => `${it.life}:${it.badge}`));
-// Seit 0.99.14 legt die Ware den unsichtbaren Text für die Zahl gar nicht mehr an (`num`).
+// Weder die alte Zahl noch das alte Gesicht werden als unsichtbare Objekte angelegt.
 check(items.every((it) => !it.face && !it.num && it.digits.length === 0), 'keine Zahl und kein Gesicht auf der Ware selbst', items);
 check(await p.evaluate(() => ['g', 'gq', 'o', 'r', 's0', 's1', 's2'].every((k) => window.__game.textures.exists('fbadge_' + k))), 'alle sieben Kreise gezeichnet');
 await shot('1_lieferung');

@@ -233,7 +233,10 @@ check((await pay()) === null && !has(await cardTexts(), T.payout), 'Dorfladen oh
 await closeCard();
 await p.evaluate(`${M}.openCard('markt', false)`); await p.waitForTimeout(500);
 pb = await pay();
-check(!!pb && pb.on && (await C(`return c.payoutOf(9000, 3).give;`)) === 1500, 'Supermarkt (dreifache Preise): Von 9.000 Talern bleiben 1.500, 1.500 kämen an', JSON.stringify(pb));
+check(!!pb && pb.on, 'Supermarkt mit Filialleitung kann Gewinn abführen', JSON.stringify(pb));
+await p.evaluate(`${M}.openPayout('markt',false)`);
+const vorschau = await p.evaluate(() => __town.ledger('markt')), abgabeMarkt = await pay();
+check(abgabeMarkt?.on && vorschau.keep > 1500 && vorschau.shop === 9000 && vorschau.shop - vorschau.take >= vorschau.keep && (await cardTexts()).includes(num(vorschau.shop - vorschau.take)), 'Im Supermarkt bleibt Geld für Miete und Puffer', JSON.stringify(vorschau));
 await closeCard();
 
 // ---------- 5. Alle Viertel: Stadtschreiber auf Stufe 3, die großen Projekte, ihre Spuren in der Landschaft ----------

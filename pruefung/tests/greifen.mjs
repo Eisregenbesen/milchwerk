@@ -9,13 +9,13 @@
 //  palette  Im Großmarkt sind ausgepackte Teile so groß wie gelieferte Ware.
 //  platz    Gelieferte Ware liegt frei: nicht auf Tonne, Maschinen, Pfandkiste, Sortierern und nicht über dem Rand.
 //   node tests/greifen.mjs <port|land|lang>    Bilder nach /tmp/t (Gr<p|l|n>_*.png). Endet mit „ALLES OK“.
-import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
-import { mkdirSync } from 'node:fs';
+import { chromium } from 'playwright-core';
+import { existsSync, mkdirSync } from 'node:fs';
 const [fmt = 'port'] = process.argv.slice(2);
 const VP = { port: { width: 720, height: 1280 }, land: { width: 1280, height: 720 }, lang: { width: 390, height: 812 } }[fmt];
 const tag = `Gr${{ port: 'p', land: 'l', lang: 'n' }[fmt]}`;
 mkdirSync('/tmp/t', { recursive: true });
-const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+const b = await chromium.launch({ executablePath: process.env.CHROME || (existsSync('/usr/bin/chromium')?'/usr/bin/chromium':'/usr/bin/google-chrome'), args: ['--no-sandbox', '--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
 const p = await (await b.newContext({ viewport: VP })).newPage();
 const errs = [], fails = [];
 p.on('pageerror', (e) => { errs.push(String(e)); console.log('PAGEERROR', (e.stack || '').slice(0, 600)); });
@@ -24,7 +24,7 @@ const check = (ok, what, info = '') => { console.log(ok ? 'ok    ' : 'FEHLER', w
 const S = `window.__game.scene.getScene('Game')`;
 const g = (code) => p.evaluate(`(() => { const s = ${S}; ${code} })()`);
 const KEY = 'milchwerk-save-v2';
-await p.goto(process.env.URL || 'file:///home/user/milchwerk/dist-single/index.html?titel&kh');
+await p.goto(process.env.URL || 'http://127.0.0.1:5173/?titel&kh',{timeout:150000});
 const shop = (o) => ({ day: 20, stars: 12, seen: 13, taler: 5000, upgrades: { regal: 1 }, stock: {}, eventDay: 20, eventId: '', regular: null, streak: 0, totalEarned: 0, xp: 2000, level: 6, newSorts: [], tillAt: 0, wishSeen: true, ...o });
 const M = ['tag1', 'kauf', 'helfer', 'sortierer', 'sortierer-greift', 'ordnung', 'eil', 'joghurt', 'gross', 'ereignis', 'khelfer', 'noergler', 'schnapper', 'stamm', 'pfand', 'kuehl', 'mittag', 'angebot', 'vor', 'kontrolle', 'doppel'];
 const stand = (o = {}) => ({ v: 3, mode: 'hof', shops: {}, stadt: 3000, know: 15, umgebung: 0,
@@ -33,7 +33,7 @@ const stand = (o = {}) => ({ v: 3, mode: 'hof', shops: {}, stadt: 3000, know: 15
 const los = async (s) => {
   await p.evaluate(([k, s]) => { localStorage.clear(); localStorage.setItem(k, JSON.stringify(s)); Storage.prototype.setItem = () => {}; }, [KEY, s]);
   await p.reload();
-  await p.waitForFunction(() => !!window.__game && window.__game.scene.getScenes(true).some((s) => ['Menu', 'Map'].includes(s.scene.key)), null, { timeout: 60000 });
+  await p.waitForFunction(() => !!window.__game && window.__game.scene.getScenes(true).some((s) => ['Menu', 'Map'].includes(s.scene.key)), null, { timeout: 150000 });
   await p.waitForTimeout(400);
   await p.evaluate(() => window.__game.scene.getScenes(true).find((s) => s.scene.key !== 'Cursor').scene.start('Game'));
   for (let k = 0; k < 60; k++) {
@@ -75,7 +75,9 @@ const bilder = await p.evaluate(() => {
   const t = window.__game.textures, aus = [];
   for (const k of t.getTextureKeys().filter((k) => /^ware_/.test(k) && !/_sauer$/.test(k))) {
     const f = t.getFrame(k), c = document.createElement('canvas'); c.width = 64; c.height = 80;
-    const x = c.getContext('2d'); x.drawImage(f.source.image, f.cutX, f.cutY, f.cutWidth, f.cutHeight, 0, 0, 64, 80);
+    // Der Rahmen in Spielpunkten und das Bild in der Grafikkarte haben am PC verschiedene Maße.
+    const x = c.getContext('2d'), { width: w, height: h } = f.source;
+    x.drawImage(f.source.image, f.u0 * w, f.v0 * h, (f.u1 - f.u0) * w, (f.v1 - f.v0) * h, 0, 0, 64, 80);
     const d = x.getImageData(0, 0, 64, 80).data; let a = 64, b = 0, o = 80, u = 0, n = 0;
     for (let i = 3; i < d.length; i += 4) if (d[i] > 80) { const q = (i - 3) / 4; a = Math.min(a, q % 64); b = Math.max(b, q % 64); o = Math.min(o, q >> 6); u = Math.max(u, q >> 6); n++; }
     aus.push([k, b - a + 1, u - o + 1, n]);

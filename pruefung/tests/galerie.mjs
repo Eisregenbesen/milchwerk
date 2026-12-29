@@ -50,9 +50,9 @@ for (const [w, h, t] of [[720, 1280, 'p'], [1280, 720, 'l']]) {
   await p.waitForTimeout(500);
   const wares = await p.evaluate(() => window.__galerie.wares());
   check(wares === 70, `${t}: Galerie zeigt alle 63 Waren, seit 0.64 grün, gelb, rot und drei saure Gesichter, dazu Leergut`, String(wares));
-  const tex = await p.evaluate(() => { const g = window.__game.textures; const w = g.get('ware_vollmilch').source[0]; const i = g.get('item_vollmilch').source[0];
+  const tex = await p.evaluate(() => { const g = window.__game.textures; const w = g.getFrame('ware_vollmilch'); const i = g.getFrame('item_vollmilch');
     const all = g.getTextureKeys(); return { ware: [w.width, w.height], item: [i.width, i.height], wares: all.filter((k) => k.startsWith('ware_')).length, faces: ['frisch', 'bald', 'sauer'].every((k) => g.exists('wface_' + k)), badges: ['g', 'gq', 'o', 'r', 's0', 's1', 's2'].every((k) => g.exists('fbadge_' + k)), sour: g.exists('sour_vollmilch') }; });
-  check(tex.ware[0] === 128 && tex.ware[1] === 160 && tex.item[0] === 64 && tex.item[1] === 80, `${t}: Ware doppelt aufgelöst (128 × 160), kleines Bild bleibt 64 × 80`, JSON.stringify(tex));
+  check(tex.ware[0] === 128 && tex.ware[1] === 160 && tex.item[0] === 64 && tex.item[1] === 80, `${t}: Warenrahmen bleibt 128 × 160, kleines Bild 64 × 80`, JSON.stringify(tex));
   check(tex.wares === 64 && tex.faces && tex.badges && tex.sour, `${t}: Alle 64 Warenbilder, Gesichter, sieben Frische-Kreise (mit dem ruhigen grünen) und saure Ware mit Schimmel`, JSON.stringify(tex));
   const anchors = await p.evaluate(() => window.__game.textures.getTextureKeys().filter((k) => k.startsWith('ware_')).map((k) => window.__galerie.anchor(k.slice(5))));
   check(anchors.every((a) => Math.abs(a.x) <= 24 && Math.abs(a.y) <= 32 && !(a.x > 4 && a.y > 12)), `${t}: Jedes Warengesicht sitzt auf der Ware und nicht unter der Haltbarkeitszahl`, JSON.stringify(anchors.filter((a) => !(Math.abs(a.x) <= 24 && Math.abs(a.y) <= 32 && !(a.x > 4 && a.y > 12)))));

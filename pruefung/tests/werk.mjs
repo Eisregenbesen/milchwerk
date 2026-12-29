@@ -32,6 +32,10 @@ const lotsOf = (n, ...ids) => Array.from({ length: n }, (_, i) => ids[i] ?? null
 const sheetTexts = (what) => p.evaluate(`(() => { const s = ${M}; const out = []; const walk = (o) => { if (o.type === 'Text') out.push(o.text); if (o.list) o.list.forEach(walk); }; (${what} || []).forEach(walk); return out; })()`);
 const cardTexts = () => sheetTexts(`${M}.card && ${M}.card.parts`);
 const festTexts = () => sheetTexts(`${M}.festBox`);
+const bandSchneiden = async () => {
+  await tap(await p.evaluate(`${M}.festGo`));
+  await p.waitForFunction(() => window.__game.scene.getScene('Map').children.getByName('fest:weiter')?.input?.enabled);
+};
 const tapHit = async (kind, id) => {
   const pos = await p.evaluate(`${M}.probeStop('${id}')`); await p.waitForTimeout(250);
   if (!pos) { console.log('HIT NOT FOUND', kind, id); return false; }
@@ -102,8 +106,14 @@ await click(`^${esc(T.bauhof)}$`, 'Map'); await p.waitForTimeout(900);
 check((await active()).includes('Bauhof'), 'Knopf führt in den Bauhof', await active());
 
 // ---------- 4. Bauen: Das Milchwerk wirkt auf alle Märkte ----------
+await C(`const d = c.building('milchwerk'); s.city.progress.milchwerk = d.parts.map(q => q.n); if (!s.city.plans.includes('milchwerk')) s.city.plans.push('milchwerk');`);
+for(const stage of [1,2]){
+  const a=await C(`window.__game.scene.getScene('Bauhof').construct(c.building('milchwerk'));return [s.city.werkBau,s.city.built.milchwerk??0];`);
+  check(a[0]===stage && a[1]===0,'Bauetappe '+stage+' ohne Vorabbonus',a);
+  await p.waitForTimeout(1000);
+}
 const before = await C(`return { b: c.cityBonus(s.city), sahne: s.sahne };`);
-c = await C(`const d = c.building('milchwerk'); s.city.progress.milchwerk = d.parts.map(q => q.n); if (!s.city.plans.includes('milchwerk')) s.city.plans.push('milchwerk'); const B = window.__game.scene.getScene('Bauhof'); B.construct(d); return { built: s.city.built.milchwerk, toPlace: s.city.toPlace, b: c.cityBonus(s.city), sahne: s.sahne, miles: s.miles };`);
+c = await C(`const d = c.building('milchwerk'); const B = window.__game.scene.getScene('Bauhof'); B.construct(d); return { built: s.city.built.milchwerk, toPlace: s.city.toPlace, b: c.cityBonus(s.city), sahne: s.sahne, miles: s.miles };`);
 check(c.built === 1 && !c.toPlace.includes('milchwerk'), 'Milchwerk gebaut, braucht keinen Bauplatz', JSON.stringify(c.toPlace));
 const up = Object.keys(c.b.market).map(m => Math.round((c.b.market[m] - before.b.market[m]) * 100));
 check(up.every(x => x === 25), 'Alle Märkte +25 %', up.join(' '));
@@ -121,6 +131,7 @@ let ft = await festTexts();
 check(ft.includes(T.steht), 'Fest erscheint', JSON.stringify(ft.slice(0, 3)));
 check(await p.evaluate(`${M}.busy`), 'Karte ruht während des Fests');
 await shot('4fest');
+await bandSchneiden();
 await click(`^${esc(T.weiter)}$`, 'Map'); await p.waitForTimeout(500);
 check(!(await p.evaluate(`${M}.festBox`)) && !(await p.evaluate(`${M}.busy`)), 'Weiterspielen schließt das Fest');
 check(await C(`return s.city.fest;`), 'Fest ist gemerkt');
@@ -135,6 +146,7 @@ check(t.includes(T.nochmal) && t.length > 5, 'Karte des fertigen Werks', JSON.st
 await shot('6karte');
 await click(`^${esc(T.nochmal)}$`, 'Map'); await p.waitForTimeout(700);
 check((await festTexts()).includes(T.steht), 'Fest noch einmal');
+await bandSchneiden();
 await click(`^${esc(T.weiter)}$`, 'Map'); await p.waitForTimeout(400);
 
 // ---------- 6. Drehen während des Fests ----------
@@ -145,6 +157,7 @@ check((await festTexts()).includes(T.steht), 'Alter Stand mit Milchwerk: Fest ko
 await p.setViewportSize({ width: VH, height: VW }); await p.waitForTimeout(1500); await festReady();
 check((await festTexts()).includes(T.steht), 'Nach dem Drehen ist das Fest noch da');
 await shot('7gedreht');
+await bandSchneiden();
 await click(`^${esc(T.weiter)}$`, 'Map'); await p.waitForTimeout(400);
 await p.setViewportSize({ width: VW, height: VH }); await p.waitForTimeout(1200);
 

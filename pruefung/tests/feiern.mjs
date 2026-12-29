@@ -16,14 +16,14 @@ import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/inde
 const [fmt = 'port', L = 'de'] = process.argv.slice(2);
 const VP = fmt === 'port' ? { width: 720, height: 1280 } : fmt === 'lang' ? { width: 360, height: 780 } : { width: 1280, height: 720 };
 const tag = `Fe${fmt === 'lang' ? 'h' : fmt[0]}_${L}`;
-const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: process.env.CANVAS ? ['--disable-webgl'] : ['--no-sandbox', '--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
 const p = await (await b.newContext({ viewport: VP })).newPage();
 const errs = [];
 const fails = [];
 const check = (ok, what, info = '') => { console.log(ok ? 'ok    ' : 'FEHLER', what, typeof info === 'string' ? info : JSON.stringify(info)); if (!ok) fails.push(what); };
 p.on('pageerror', (e) => { errs.push(String(e)); console.log('PAGEERROR', (e.stack || '').split('\n').slice(0, 6).join(' | ').slice(0, 900)); });
 p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
-const URL0 = 'file:///home/user/milchwerk/dist-single/index.html';
+const URL0 = process.env.URL ?? 'file:///home/user/milchwerk/dist-single/index.html';
 const KEY = 'milchwerk-save-v2';
 const G = (f, ...a) => p.evaluate(f, ...a);
 const shot = (n) => p.screenshot({ path: `/tmp/t/${tag}_${n}.png` });
@@ -32,7 +32,8 @@ const MOMENTS = ['tag1', 'kauf', 'helfer', 'sortierer', 'sortierer-greift', 'ord
 const base = { v: 3, mode: 'hof', day: 5, stars: 6, seen: 3, taler: 300, stadt: 60, started: true, tutDone: true, sahne: 0, erfolge: [], lang: L, music: 0, sound: 0, upgrades: {}, stock: {}, shops: {}, zahl: { kombo: 12, besterTag: 100 },
   story: { prolog: 'gesehen', later: 0, moments: MOMENTS, notes: ['grundlagen'], cards: [], handover: 99 } };
 const seed = async (s, url = URL0) => {
-  await p.goto(url); await G(([k, s]) => { localStorage.clear(); localStorage.setItem(k, JSON.stringify(s)); Storage.prototype.setItem = () => {}; }, [KEY, s]); await p.goto(url);
+  if (p.url() === 'about:blank') await p.goto(url, {timeout: 120000});
+  await G(([k, s]) => { localStorage.clear(); localStorage.setItem(k, JSON.stringify(s)); Storage.prototype.setItem = () => {}; }, [KEY, s]); await p.goto(url, {timeout: 120000});
   await wait(() => window.__game?.scene.getScenes(true).some((s) => ['Menu', 'Map'].includes(s.scene.key)), null, 60000); await p.waitForTimeout(500);
 };
 const go = (k, d = {}) => G(([k, d]) => window.__game.scene.getScenes(true).find((s) => s.scene.key !== 'Cursor').scene.start(k, d), [k, d]);
@@ -133,7 +134,10 @@ await p.mouse.up();
 // ---------- 4. Tagesabschluss ----------
 const S = "window.__game.scene.getScene('Shop')";
 const st = () => G(`(() => { const s = ${S}; const f = s.feier; return { laeuft: f.laeuft, sterne: f.sterne.map((x) => x.bild.visible), kasse: f.kasse.shown, verdienst: f.verdienst.shown, taler: window.__save().taler, netto: window.__feier.nettoVon(s.stats), jacki: f.jacki.mood, konfetti: s.children.list.filter((o) => o.type === 'ParticleEmitter' && /schnipsel/.test(o.texture?.key ?? '')).length, x: { w: s.scale.width, h: s.scale.height } }; })()`);
-await wait(`!${S}.feier.laeuft`, null, 12000);
+// Bei Softwaregrafik können zwölf Sekunden Echtzeit weniger als vier Sekunden Spielzeit sein.
+// Die echten Zwischenstände jedes Schritts bleiben im Film. Erst am Ende auswerten.
+const beginn = Date.now();
+check(await wait(`!${S}.feier.laeuft`, null, 60000), 'die Tagesfeier endet selbstständig', Date.now() - beginn);
 const film = await mit();
 const a = film[0];
 const e = await st();
@@ -145,7 +149,7 @@ check(steigt('kasse') && steigt('verdienst') && new Set(film.map((x) => x.verdie
 check(!e.laeuft && e.sterne.every(Boolean) && e.jacki === 'jubelt', 'drei Sterne, Jacki jubelt', e);
 check(film.some((x) => x.konfetti), 'Konfetti bei drei Sternen');
 check(!film.some((x) => x.laeuft && x.schild), 'während der Feier kommt kein Schild');
-await wait(`${S}.feier.kasse.shown === window.__save().taler`, null, 3000);
+await wait(`${S}.feier.kasse.shown === window.__save().taler`, null, 15000);
 const z = await st();
 check(z.kasse === z.taler && z.verdienst === z.netto, 'Ladenkasse und Verdienst stehen auf dem Endstand', z);
 check((await texte('Shop')).some((t) => t.t === '×22') && (await texte('Shop')).some((t) => t.t === '0 · 1') && (await texte('Shop')).some((t) => t.t === '14'), 'bedient, verpasst und sauer, beste Kombo stehen auf dem Bon');
@@ -201,22 +205,22 @@ if (fmt !== 'lang') {
   const gedreht = await st();
   check(gedreht.laeuft && (gedreht.x.w > gedreht.x.h) === (fmt === 'port'), 'Drehen mitten in der Feier: Sie läuft im neuen Format noch einmal', gedreht);
   await p.setViewportSize(VP); await p.waitForTimeout(700);
-  await wait(`!${S}.feier.laeuft`); await p.waitForTimeout(100);
+  await wait(`!${S}.feier.laeuft`, null, 60000); await p.waitForTimeout(100);
 }
 
 // ---------- 7. Weniger Sterne, geschlossen, „Weniger Bewegung“ ----------
-for (const [name, o, sterne, laune] of [['2', { stars: 2, missed: 1 }, 2, 'freut'], ['1', { stars: 1, missed: 5 }, 1, 'troestet'], ['0', { stars: 0, closed: true }, 0, 'troestet'], ['pleite', { stars: 1, bankrupt: true }, 0, 'troestet']]) {
+for (const [name, o, sterne, laune] of [['2', { stars: 2, missed: 1 }, 2, 'freut'], ['1', { stars: 1, missed: 5 }, 1, 'troestet'], ['leer', { stars: 0, served: 0, bonus: 0 }, 0, 'troestet'], ['0', { stars: 0, closed: true }, 0, 'troestet'], ['pleite', { stars: 1, bankrupt: true }, 0, 'troestet']]) {
   await statsNeu(o); await p.waitForTimeout(500);
-  await wait(`!${S}.feier.laeuft`); const x = await st();
+  check(await wait(`!${S}.feier.laeuft`, null, 60000), `Feier für „${name}“ beendet`); const x = await st();
   check(x.sterne.length === sterne && x.jacki === laune && x.konfetti === 0, `Tag „${name}“: ${sterne} Sterne, Jacki ${laune}`, x);
-  if (name === '1' || name === 'pleite') await shot(`7_${name}`);
+  if (name === '1' || name === 'leer' || name === 'pleite') await shot(`7_${name}`);
 }
 // Jacki sagt dazu, woran es lag (Idee 1 aus der Durchsicht nach 0.99.5): gut lesbar, im Bild und neben allem anderen.
 for (const [name, o, soll] of [
   ['drei mit einer sauren', { stars: 3, soured: 1 }, ['Drei Sterne!', 'Eine saure Packung ist noch okay.']],
   ['zwei, verpasst', { stars: 2, missed: 1 }, ['Fast drei!', 'Nächstes Mal bedienen wir alle.']],
   ['zwei, sauer', { stars: 2, soured: 2 }, ['Fast drei!', 'Eine saure Packung ist noch okay.']],
-  ['einer, niemand bedient', { stars: 1, served: 0 }, ['Kopf hoch!', 'Ist eine Bestellung grün, tipp sie an.']],
+  ['keiner, niemand bedient', { stars: 0, served: 0, bonus: 0, rekordKombo: true }, ['Ohne Verkauf kein Stern.', 'Tipp grüne Bestellungen an.']],
   ['einer, verpasst', { stars: 1, missed: 4 }, ['Kopf hoch!', 'Bedien zuerst, wer schon lange wartet.']],
   ['einer, sauer', { stars: 1, soured: 8 }, ['Kopf hoch!', 'Räum rote Ware immer zuerst ein.']],
 ]) {
@@ -225,16 +229,30 @@ for (const [name, o, soll] of [
   await G(`${S}.feier.ueberspringen()`);
   const satz = await G(`(() => { const t = ${S}.feier.spruch.list.find((o) => o.type === 'Text'); return { t: t.text.replace(/\\n/g, ' '), k: t.scaleX }; })()`);
   check(satz.t === `${await fe(soll[0])} ${await fe(soll[1])}`, `Jackis Satz (${name})`, satz.t);
+  // Ein Erfolgsschild nimmt den Platz des Satzes ein und gibt ihn nach dem Ausblenden zurück.
+  const sichtbar = await wait(() => {
+    const s = window.__game.scene.getScene('Shop');
+    if (!s.feier.spruch.visible) {
+      // Wie beim Weiterspielen die fertige Medaille antippen.
+      s.children.list.find(o => o.name === 'meldung' && o.alpha === 1)?.emit('pointerdown');
+      return false;
+    }
+    s.time.paused = true;
+    return true;
+  }, null, 30000);
+  check(sichtbar, `Jackis Satz (${name}) ist nach den Schildern sichtbar`);
+  if (!sichtbar) continue;
   const blase = await kasten('Shop', 'jacki-satz');
   const rest = (await texte('Shop')).filter((t) => t.t.replace(/\n/g, ' ') !== satz.t);
-  check(satz.k >= 0.79 && blase.x >= 0 && !rest.some((t) => trifft(blase, t, 3)), `Jackis Satz (${name}) ist gut lesbar und deckt nichts zu`, { k: satz.k, blase, v: rest.filter((t) => trifft(blase, t, 3)) });
+  check(blase && satz.k >= 0.79 && blase.x >= 0 && !rest.some((t) => trifft(blase, t, 3)), `Jackis Satz (${name}) ist gut lesbar und deckt nichts zu`, { k: satz.k, blase, v: blase && rest.filter((t) => trifft(blase, t, 3)) });
   if (name === 'einer, verpasst') await shot('7_satz');
+  await uhrAn('Shop', true);
 }
 await G(() => { window.__save().calm = true; });
 await statsNeu({ stars: 3, missed: 0, soured: 0, served: 9, bankrupt: false, closed: false }); await p.waitForTimeout(300);
-await wait(`!${S}.feier.laeuft`, null, 12000);
+await wait(`!${S}.feier.laeuft`, null, 60000);
 const k = (await mit()).filter((x) => x.konfetti).length;
-await wait(`${S}.feier.kasse.shown === window.__save().taler`, null, 3000);
+await wait(`${S}.feier.kasse.shown === window.__save().taler`, null, 15000);
 const ruhig = await st();
 check(!ruhig.laeuft && k === 0 && ruhig.kasse === ruhig.taler && ruhig.sterne.every(Boolean), '„Weniger Bewegung“: ohne Konfetti, gleiches Ergebnis', ruhig);
 await G(() => { window.__save().calm = false; });
