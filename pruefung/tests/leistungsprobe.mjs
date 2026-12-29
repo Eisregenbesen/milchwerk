@@ -27,11 +27,11 @@ export function vorbereiten({city,maschinen,ton}) {
 
 // Bildabstand bis zum nächsten POST_RENDER. 'cpu' misst die verstrichene Zeit
 // von PRE_STEP bis POST_RENDER im Prozess, einschließlich Wartezeiten auf der VM.
-export function bildfenster({ort,ms}) {
+export function bildfenster({ort,ms,aufVerkauf=false}) {
   return new Promise(resolve=>{
     const g=__game,s=g.scene.getScenes(true).find(s=>s.scene.key!=='Cursor'),anfang=performance.now();
     const delta=[],arbeit=[],simulation=[],zeichnen=[], vorab=window.__tempo?.flaechen??0,bedient=s.stats?.served??0;
-    let letzter,pre,render;
+    let letzter,pre,render,verlaengert=false;
     const vor=()=>{render=performance.now();};
     // Die ersten fünf Messfenster bleiben mit 0.99.33 vergleichbar.
     // In den beiden Zusatzfenstern gehört auch die Kamerabewegung zur Messzeit.
@@ -54,11 +54,17 @@ export function bildfenster({ort,ms}) {
         s.setView(1800+1280*Math.sin(f),2100-1440*Math.cos(f),.8+.4*Math.sin(2*f));
       }
       if(t-anfang<ms&&s.scene.isActive())return;
+      // Bei sehr langsamem Software-WebGL vergeht erheblich weniger Spielzeit.
+      // Alle Bilder mitzählen, auch wenn der erste Verkauf länger als zehn Sekunden braucht.
+      if(aufVerkauf&&s.running&&s.scene.isActive()&&s.stats.served===bedient&&t-anfang<ms+50000){
+        verlaengert=true;
+        return;
+      }
       g.events.off('prerender',vor);g.events.off('prestep',begin);g.events.off('postrender',fertig);
       const q=(a,p)=>+a[Math.floor((a.length-1)*p)]?.toFixed(2);
       delta.sort((a,b)=>a-b);arbeit.sort((a,b)=>a-b);
       simulation.sort((a,b)=>a-b);zeichnen.sort((a,b)=>a-b);
-      resolve({bilder:delta.length,dauer:+sek.toFixed(2),fps:+(1000*delta.length/delta.reduce((a,b)=>a+b,0)).toFixed(2),
+      resolve({verlaengert:verlaengert||undefined,bilder:delta.length,dauer:+sek.toFixed(2),fps:+(1000*delta.length/delta.reduce((a,b)=>a+b,0)).toFixed(2),
         median:q(delta,.5),p95:q(delta,.95),p99:q(delta,.99),max:q(delta,1),lang:delta.filter(x=>x>50).length,cpu:q(arbeit,.5),cpu95:q(arbeit,.95),
         simulation:q(simulation,.5),zeichnen:q(zeichnen,.5),flaechenProBild:+(((window.__tempo?.flaechen??0)-vorab)/(delta.length+1)).toFixed(2),
         anteil833:+(100*arbeit.filter(t=>t<=1000/120).length/arbeit.length).toFixed(2),

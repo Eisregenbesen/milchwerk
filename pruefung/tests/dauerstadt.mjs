@@ -6,8 +6,8 @@ import { resolve } from 'node:path';
 export async function vollausbau() {
   const bundle = await rolldown({input:'vollausbau',plugins:[{
     name:'stadtregeln',
-    resolveId(id){if(id==='vollausbau') return resolve('tests/vollausbau.ts');},
-    load(id){if(id===resolve('tests/vollausbau.ts'))return `
+    resolveId(id){if(id==='vollausbau') return resolve(import.meta.dirname,'vollausbau.ts');},
+    load(id){if(id===resolve(import.meta.dirname,'vollausbau.ts'))return `
       export * from '../src/config/townLayout';
       export {town} from '../src/config/town';
       export {BUILDINGS, building, upgradable, UPGRADE, MARKET_IDS, PLOTS, CREW, WORKS, WORK_PARTS, RUF, PROJECTS} from '../src/config/city';

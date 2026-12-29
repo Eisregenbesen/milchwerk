@@ -20,7 +20,9 @@ android {
         if (System.getenv('MW_VERSION_CODE')) versionCode Integer.parseInt(System.getenv('MW_VERSION_CODE'))
         if (System.getenv('MW_VERSION_NAME')) versionName System.getenv('MW_VERSION_NAME')
         // Die Test-App heißt intern de.milchwerk.app.test: So kommt sie der späteren Store-App nie in die Quere.
-        if (System.getenv('MW_TEST_APP')) applicationIdSuffix ".test"
+        manifestPlaceholders = [appLabel: System.getenv('MW_MESS_APP') ? "Milchwerk FPS" : "@string/app_name"]
+        if (System.getenv('MW_MESS_APP')) applicationIdSuffix ".messung"
+        else if (System.getenv('MW_TEST_APP')) applicationIdSuffix ".test"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
