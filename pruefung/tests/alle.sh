@@ -168,9 +168,10 @@ run regeln_feste bash -c 'npx esbuild tests/feste.ts --bundle --platform=node --
 for f in port land; do for l in de en es ru; do run feste2_${f}_$l node tests/feste2.mjs $f $l; done; done
 # Mehr Feste im Kalender, Teil 2: Tag der Milch, Erntefest (Kürbisse von Graf Schimmel), Sankt Martin (feste Uhr 2027)
 for f in port land; do for l in de en es ru; do run feste3_${f}_$l node tests/feste3.mjs $f $l; done; done
-# Version 0.71: Mehr Musik. Lieder je Ort, Einstellung, kurze Melodien; mit de zusätzlich jedes Lied offline gerechnet
+# Musik aus Suno: Lieder je Ort, Wechsel im Laden, Einstellung, kurze Melodien; mit de zusätzlich jedes Lied offline gerechnet. aufnahme: keine Nähte, keine Aussetzer
 for f in port land; do for l in de en es ru; do run musik_${f}_$l node tests/musik.mjs $f $l; done; done
 run regeln_musik bash -c 'npx esbuild tests/musik.ts --bundle --platform=node --outfile=/tmp/musik.cjs --log-level=error && node /tmp/musik.cjs'
+run aufnahme node tests/aufnahme.mjs
 # Version 0.72: Jacki läuft über die Karte
 for f in port land; do for l in de en es ru; do run jacki_${f}_$l node tests/jacki.mjs $f $l; done; done
 # Version 0.73: Fotomodus mit Postkarte
@@ -186,7 +187,7 @@ run regeln_kundschaft bash -c 'npx esbuild tests/kundschaft.ts --bundle --platfo
 # Der Bestellzettel zeigt, was noch fehlt, und beim Antippen leuchtet die passende Ware (Idee 2 aus der Durchsicht nach 0.99.5); „handy“ und ru mit großer Schrift
 for f in port land; do for l in de en es ru; do TMO=600 run bestellzettel_${f}_$l node tests/bestellzettel.mjs $f $l; done; done
 for l in de es ru; do TMO=600 run bestellzettel_handy_$l node tests/bestellzettel.mjs handy $l; done
-# Mehr Klang (Idee 8 nach 0.77): Umgebung auf der Karte, Regler „Umgebung“, zweites Lied je Ort; mit de zusätzlich offline gerechnet
+# Mehr Klang (Idee 8 nach 0.77): Umgebung auf der Karte, Regler „Umgebung“; mit de zusätzlich offline gerechnet
 for f in port land; do for l in de en es ru; do TMO=900 run klang_${f}_$l node tests/klang.mjs $f $l; done; done
 run regeln_klang bash -c 'npx esbuild tests/klang.ts --bundle --platform=node --outfile=/tmp/klang.cjs --log-level=error && node /tmp/klang.cjs'
 # Version 0.78: Gerüst „Sammlung“ im Notizbuch (Seiten für Waren, Gegner, Geschenke, Tiere melden sich dort an)
