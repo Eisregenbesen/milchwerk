@@ -368,6 +368,10 @@ await toMap(false);
 // Wartet Post, meldet sich Jacki zuerst; die Ansage der Tiere wartet, bis die Blase weg ist („Später“).
 const mail = await waitFor(() => p.evaluate(() => { const bb = window.__story.bubbles()[0]; return bb ? bb.buttonAt(1) : null; }), 10000);
 check(!!mail, 'wartet Post, meldet Jacki sie zuerst (die Ansage der Tiere wartet)', mail);
+// Die Ansage käme frühestens nach 1,4 s und fragt dann alle 2,5 s wieder: Erst nach gut zwei Runden der Kartenuhr sagt die Stille etwas.
+const uhr = () => p.evaluate(() => window.__game.scene.getScene('Map').time.now);
+const seit = await uhr();
+await waitFor(async () => (await uhr()) - seit > 5000, 60000);
 check((await probe()).news === null, 'solange sie fragt, kommt keine Ansage der Tiere', (await probe()).news);
 if (mail) await tap(mail, 600);
 await waitFor(async () => (await probe()).news, 75000);

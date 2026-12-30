@@ -138,8 +138,13 @@ try {
   await p.evaluate(()=>bild(14));
   await foto('wachbon');
   const bon = await p.evaluate(()=>window.__game.scene.getScene('Shop').children.list
-    .filter(o=>o.depth===5002 && o.text?.includes(' → ')).map(o=>o.text));
-  assert.ok(bon.length>0, 'Wachhilfe fehlt auf dem Bon');
+    .filter(o=>o.depth===5002 && o.text).map(o=>o.text));
+  // Teil und Gebäude beim Namen: Andere Zeilen mit „ · “ zählen nicht.
+  const teil={de:'Balken · Bauernhaus',en:'Beams · Farmhouse',es:'Vigas · Casa de campo',ru:'Брусья · Сельский дом'}[lang];
+  assert.ok(bon.includes(teil), 'Wachhilfe fehlt auf dem Bon: '+JSON.stringify(bon));
+  // Die Wirkung steht dort in der kurzen Fassung, ein ganzer Satz würde winzig.
+  const kurz={de:'Ware 8 % länger frisch',en:'Goods last 8% longer',es:'El género dura 8 % más',ru:'Товар свежее на 8 %'}[lang];
+  assert.ok(bon.includes(kurz), 'Ladenschutz fehlt kurz auf dem Bon: '+JSON.stringify(bon));
   assert.deepEqual(fehler,[]);
   console.log('OK · Viertelschutz, Kauf nach Abbruch, Pause und Drehung, einmalige Bauhilfe auf dem Bon',format,lang);
 } finally {

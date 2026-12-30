@@ -67,9 +67,61 @@ try {
     else await p.mouse.click(x,y);
     await p.evaluate(()=>bild(18));
   };
-  await p.evaluate(()=>{bild(90);stadt.openHub('wuensche');bild(20);});
+  // Es gibt nur ein Stadtfest: Am Auftragsbrett hängt genau ein Knopf, und er kostet noch nichts.
+  const wort = {de:['Vorbereiten','Feiern','Großes Stadtfest'],en:['Prepare','Celebrate','Grand town fair'],es:['Preparar','Celebrar','Gran fiesta de la ciudad'],ru:['Подготовить','Праздновать','Большой праздник']}[lang];
+  const brett = () => p.evaluate(()=>{
+    stadt.closeCard(false);stadt.openHub('wuensche');bild(20);
+    const texte=[],walk=o=>{if(o.type==='Text')texte.push(o.text);o.list?.forEach(walk);};
+    stadt.card.parts.forEach(walk);
+    return {knoepfe:stadt.hubBtns.filter(b=>['fest','grossfest'].includes(b.kind)).map(b=>[b.kind,b.id,b.on].join(':')),texte,taler:__save().stadt,party:!!__save().city.party};
+  });
+  // Die Festzeile: jede Schrift lesbar (hochkant 20,4 Punkte, quer 16), hochkant der Knopf mindestens 74 hoch, nichts liegt aufeinander
+  // oder ragt aus der Zeile.
+  const klein = width<height?20.4:16;
+  const zeile = async (wann,knopf) => {
+    const z=await p.evaluate(knopf=>{
+      const k=stadt.hubBtns.find(b=>['tafel','festprogramm'].includes(b.id||b.kind)),alle=[];
+      let hoch=0;
+      const walk=o=>{
+        const r=o.getBounds?.();
+        if(o.type==='Text'&&r&&o.text&&r.bottom>k.y-(__game.scale.height>__game.scale.width?46:36))
+          alle.push({text:o.text,gross:parseFloat(o.style.fontSize)*o.getWorldTransformMatrix().scaleX,x:r.x,y:r.y,r:r.right,u:r.bottom});
+        if(o.type==='Container'&&o.list.some(t=>t.type==='Text'&&t.text===knopf))hoch=o.height;
+        o.list?.forEach(walk);
+      };
+      stadt.card.parts.forEach(walk);
+      return {alle,hoch,rand:__game.scale.height-stadt.safe};
+    },knopf);
+    const wo=wann+' · '+JSON.stringify(z);
+    assert.ok(z.alle.some(t=>t.text===knopf)&&z.alle.some(t=>t.text===wort[2])&&z.alle.length>=4,wo);
+    for(const t of z.alle)assert.ok(t.gross>=klein-.05,'zu klein: '+t.text+' '+t.gross+' · '+wo);
+    if(width<height)assert.ok(z.hoch>=74,wo);
+    for(const t of z.alle)assert.ok(t.u<=z.rand&&!t.text.includes('…'),t.text+' · '+wo);
+    for(const [i,a] of z.alle.entries())for(const b of z.alle.slice(i+1))
+      assert.ok(a.r<=b.x+1||b.r<=a.x+1||a.u<=b.y+7||b.u<=a.y+7,a.text+' liegt auf '+b.text+' · '+wo);
+  };
+  await p.evaluate(()=>bild(90));
+  let am=await brett();
+  await foto('brett');
+  assert.deepEqual(am.knoepfe,['grossfest:tafel:true']);
+  assert.ok(am.texte.includes(wort[0])&&am.texte.includes(wort[2])&&!am.texte.includes(wort[1]),am.texte.join(' | '));
+  await zeile('am Anfang',wort[0]);
+  // Fehlt das Geld, hängt der Zettel „Merken“ daneben, und das Wort auf dem Knopf bleibt lesbar.
+  await p.evaluate(()=>{window.geld=__save().stadt;__save().stadt=900;});
+  am=await brett();
+  await foto('brett-merken');
+  assert.deepEqual(am.knoepfe,['grossfest:tafel:true']);
+  await zeile('mit „Merken“',wort[0]);
+  await p.evaluate(()=>{__save().stadt=geld;});
+  am=await brett();
   await tap('tafel');
   await bereit();
+  assert.deepEqual(await p.evaluate(()=>[__save().stadt,!!__save().city.party,stadt.hubBtns.map(b=>b.id).join()]),[am.taler,false,'hof,dorf,bahnhof']);
+  // Auch der gemerkte Wunsch und der alte Weg „Feiern“ führen auf diese Tafel.
+  for (const weg of ["zumWunsch('fest')",'partyHub()']) {
+    await p.evaluate(weg=>{stadt.closeCard(false);bild(2);new Function('stadt','stadt.'+weg)(stadt);bild(18);},weg);
+    assert.deepEqual(await p.evaluate(()=>[__save().stadt,!!__save().city.party,stadt.hubBtns.map(b=>b.id).join()]),[am.taler,false,'hof,dorf,bahnhof'],weg);
+  }
   await foto('platz');
   await tap('dorf');
   await tap('tausch0');
@@ -91,6 +143,14 @@ try {
   await tap('liefern');
   await tap('dorf','korb');
   assert.equal(await p.evaluate(()=>__save().city.tally.delivered.dorf),1);
+  // Alles da: Der eine Knopf heißt jetzt „Feiern“ und öffnet weiter nur die Tafel.
+  am=await brett();
+  await foto('brett-bereit');
+  assert.deepEqual(am.knoepfe,['grossfest:tafel:true']);
+  assert.ok(am.texte.includes(wort[1])&&!am.texte.includes(wort[0]),am.texte.join(' | '));
+  await zeile('alles da',wort[1]);
+  await tap('tafel');
+  assert.equal(await p.evaluate(()=>!!__save().city.party),false);
   await p.evaluate(()=>{
     stadt.closeCard(false);
     stadt.openGrossfest();
@@ -126,6 +186,11 @@ try {
   await p.evaluate(()=>bild(230));
   assert.equal(await p.evaluate(()=>!!stadt.viertelLeben.tour),false);
   await foto('rundfahrt');
+  // Solange es läuft, gibt es am Brett nur das Programm.
+  am=await brett();
+  await foto('brett-laeuft');
+  assert.deepEqual(am.knoepfe,[]);
+  assert.ok(await p.evaluate(()=>stadt.hubBtns.some(b=>b.kind==='festprogramm'&&b.on)));
   assert.deepEqual(fehler,[]);
   console.log('Großes Stadtfest, '+fmt+' '+lang+' · OK');
 } finally { await browser.close(); }

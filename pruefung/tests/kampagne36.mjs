@@ -1,5 +1,6 @@
 // Vom leeren Hof bis zur Eröffnung des Milchwerks. Für jeden Lauf ein neues Browserprofil.
 // REISE=normal URL=http://127.0.0.1:5366/ AUSGABE=/tmp/lauf node tests/schichtbilanz.mjs
+// FRUEH=1: den Hofladen gleich nach dem 20. Stern verlassen, ohne Filialleitung (seit 0.99.54). BIS=dorf: nach diesem Markt aufhören.
 import {rolldown} from 'rolldown';
 import {resolve} from 'node:path';
 import {writeFileSync,appendFileSync} from 'node:fs';
@@ -181,7 +182,8 @@ export async function kampagne(page,out,version) {
      await page.evaluate(basis=>{
        Object.assign(__save(),JSON.parse(basis));
        const markt=__save().shops.markt;
-       if(!markt||markt.stars||markt.day!==1||Object.keys(markt.upgrades).length)throw Error('Kein neuer Supermarkt');
+       // Seit 0.99.53 kommen die Grundausbauten mit, höchstens bis zur Obergrenze. Sonst ist der Supermarkt leer.
+       if(!markt||markt.stars||markt.day!==1||Object.entries(markt.upgrades).some(([id,n])=>!(n<=__costs.MITBRINGEN[id])))throw Error('Kein neuer Supermarkt');
      },basis);
      for(let tag=1;tag<=(nachlauf===null?24:30);tag++){
        const wert=seed+i*6553+tag*137;
@@ -294,9 +296,9 @@ export async function kampagne(page,out,version) {
      log(a);schichten.push(a);tage++;
      if(abbruch(a))return;
      if(d===1||d%5===0)console.log(id,d,a.gesamt,a.taler,a.stadtkasse,a.leitung);
-     if(a.fertig&&a.leitung)break;
+     if(a.fertig&&(a.leitung||(q===0&&process.env.FRUEH)))break;
    }
-   assert.ok(schichten.at(-1).fertig&&schichten.at(-1).leitung,id+' festgefahren');
+   assert.ok(schichten.at(-1).fertig&&(schichten.at(-1).leitung||(q===0&&process.env.FRUEH)),id+' festgefahren');
    writeFileSync(out+'/'+id+'.json',await page.evaluate(()=>JSON.stringify(__save())));
    // In den beiden Alltagsszenarien werden auch in der Bauphase echte Zusatzschichten gespielt.
    // Freie Besuche am selben Zeitpunkt dienen der Prüfung nach Kauf oder Abführung.
@@ -331,6 +333,7 @@ export async function kampagne(page,out,version) {
    writeFileSync(out+'/kampagne.json',JSON.stringify({art,alltag,version,seed,tage,bilanz,rhythmus:rhythmus||undefined},null,2));
    await page.evaluate(()=>__city.src.persist());
    writeFileSync(out+'/'+id+'-stadt.json',await page.evaluate(()=>JSON.stringify(__save())));
+   if(id===process.env.BIS)return;
  }
  assert.equal(bilanz.at(-1).werk,true);
  console.log('Milchwerk eröffnet',tage);

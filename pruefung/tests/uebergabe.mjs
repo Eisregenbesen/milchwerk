@@ -3,11 +3,12 @@
 //    (echte Tipps und Züge, wie ein Spieler): Blick die Straße hinauf, Tal benennen, Bauhof mit Kisten zusammenlegen,
 //    Kuhweide bauen und aufstellen, Rohmilch einsammeln, ersten Auftrag liefern, Ratzenkönig, Wachhaus bauen und aufstellen,
 //    Einführung der Milchwache, Abschied. Danach steht die Kuhweide, der Auftrag ist erfüllt, die Wache ist gesehen.
-//    Fehlen unterwegs Taler, wartet Jacki, und der Wegweiser sagt, dass es im Hofladen weitergeht (der Test legt dann Taler nach).
+//    Im Schritt „kasse“ erzählt Jacki von Oma Hannes Startgeld (seit 0.99.54). Damit fehlen unterwegs keine Taler mehr.
 // 2. „Überspringen“ beendet die ganze Übergabe. Danach schaut Jackis Kopf aus dem Wegweiser, und er nennt das gemeinsame Ziel mit Prozent
 //    (seit 0.99.22, vorher stand dort „Jacki meint:“). Ein Tipp öffnet die Übersicht des Ziels.
 // 3. Alte Stände: Wer schon gebaut hat, bekommt keine Übergabe, nur den Wegweiser mit Jacki. Mit `?titel` gibt es keine.
-// Mit „geschenk“ als drittem Wort wartet dabei schon ein Weihnachtsbaum aus dem Advent im Bauhof (die Übergabe kommt trotzdem).
+// Mit „geschenk“ als drittem Wort wartet dabei schon ein Weihnachtsbaum aus dem Advent im Bauhof (die Übergabe kommt trotzdem). Dieser Stand
+// hatte sein Startgeld schon: Fehlen unterwegs Taler, wartet Jacki, und der Wegweiser schickt in den Hofladen (der Test legt dann Taler nach).
 //   node tests/uebergabe.mjs <port|land> <de|en|es|ru> [geschenk]     Bilder nach /tmp/t (U<p|l>_<sprache>_*.png). Endet mit „ALLES OK“.
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
 import { laden } from './_laden.mjs';
@@ -105,9 +106,9 @@ const shop = (o) => ({ day: 1, stars: 0, seen: 0, taler: 0, upgrades: {}, stock:
 const v3 = (o) => ({ v: 3, mode: 'hof', shops: {}, stadt: 0, know: 1, news: 1, miles: [], started: true, sahne: 0, sahneSpent: 0, perks: {}, erfolge: ['tag1'], tutDone: true, won: false, marktOpen: false, hubSeen: false, story: story(0), ...base, ...shop({}), ...o });
 
 // ---------- 1. Vom letzten Tag im Hofladen durch die ganze Übergabe ----------
-// Die Stadtkasse reicht für die Kuhweide (200), aber nicht gleich auch fürs Wachhaus (250): So kommt Jacki einmal ins Warten.
+// Mit „geschenk“ gibt es kein Startgeld: Die Stadtkasse reicht für die Kuhweide (200), aber nicht gleich auch fürs Wachhaus (250), und Jacki kommt einmal ins Warten.
 // Mit „geschenk“ wartet schon der Weihnachtsbaum aus dem Advent auf seinen Platz: Bis 0.99 fiel die Übergabe dann ganz aus.
-const BAUM = geschenk ? { city: { built: { weihnachtsbaum: 1 }, town: { placed: [], stock: [{ id: 'weihnachtsbaum', level: 1 }], uid: 1 } } } : {};
+const BAUM = geschenk ? { city: { built: { weihnachtsbaum: 1 }, town: { placed: [], stock: [{ id: 'weihnachtsbaum', level: 1 }], uid: 1 } }, zahl: { startgeld: 1 } } : {};
 await seed(v3({ stars: 18, know: 10, news: 10, seen: 10, day: 11, taler: 2000, level: 6, xp: 1800, stadt: 280, ...BAUM }));
 await p.evaluate(() => { const g = window.__game; g.scene.getScenes(true).find((s) => s.scene.key !== 'Cursor').scene.start('Game'); });
 await waitFor(() => p.evaluate(() => window.__game.scene.isActive('Game') && !!window.__game.scene.getScene('Game').startOpen), 6000);
@@ -207,8 +208,11 @@ console.log('Schritte:', keys.join(' → '));
 console.log('Taler nachgelegt:', addedTaler, 'Stadtkasse am Anfang:', stadt0, 'Wartende Stelle:', JSON.stringify(chipWait));
 check(s.story.handover === 99, 'Die Übergabe ist zu Ende', s.story.handover);
 const want = ['blick', 'name:wuerfeln', 'name:fertig', 'bauhof', 'bauhof:oeffnen', 'bauhof:rampe', 'bauhof:merge', 'kuhweide:plan', 'kuhweide:auslegen', 'kuhweide:liefern', 'kuhweide:bauen', 'platz:zurueck', 'platz:hammer', 'platz:karte', 'platz:feld', 'rohmilch', 'auftrag', 'auftrag:liefern', 'wachhaus:ratz', 'wachhaus', 'wachhaus:plan', 'wachhaus:bauen', 'wachplatz:zurueck', 'wachplatz:hammer', 'wachplatz:feld', 'wache', 'ende'];
+if (!geschenk) want.push('kasse:startgeld');
 const lacking = want.filter((k) => !keys.includes(k));
 check(!lacking.length, 'Jacki führt durch alle Schritte (Blick, Name, Bauhof, Kuhweide, Platz, Rohmilch, Auftrag, Ratzenkönig, Wachhaus, Wache, Abschied)', lacking);
+check(geschenk ? !keys.includes('kasse:startgeld') : keys.indexOf('kasse:startgeld') === keys.indexOf('name:fertig') + 1, geschenk ? 'Ohne neues Startgeld sagt Jacki auch nichts davon' : 'Nach dem Namen erzählt Jacki vom Startgeld', keys);
+check(!s.zahl.startgeldNeu, 'Vom Startgeld wird danach nicht noch einmal gesprochen', s.zahl);
 check(!!s.city.name, 'Das Tal hat einen gewürfelten Namen', s.city.name);
 check((s.city.built.kuhweide ?? 0) === 1 && (s.city.built.wachhaus ?? 0) === 1, 'Kuhweide und Wachhaus sind gebaut', s.city.built);
 const placedIds = await p.evaluate(() => window.__town.layout.placed.map((x) => x.id));
@@ -229,7 +233,7 @@ const blatt = await texts('Map', 7200);
 check((await jacki()).card === 'jacki' && blatt.includes(await zielKopf()) && blatt.includes(prozent), 'Ein Tipp darauf öffnet die Übersicht des Ziels mit demselben Stand', blatt.slice(0, 12));
 await shot('19b_ziel');
 // Nichts wurde geschenkt: Die Kisten kamen von der Rampe, die Taler aus der Stadtkasse.
-check(JSON.stringify(paid) === JSON.stringify([['kuhweide', 200], ['wachhaus', 250]]) && !!chipWait, 'Bauen kostet Taler aus der Stadtkasse (200 und 250), und als sie fehlten, hat Jacki gewartet', { paid, chipWait });
+check(JSON.stringify(paid) === JSON.stringify([['kuhweide', 200], ['wachhaus', 250]]) && !!chipWait === !!geschenk, geschenk ? 'Bauen kostet Taler aus der Stadtkasse (200 und 250), und als sie fehlten, hat Jacki gewartet' : 'Bauen kostet Taler aus der Stadtkasse (200 und 250), und mit dem Startgeld wartet Jacki nie', { paid, chipWait });
 await p.reload();
 await p.waitForTimeout(2500);
 await mapReady();

@@ -8,7 +8,7 @@ import { rolldown } from 'rolldown';
 const paket=await rolldown({input:'src/config/kontrolle.ts'});
 const {output}=await paket.generate({format:'esm'});
 await paket.close();
-const { kontrollBefund, kontrollStufe, kontrollAbzug }=await import('data:text/javascript;base64,'+Buffer.from(output[0].code).toString('base64'));
+const { kontrollBefund, kontrollStufe }=await import('data:text/javascript;base64,'+Buffer.from(output[0].code).toString('base64'));
 const ware=(life,st='shelf')=>({life,sour:life===0,st});
 const fach=(...alter)=>({items:alter.map(t=>ware(t))});
 assert.equal(kontrollBefund([fach(2,1,4,3,7,5)],[],[]).maengel,0);
@@ -16,12 +16,13 @@ assert.deepEqual(kontrollBefund([fach(0,1,3,5)],[],[]),{maengel:1,sauer:1,unsort
 assert.deepEqual(kontrollBefund([fach(7,4,0,1),fach(7,3)],[ware(0,'drag')],[ware(0)]),
   {maengel:4,sauer:2,unsortiert:2,gehalten:true});
 assert.equal(kontrollBefund([],[],[ware(0,'drag')]).gehalten,true);
-for (const skala of [1,1.5,2.5,4,6,9,14]) for (const n of [0,1,2,3,4,10]) {
-  const {inspectRate:rate,inspectCap:grenze}=kontrollStufe(n,skala);
-  assert.equal(rate,10*Math.min(n,3));
-  assert.equal(grenze,1000*skala);
-  for (const verdient of [0,1,9,101,237,9999,10000,50001,2e6])
-    assert.equal(kontrollAbzug(verdient,rate,grenze),Math.min(grenze,Math.floor(verdient*rate/100)));
+// Seit 0.99.54 hängt der Satz am Markt und es gibt keine Talergrenze mehr: Hof und Dorf 10 % je Mangel bis 30 %, sonst 20 % bis 60 %.
+for (const markt of ['hof','dorf','markt','bio','gross','feinkost','bahnhof']) for (const n of [0,1,2,3,4,10]) {
+  const stufe=kontrollStufe(n,markt);
+  const je=markt==='hof'||markt==='dorf'?10:20;
+  assert.equal(stufe.inspectRate,je*Math.min(n,3));
+  assert.equal(stufe.inspectIssues,n);
+  assert.equal('inspectCap' in stufe,false);
 }
 
 const fmt=process.argv[2]||'land';
@@ -55,7 +56,7 @@ try {
       newSorts:[],wishSeen:true,tutDone:true,sound:0,music:0,hubSeen:true,umgebung:0,calm:true,eventDay:26,eventId:''});
     sv.story.prolog='gesehen';sv.story.handover=99;
     sv.lern.da=__lernen.LEKTIONEN.map(l=>l.id);
-    sv.story.moments=[...sv.lern.da,'tag1','kauf','helfer','sortierer','sortierer-greift','wache'];
+    sv.story.moments=[...sv.lern.da,'tag1','kauf','helfer','sortierer','sortierer-greift','wache','kontrolle-streng','letztes-herz'];
     sv.erfolge=[...__schmuck.erfolgeIds];sv.look.peek=sv.look.told=99;
     sv.funde.waren=__funde.ALBUM_WAREN.map(w=>w.id);sv.funde.warenSeen=[...sv.funde.waren];
     sv.sammeln.blatt=__sammeln.BLAETTER.map(b=>b.id);
@@ -81,14 +82,15 @@ try {
       return { vorschau:s.inspectInfo.text, breite:s.inspectInfo.displayWidth };
     };
   });
-  for (const [lang,markt,aktion,satz,umsatz,grenze] of [
-    ['de','hof','sortieren',10,1029,1000],
-    ['en','markt','lassen',20,1009,2500],
-    ['es','bio','wegwerfen',0,123,4000],
-    ['ru','bahnhof','halten',30,100000,14000],
+  for (const [lang,markt,aktion,satz,umsatz] of [
+    ['de','hof','sortieren',10,1029],
+    ['en','markt','lassen',40,20009],
+    ['es','bio','wegwerfen',0,123],
+    ['ru','bahnhof','halten',60,100000],
   ]) {
     const hinweis=await p.evaluate(([lang,markt])=>laden(lang,markt),[lang,markt]);
-    assert.match(hinweis.vorschau,/−20/);
+    assert.match(hinweis.vorschau,markt==='hof'?/−20/:/−40/);
+    assert.doesNotMatch(hinweis.vorschau,/max|máx|до /);
     assert.ok(hinweis.breite<=(width<height?451:333));
     await foto(lang+'-warnung');
     const ergebnis=await p.evaluate(({aktion,umsatz})=>{
@@ -117,12 +119,16 @@ try {
       for(const q of s.shelves)q.items=q.items.filter(i=>!i.sour);
       s.hand=[];
       s.endDay();
-      return {satz:a.inspectRate,grenze:a.inspectCap,abzug:a.inspectCut,inspect:a.inspect,bonus,wartet,urteil,vorschau,
+      return {satz:a.inspectRate,grenze:a.inspectCap,abzug:a.inspectCut,inspect:a.inspect,bonus,wartet,urteil,vorschau,morgen:s.dayStart.taler,vorher,
         differenz:__save().taler-vorher,rest:a.bonus+Math.max(a.seal,0)+Math.max(a.contract||0,0)+Math.max(a.ripePrize||0,0)-a.rent-a.untidy-a.penalty};
     },{aktion,umsatz});
     assert.equal(ergebnis.satz,satz);
-    assert.equal(ergebnis.grenze,grenze);
-    assert.equal(ergebnis.abzug,Math.min(grenze,Math.floor(umsatz*satz/100)));
+    assert.equal(ergebnis.grenze,undefined);
+    // Vom echten Tagesgewinn nach Bonus, Miete und Strafen, nie vom Ersparten.
+    const gewinn=ergebnis.vorher+ergebnis.rest-ergebnis.morgen;
+    assert.equal(ergebnis.abzug,Math.floor(Math.max(0,gewinn)*satz/100));
+    assert.ok(ergebnis.abzug<=Math.max(0,gewinn)*.6);
+    if(satz)assert.ok(ergebnis.abzug>0,'der Abzug ist spürbar');
     assert.equal(ergebnis.bonus>0,satz===0);
     assert.equal(ergebnis.inspect,satz?-1:1);
     assert.equal(ergebnis.wartet,aktion==='halten');

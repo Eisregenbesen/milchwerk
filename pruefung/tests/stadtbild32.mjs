@@ -96,14 +96,15 @@ try {
     assert.deepEqual(folge,[1,2,3].map(i=>[Math.min(i,anzahl),3-Math.min(i,anzahl)]));
     if(anzahl===2)await shot('Sterne',{x:348,y:207,width:1224,height:810});
   }
-  const gesperrt=await p.evaluate(()=>{
+  const offen=await p.evaluate(()=>{
     const r=__raetsel,sv=__save();
-    sv.raetsel.vollAb=Date.now()+r.LADEZEIT*2;
-    r.szene().scene.start('Raetsel',{nr:2,quiet:true});
+    const d=new Date(),z=n=>String(n).padStart(2,'0');
+    Object.assign(sv.raetsel,{tag:`${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}`,bezahlt:2});
+    r.szene().scene.start('Raetsel',{quiet:true});
     schritte(4);
     return [r.szene().pruef().nr,r.szene().hits.find(h=>h.id==='los').on];
   });
-  assert.deepEqual(gesperrt,[0,false]);
+  assert.deepEqual(offen,[0,true]);
   const zurueck=await p.evaluate(()=>{
     __raetsel.szene().scene.start('Menu',{quiet:true});
     schritte(3);
@@ -111,5 +112,5 @@ try {
   });
   if(!gl)assert.equal(zurueck,1280);
   assert.deepEqual(errors,[]);
-  console.log('Stadt, Übersicht, Sternfolge 1/2/3, Sperre und Rückkehr geprüft.');
+  console.log('Stadt, Übersicht, Sternfolge 1/2/3, freier Start und Rückkehr geprüft.');
 }finally{await browser.close();}

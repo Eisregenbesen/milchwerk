@@ -9,10 +9,11 @@
 // 6. Ein Tipp überspringt die Feier, ohne einen Knopf zu treffen. Drehen mittendrin startet sie neu. Nach einem Kauf bleibt sie aus.
 // 7. Kein, ein, zwei Sterne, geschlossen, Pleite: Jacki tröstet, kein Konfetti. „Weniger Bewegung“ geht ohne Konfetti.
 //    Jacki sagt dabei, woran es lag, und nennt die Grenze für den dritten Stern.
-// 8. Schilder in jeder Szene auf freiem Platz, und sie warten auf ein offenes Fenster.
+// 8. Schilder in jeder Szene auf freiem Platz, auch das mit dem längsten Satz, und sie warten auf ein offenes Fenster.
 // 9. Mit `?titel` ist alles aus wie bis 0.92.
 //   node tests/feiern.mjs <port|land|lang> <de|en|es|ru>     Bilder nach /tmp/t (Fe<p|l>_<sprache>_*.png). Endet mit „ALLES OK“.
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
+import { schilder, messe } from './_schilder.mjs';
 const [fmt = 'port', L = 'de'] = process.argv.slice(2);
 const VP = fmt === 'port' ? { width: 720, height: 1280 } : fmt === 'lang' ? { width: 360, height: 780 } : { width: 1280, height: 720 };
 const tag = `Fe${fmt === 'lang' ? 'h' : fmt[0]}_${L}`;
@@ -169,6 +170,18 @@ const verdeckt = async (sc, k, texteAuch = true) => {
   return [...kn, ...tx].filter((o) => trifft(k, o, 5)).map((o) => o.t);
 };
 if (schild) check((await verdeckt('Shop', schild)).length === 0, 'das Schild verdeckt nichts', { schild, v: await verdeckt('Shop', schild) });
+// Seit 0.99.53 wird ein Schild so breit und hoch, wie sein Satz es braucht: Auch das größte lässt Sterne, Zahlen und Kasse frei.
+const saetze = await schilder(L);
+const grosse = async (sc, name, liste, texteAuch = true) => {
+  const { gekuerzt, klein, flaechen } = await G(messe, [sc, liste]);
+  check(!gekuerzt.length && !klein.length, `${name}: jeder Satz steht ganz auf seinem Schild`, { gekuerzt, klein });
+  const { W, H } = await G((sc) => { const { width: W, height: H } = window.__game.scene.getScene(sc).scale; return { W, H }; }, sc);
+  for (const f of flaechen) {
+    const v = await verdeckt(sc, f, texteAuch);
+    check(v.length === 0 && f.x >= 0 && f.y >= 0 && f.r <= W && f.b <= H, `${name}: auch das Schild „${f.text}“ (${f.breit} × ${f.hoch}) verdeckt nichts`, { f, v });
+  }
+};
+await grosse('Shop', 'Tagesabschluss', saetze.abend);
 await uhrAn('Shop', true);
 
 // ---------- 5. „Alles zeigen“ ----------
@@ -214,7 +227,7 @@ if (fmt !== 'lang') {
 }
 
 // ---------- 7. Weniger Sterne, geschlossen, „Weniger Bewegung“ ----------
-for (const [name, o, sterne, laune] of [['2', { stars: 2, missed: 1 }, 2, 'freut'], ['1', { stars: 1, missed: 5 }, 1, 'troestet'], ['leer', { stars: 0, served: 0, bonus: 0 }, 0, 'troestet'], ['0', { stars: 0, closed: true }, 0, 'troestet'], ['pleite', { stars: 1, bankrupt: true }, 0, 'troestet']]) {
+for (const [name, o, sterne, laune] of [['2', { stars: 2, missed: 1 }, 2, 'freut'], ['1', { stars: 1, missed: 5 }, 1, 'troestet'], ['leer', { stars: 0, served: 0, bonus: 0 }, 0, 'troestet'], ['0', { stars: 0, closed: true }, 0, 'traurig'], ['pleite', { stars: 1, bankrupt: true }, 0, 'traurig']]) {
   await statsNeu(o); await p.waitForTimeout(500);
   check(await wait(`!${S}.feier.laeuft`, null, 60000), `Feier für „${name}“ beendet`); const x = await st();
   check(x.sterne.length === sterne && x.jacki === laune && x.konfetti === 0, `Tag „${name}“: ${sterne} Sterne, Jacki ${laune}`, x);
@@ -274,7 +287,12 @@ for (const sc of ['Map', 'Bauhof', 'Battle', 'Sahne', 'Menu']) {
   check(ort.x >= 0 && ort.y >= 0 && ort.r <= ort.W && ort.b <= ort.H, `${sc}: das Schild passt ins Bild`, ort);
   const v = await verdeckt(sc, ort, sc !== 'Bauhof' && sc !== 'Map');
   check(v.length === 0, `${sc}: das Schild verdeckt keinen Knopf und keinen Text`, v);
+  await grosse(sc, sc, saetze.ueberall, sc !== 'Bauhof' && sc !== 'Map');
 }
+// Der Laden beim Besuch über die Karte. Das Schild der Sahne-Punkte wartet selbst auf Ruhe und zählt hier nicht.
+await G(() => { window.__save().extra.tupfer = window.__save().sahne; });
+await go('Shop', { visit: true, rank: 3, total: 30, stars: 0, sorted: 0, served: 0, missed: 0, soured: 0, earned: 0, bestCombo: 0, bonus: 0, penalty: 0, lost: 0, rent: 0, untidy: 0, goalBonus: 0, seal: 0, closed: false, bankrupt: false, newSorts: [] }); await p.waitForTimeout(1500);
+await grosse('Shop', 'Besuch im Laden', saetze.ueberall);
 await go('Menu', {}); await p.waitForTimeout(1200);
 await G(() => { const s = window.__game.scene.getScene('Menu'); const r = s.add.rectangle(s.scale.width / 2, s.scale.height / 2, s.scale.width, s.scale.height, 0, 0.5).setDepth(5000).setInteractive().setName('probe-fenster'); void r; window.__feier.melde(s, { head: 'A', text: 'B', name: 'probe' }); window.__feier.melde(s, { head: 'C', text: 'D', name: 'probe' }); });
 await p.waitForTimeout(1500);

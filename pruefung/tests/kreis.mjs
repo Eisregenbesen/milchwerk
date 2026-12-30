@@ -210,9 +210,9 @@ await begin();
 await finish(8, 0);
 let d = await p.evaluate(() => { const x = window.__game.scene.getScene('Shop').stats; return { stars: x.stars, done: x.done, crates: x.crates, closing: x.closing }; });
 s = await sv();
-check(d.done && d.closing === 30 && !d.crates && s.city.ramp.holz >= 30 && s.city.shipped.join() === 'hof', 'Der 20. Stern im Hofladen bringt die Abschluss-Lieferung: 30 Kisten', JSON.stringify([d, s.city.ramp]));
+check(d.done && d.closing === 40 && !d.crates && s.city.ramp.holz >= 40 && s.city.shipped.join() === 'hof', 'Der 20. Stern im Hofladen bringt die Abschluss-Lieferung: 40 Kisten', JSON.stringify([d, s.city.ramp]));
 t = await shopTexts();
-check(t.some((x) => x.includes('30') && x.includes(T.crates)), 'Die Abrechnung nennt die Abschluss-Lieferung', JSON.stringify(t.filter((x) => x.includes(T.crates))));
+check(t.some((x) => x.includes('40') && x.includes(T.crates)), 'Die Abrechnung nennt die Abschluss-Lieferung', JSON.stringify(t.filter((x) => x.includes(T.crates))));
 await shot('5abschluss');
 // Der nächste Tag im geschafften Markt: zwei Kisten je Stern, dazu arbeitet die Stadt eine Viertelstunde je Stern weiter.
 const before = (await sv()).city.ramp.holz;

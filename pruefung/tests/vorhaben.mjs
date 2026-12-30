@@ -40,8 +40,11 @@ try {
     sv.lern.da = [...sv.story.moments];
     Object.assign(sv,{hubSeen:true,schoenSeen:true,heuteSeen:true,miles:['hof-sterne'],stars:64});
     sv.story.handover=99;
+    sv.zahl.startgeld=1; // Oma Hannes Startgeld ist schon ausgegeben
     window.__town.storyOffer = null;
     Object.assign(sv.city.built,{bauernhaus:1,kuhweide:1,wachhaus:1});
+    // „Investitionen“ steht erst ab drei Filialleitungen da oder wenn schon etwas gekauft ist.
+    sv.plus.ausbau=['vitrine'];
     Object.assign(sv.city.kampf,{schutz:2,seen:true});
     Object.assign(sv.city.picknick,{korb:6,ware:['kakao','joghurt','vollmilch','joghurt','kakao','vollmilch']});
     sv.city.lots.splice(0,3,'kuhweide','bauernhaus','wachhaus');

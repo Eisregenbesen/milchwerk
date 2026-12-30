@@ -1,9 +1,9 @@
 // Milchwerk ohne Netz: Diese Datei hält das Spiel im Speicher des Geräts.
 // STAND ändert sich mit jeder neuen Fassung (tools/github.mjs setzt ihn), dann holt der Browser alles neu.
-const STAND = '0.99.52-93d101b880';
+const STAND = '0.99.53-7e44db3d7e';
 const CACHE = 'milchwerk-' + STAND;
 // Bilder und Musik sind groß und ändern sich selten: Sie haben ihren eigenen Speicher und bleiben über neue Fassungen hinweg liegen.
-const PAKETE = ["karte3d.pack?v=7469d825b4","stil3d.pack?v=cc1bb3ed3c"];
+const PAKETE = ["karte3d.pack?v=7469d825b4","stil3d.pack?v=3856197bb5"];
 // Die ersten zwei Lieder (Karte und Laden in der voreingestellten Art) kommen gleich nach den Bildern, die übrigen, wenn das Spiel sie lädt.
 // Hat eine neue Fassung ein Lied geändert, das schon da war, kommt es auch gleich mit.
 const MUSIK = ["musik-gemuetlich_karte.pack?v=0e5634450f","musik-gemuetlich.pack?v=c546c0080c","musik-gemuetlich_laden.pack?v=8ded8fda62","musik-gemuetlich_wache.pack?v=b706ea5117","musik-techno.pack?v=63929692eb","musik-techno_karte.pack?v=4942038ae4","musik-techno_laden.pack?v=694e37f980","musik-techno_wache.pack?v=43c8d2cf5d"];

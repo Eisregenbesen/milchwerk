@@ -143,7 +143,7 @@ try {
   const abrechnung=()=>p.evaluate(()=>[sv.taler,sv.stadt,sv.totalEarned,sv.city.kampf.schutz,sv.zahl.tage,sv.day]);
   const vorher=await abrechnung();
   await tap('bon-ziel');
-  assert.ok(await p.evaluate(()=>!!shop.children.getByName('vorhaben-wechsel')?.active));
+  assert.ok(await p.evaluate(()=>!!shop.children.getByName('vorhaben-zu')?.active));
   await foto('bon-ziel');
   await tap('vorhaben-zu');
   assert.equal(await p.evaluate(()=>!!shop.children.getByName('vorhaben-zu')?.active),false);

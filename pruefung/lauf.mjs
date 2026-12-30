@@ -52,7 +52,7 @@ if (doppelt.length) console.log('Achtung, doppelte Namen in alle.sh:', [...new S
 // 2. Auswahl
 const testdatei = (l) => l.cmd.join(' ').match(/tests\/[\w.-]+/)?.[0] || '';
 const regeln = (l) => l.cmd[0] === 'bash';
-const townTests = new Set(fs.readdirSync(path.join(SPIEL, 'tests')).filter((f) => f.endsWith('.mjs') && lies('tests/' + f).includes('dist-town')).map((f) => 'tests/' + f));
+const townTests = new Set(fs.readdirSync(path.join(SPIEL, 'tests')).filter((f) => f.endsWith('.mjs') && /dist-(town|bauhof)/.test(lies('tests/' + f))).map((f) => 'tests/' + f));
 const srcTests = new Set(fs.readdirSync(path.join(SPIEL, 'tests')).filter((f) => f.endsWith('.mjs') && lies('tests/' + f).includes('/src/')).map((f) => 'tests/' + f));
 const KERN = ['neu_de', 'lang_ru', 'safe', 'menue_port_de', 'menue_land_de', 'hof20_port_de', 'stadtneu_port_de', 'waren_land_de',
   'kampf_port_de', 'sichern_port_de', 'weg_port_de', 'laden_port_de', 'material_land_de', 'titel_port_de', 'sammlung_port_de'];

@@ -40,6 +40,7 @@ try {
     sv.lern.da = [...sv.story.moments];
     Object.assign(sv,{hubSeen:true,schoenSeen:true,heuteSeen:true,miles:['hof-sterne'],stars:64});
     sv.story.handover=99;
+    sv.zahl.startgeld=1; // Oma Hannes Startgeld ist schon ausgegeben
     window.__town.storyOffer = null;
     Object.assign(sv.city.built,{bauernhaus:1,kuhweide:1,wachhaus:1});
     Object.assign(sv.city.kampf,{schutz:2,seen:true});

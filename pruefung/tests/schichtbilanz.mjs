@@ -331,10 +331,19 @@ try {
       const t0 = Date.now();
       const tag = await page.evaluate(([profil,seed]) => window.tag(profil,seed),[profil,seed]);
       const a=tag.stats;
-      if(a.ausfall!==undefined) {
-        assert(a.closed && profil.mode==='bahnhof');
-        assert.equal(a.stadt,0);
-        assert.equal(a.ausfall,Math.floor(Math.max(0,tag.netto+a.ausfall)*.6));
+      // Seit 0.99.54: Kontrolle, Schließung und verfehlter Großandrang rechnen vom Tagesgewinn, und nur der höchste Satz zählt.
+      {
+        const SATZ={hof:0,dorf:20,markt:30,bio:40,gross:50,feinkost:50,bahnhof:60};
+        const lohn=a.andrangLohn??0, weg=a.inspectCut+(a.ausfall??0)+Math.max(0,-lohn);
+        const gewinn=tag.netto+weg-Math.max(0,lohn);
+        const hoch=Math.max(a.inspect<0?a.inspectRate??0:0,a.closed?a.ausfallProzent??0:0,lohn<0||(a.karte==='grossandrang'&&a.stars<3&&!a.closed)?50:0);
+        assert.equal(weg,Math.floor(Math.max(0,gewinn)*hoch/100));
+        assert.ok(weg<=Math.max(0,gewinn)*.6);
+        assert.ok(!(weg>0&&tag.netto<0),'kein Abzug führt in die Miesen');
+        if(a.closed&&SATZ[profil.mode]){
+          assert.ok([SATZ[profil.mode],SATZ[profil.mode]/2,50].includes(a.ausfallProzent));
+          if(profil.mode==='bahnhof')assert.equal(a.stadt,0);
+        } else assert.equal(a.ausfall,undefined);
       }
       if(!a.served){
         assert.equal(a.stars,0);
@@ -354,8 +363,9 @@ try {
           assert.equal(!!a.wachhilfe, a.wachart===profil.mode && a.stars>0 && !a.closed && !a.bankrupt);
           if(a.wachhilfe && !profil.bauplan) assert.equal(a.wachhilfe.minuten,5);
           if(a.inspect<0){
-            assert.equal(a.inspectRate, Math.min(30,10*a.inspectIssues));
-            assert.equal(a.inspectCut, Math.min(a.inspectCap,Math.floor(a.earned*a.inspectRate/100)));
+            const mild=['hof','dorf'].includes(profil.mode);
+            assert.equal(a.inspectRate, Math.min(mild?30:60,(mild?10:20)*a.inspectIssues));
+            assert.equal(a.inspectCap, undefined);
           } else assert.equal(a.inspectCut,0);
           const spaet = !['hof','dorf'].includes(profil.mode);
           const sortierer=['milch','drinks','kuehl'].filter(id=>profil.upgrades['s_'+id]).length;
