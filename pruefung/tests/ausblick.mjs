@@ -1,20 +1,24 @@
-// Ohne Spielschalter. URL=http://127.0.0.1:5173/ node tests/ausblick.mjs
+// [URL=…] node tests/ausblick.mjs   (ohne URL die gebaute dist-single, ohne ?titel)
+// Je einmal mit WebGL und mit Canvas: Ohne echte Grafikkarte zeichnet das Spiel seit 0.99.27 mit Canvas, der Schärferegler
+// (window.__hidpi) gehört nur zu WebGL.
 // Optional schreibt BILDER=… je ein Blatt aller Aussichten im Hoch- und Querformat.
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
+import { grafikUrl } from './grafik.mjs';
 
-const browser = await chromium.launch({
+const starte = webgl => chromium.launch({
   executablePath: process.env.CHROME || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : '/usr/bin/google-chrome'),
-  args: ['--enable-unsafe-swiftshader'],
+  args: [webgl ? '--enable-unsafe-swiftshader' : '--disable-webgl'],
 });
+let browser;
 const url = process.env.URL || new URL('../dist-single/index.html', import.meta.url).href;
 const bilder = process.env.BILDER;
 if (bilder) mkdirSync(bilder, { recursive: true });
 const fehler = [];
 const orte = ['hof', 'dorf', 'markt', 'bio', 'gross', 'feinkost', 'bahnhof', 'hof'];
 
-async function pruefe(hoch) {
+async function pruefe(hoch, webgl) {
   const page = await browser.newPage({
     viewport: hoch ? { width: 390, height: 812 } : { width: 1280, height: 720 },
     hasTouch: hoch, isMobile: hoch, deviceScaleFactor: hoch ? 2 : 1,
@@ -24,9 +28,13 @@ async function pruefe(hoch) {
     v: 3, mode: 'hof', day: 2, started: true, tutDone: true, stars: 0, music: 0, sound: 0, umgebung: 0, lang: 'de',
     story: { prolog: 'gesehen', moments: ['tag1', 'kauf', 'helfer', 'sortierer'], handover: 0 },
   })));
-  await page.goto(url, { timeout: 180000 });
-  await page.waitForFunction(() => !!window.__hidpi, null, { timeout: 180000 });
-  await page.evaluate(() => window.__hidpi.regler.neu(600));
+  await page.goto(grafikUrl(url, webgl), { timeout: 180000 });
+  await page.waitForFunction(() => !!window.__game?.isBooted && !!window.__game.renderer, null, { timeout: 180000 });
+  assert.equal(await page.evaluate(() => !!window.__game.renderer.gl), webgl, 'Zeichenweg');
+  if (webgl) {
+    await page.waitForFunction(() => !!window.__hidpi, null, { timeout: 180000 });
+    await page.evaluate(() => window.__hidpi.regler.neu(600));
+  }
   await page.waitForFunction(() => window.__game?.scene.isActive('Menu')
     && !document.getElementById('start')?.getClientRects().length, null, { timeout: 180000 });
   // Mit festen Schritten, damit bei allen Orten die gleiche Uhrzeit und keine Startschrift im Bild ist.
@@ -77,18 +85,22 @@ async function pruefe(hoch) {
     });
     return { orteImBild, png: bilder && blatt.toDataURL().split(',')[1] };
   }, { orte, bilder: !!bilder });
-  if (bilder) writeFileSync(bilder + (hoch ? '/neu-390.png' : '/neu-1280.png'), Buffer.from(result.png, 'base64'));
+  if (bilder) writeFileSync(bilder + (hoch ? '/neu-390' : '/neu-1280') + (webgl ? '.png' : '-canvas.png'), Buffer.from(result.png, 'base64'));
   assert.deepEqual(result.orteImBild, orte.map((mode, i) => ({
     name: 'blick_' + mode, w: hoch ? 680 : 540, h: 152, frei: true, weg: true, maske: true,
     zug: mode === 'bahnhof', reihenfolge: true, garten: i === 7 ? 7 : 0,
   })));
   await page.close();
-  console.log('ok   Sieben Ausblicke mit Himmel, Weg und unverändertem Fenster, Hofgarten', hoch ? 'hochkant' : 'quer');
+  console.log('ok   Sieben Ausblicke mit Himmel, Weg und unverändertem Fenster, Hofgarten', hoch ? 'hochkant' : 'quer', webgl ? 'WebGL' : 'Canvas');
 }
 try {
-  await pruefe(false);
-  await pruefe(true);
+  for (const webgl of [true, false]) {
+    browser = await starte(webgl);
+    await pruefe(false, webgl);
+    await pruefe(true, webgl);
+    await browser.close();
+  }
   assert.deepEqual(fehler, []);
 } finally {
-  await browser.close();
+  await browser?.close();
 }

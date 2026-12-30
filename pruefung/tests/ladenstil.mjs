@@ -1,5 +1,5 @@
 // Gleicher Ausschnitt, gleiche Ware und gleiche Neigungen über die Fassungen.
-// URL=http://127.0.0.1:5173/ BILDER=/tmp/markt node tests/ladenstil.mjs [land|lang|port|pc] [hof|alle]
+// [URL=…] BILDER=/tmp/markt node tests/ladenstil.mjs [land|lang|port|pc] [hof|alle]
 // KUEHL=1 für Frischezeichen mit Kühlware und wechselnden Anzeigeoptionen. SPRACHE=ru GROSS=1 prüft die große Schrift.
 // VORN=1 prüft die Markierung aller neun Fächer beim Einräumen, Herausnehmen und Zurückstellen.
 // STEMPEL=1 vergleicht ruhende und bewegte Packungen in der Canvas-Ausgabe.
@@ -29,7 +29,7 @@ const foto = async name => {
 };
 try {
   await p.routeWebSocket('**',()=>{});
-  await p.goto(grafikUrl(process.env.URL || 'http://127.0.0.1:5173/',!!process.env.WEBGL),{timeout:150000});
+  await p.goto(grafikUrl(process.env.URL || new URL('../dist-single/index.html', import.meta.url).href,!!process.env.WEBGL),{timeout:150000});
   await p.waitForFunction(()=>window.__game?.scene.isActive('Menu')
     && !document.getElementById('start')?.getClientRects().length,null,{timeout:150000});
   await foto('menu');
@@ -246,7 +246,11 @@ try {
     }
     if (!start.webgl && !process.env.VERGLEICH) {
       // Gleicher eingefrorener Frame einmal über den normalen Container und einmal über den Warenzeichner.
+      // Mit feinem Zeiger (Rechner) tastet der Warenzeichner seit 0.99.33 absichtlich feiner ab. Für den Vergleich gilt
+      // darum überall derselbe Bildfilter, der gewünschte Filter wird mitgeschrieben und einzeln geprüft.
       const probe = await p.evaluate(() => {
+        const ctx = __game.renderer.gameContext, filter = new Set();
+        Object.defineProperty(ctx, 'imageSmoothingQuality', {configurable:true, get:()=>'low', set:v=>{filter.add(v);}});
         const g = __game, cam = g.scene.getScene('Game').cameras.main;
         function malen(skip) {
           __tempo.skip = skip;
@@ -257,12 +261,15 @@ try {
           return {liste:cam.renderList.slice(), daten:c.getContext('2d').getImageData(0,0,c.width,c.height).data};
         }
         const a = malen(true), zaehler = __tempo.packungen, davor=__tempo.flaechen, verbund=__tempo.verbunden, b = malen(false);
+        delete ctx.imageSmoothingQuality;
         let anders = 0, pos = [];
         for (let i=0; i<a.daten.length; i++) if (a.daten[i]!==b.daten[i]) {if (!anders) pos=[Math.floor(i/4)%g.canvas.width,Math.floor(i/4/g.canvas.width)];anders++;}
-        return {anders, pos, verbunden:__tempo.verbunden-verbund, packungen:__tempo.packungen-zaehler, flaechen:__tempo.flaechen-davor,
+        return {anders, pos, filter:[...filter], fein:matchMedia('(pointer: fine)').matches, verbunden:__tempo.verbunden-verbund, packungen:__tempo.packungen-zaehler, flaechen:__tempo.flaechen-davor,
           reihenfolge:a.liste.length===b.liste.length && a.liste.every((x,i)=>x===b.liste[i])};
       });
       console.log('Canvas',probe);
+      assert.equal(probe.fein,width>height,'Zeiger');
+      assert.deepEqual(probe.filter,probe.fein?['medium']:[],'Filter für bewegte Ware');
       if(flaechen)assert.ok(probe.verbunden===1 && probe.flaechen>=3,'Zu wenige vorbereitete Flächen');
       assert.ok(probe.packungen>0 && probe.reihenfolge && probe.anders===0, 'Warenbild oder Zeichenfolge verändert');
     }
@@ -320,7 +327,16 @@ try {
             if(d>3)stark++;
             if(d>max){max=d;xy=[Math.floor(i/4)%g.canvas.width,Math.floor(i/(4*g.canvas.width))]}
           }
-          return {max,diff,stark,xy,schilder:t.schriften-bisher,ware:t.stempel-davor};
+          // Mittelwert je Kästchen aus 8 × 8 Bildpunkten: Weichere Kanten ändern ihn um höchstens 6 Stufen, schon ein Versatz
+          // um einen Viertelpunkt um 11.
+          const W=g.canvas.width,H=g.canvas.height;
+          let flaeche=0;
+          for(let y=0;y+8<=H;y+=8)for(let x=0;x+8<=W;x+=8)for(let c=0;c<3;c++){
+            let summe=0;
+            for(let j=0;j<8;j++)for(let i=0,n=((y+j)*W+x)*4+c;i<8;i++,n+=4)summe+=a[n]-b[n];
+            flaeche=Math.max(flaeche,Math.abs(summe)/64);
+          }
+          return {max,diff,stark,flaeche:+flaeche.toFixed(2),xy,schilder:t.schriften-bisher,ware:t.stempel-davor};
         };
         for(let i=0;i<6;i++)bild();
         const fest=lese(),it=s.items[0];
@@ -335,17 +351,19 @@ try {
           s.items.splice(s.items.indexOf(it),1); it.destroy();
           if(t.bytes>=vor)throw Error('Gelöschte Ware bleibt gespeichert');
         }
-        return {fest,frische,bewegt,neu,vor,nach:t.bytes,kanaele:g.canvas.width*g.canvas.height*4};
+        return {fein:matchMedia('(pointer: fine)').matches,fest,frische,bewegt,neu,vor,nach:t.bytes,kanaele:g.canvas.width*g.canvas.height*4};
       },!!process.env.KUEHL);
       console.log('Stempel',JSON.stringify(kontrolle));
-      const {fest,frische,bewegt,neu,kanaele}=kontrolle;
+      const {fein,fest,frische,bewegt,neu,kanaele}=kontrolle;
       const anzahl=ergebnis.artikel+(process.env.VORN?ergebnis.regale:0);
       assert.equal(frische.ware,anzahl-1,'Geändertes Frischezeichen sofort neu zeichnen');
       assert.deepEqual([fest.ware,bewegt.ware,neu.ware],[anzahl,anzahl-1,anzahl],'Bewegte Ware muss sofort neu gezeichnet werden');
       if(flaechen)assert.ok(fest.schilder>=12,'Feste Regalschilder fehlen');
       for(const z of [fest,frische,bewegt,neu]){
-        // Ein zusätzliches Mischen auf transparentem Grund kann Farbkanäle runden.
-        assert.ok(z.max<=20 && z.diff<=kanaele*.01 && z.stark<=kanaele*.00025,'Abweichung bei ruhender Ware');
+        // Ein zusätzliches Mischen auf transparentem Grund kann Farbkanäle runden. Mit feinem Zeiger wird die ruhende
+        // Packung seit 0.99.33 vierfach abgetastet: Ihre Kanten dürfen weicher sein, Lage, Form und Farbe nicht anders.
+        if(fein)assert.ok(z.max<=90 && z.diff<=kanaele*.05 && z.stark<=kanaele*.015 && z.flaeche<=7,'Abweichung bei ruhender Ware');
+        else assert.ok(z.max<=20 && z.diff<=kanaele*.01 && z.stark<=kanaele*.00025 && z.flaeche<=1.5,'Abweichung bei ruhender Ware');
       }
     }
     if(process.env.KUEHL){

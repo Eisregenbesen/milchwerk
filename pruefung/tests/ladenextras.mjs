@@ -1,5 +1,5 @@
 // Neues im Laden (seit 0.99.12): Reiter „Extras“ mit buntem Tag, Wunschzettel, Kuckucksuhr und Kassenlade beim ersten Verkauf.
-// 1. „Extras“ gibt es erst im geschafften Markt. Bestellen kostet den Preis auf dem Schild, ist sofort gespeichert und geht je Tag einmal. Der bestellte Tag
+// 1. „Extras“ gibt es erst im geschafften Markt, als sechsten und letzten Reiter. Bestellen kostet den Preis auf dem Schild, ist sofort gespeichert und geht je Tag einmal. Der bestellte Tag
 //    kommt wirklich: auch nach einem Abbruch, nach „Laden geschlossen“, bei Hitzewelle und im Advent, in der Meisterprüfung und mit `?titel`. Neu aufgebaut: weg.
 // 2. „Merken“ steht unter dem Kaufknopf, wenn das Geld nicht reicht. Der Zettel klebt an der Sache, der Balken wächst im Laden und in der Schicht, es klingelt
 //    einmal, nach dem Kauf ist alles weg. Am ersten Tag im Spiel gibt es ihn nicht. 3. Kuckucksuhr je Markt einmal, auch bei alten Ständen, wegtippbar.
@@ -120,10 +120,11 @@ const schicht = async () => {
   return p.evaluate(() => { const s = window.__game.scene.getScene('Game'); return { bunt: s.bunt, texte: s.children.list.filter((o) => o.type === 'Text' && o.depth >= 4000).map((o) => o.text), besuch: s.visitWho }; });
 };
 const G = (code) => p.evaluate((code) => new Function('s', code)(window.__game.scene.getScene('Game')), code);
-/** Die Tafel vor der Schicht zu und los. Die Uhr des Tages steht, damit nichts von selbst passiert. */
+/** Die Tafel vor der Schicht zu und los. Die Uhr des Tages steht, damit nichts von selbst passiert.
+ *  Das Datum bestimmt das Ereignis der Tages-Challenge: Bei Lieferverzug kommt der erste Wagen erst nach `deliveryIn` Sekunden. */
 const los = async () => {
   await G('s.children.list.filter((o) => o.depth >= 3990).forEach((o) => o.destroy()); s.startOpen = 0; s.begun = true; s.running = true;');
-  await G('for (let i = 0; i < 120 && s.items.filter((x) => !x.sour).length < 3; i++) s.step(0.05); s.step = () => {}; s.orders.forEach((o) => { if (o) s.closeOrder(o, 0); });');
+  await G('const bis = 120 + Math.ceil(s.deliveryIn / 0.05); for (let i = 0; i < bis && s.items.filter((x) => !x.sour).length < 3; i++) s.step(0.05); s.step = () => {}; s.orders.forEach((o) => { if (o) s.closeOrder(o, 0); });');
   await p.waitForTimeout(500);
 };
 /** Ein Verkauf für `pay` Taler, wie ihn ein Tipp auf die fertige Karte auslöst. */
@@ -136,14 +137,16 @@ const abend = async (code = '', zu = false) => {
   await imLaden();
 };
 const feierVorbei = () => warte(() => !window.__game.scene.getScene('Shop').feier?.laeuft, null, 20000);
+/** Die drei Geräte der Küche je Markt. Seit 0.99.25 gehören sie zu „alles gekauft“. */
+const KUECHE = { dorf: ['sahne', 'kuchen', 'quark'], markt: ['kaffee', 'pudding', 'milchreis'] };
 /** Alles in diesem Markt gekauft, bis auf das, was in `ohne` steht. */
-const voll = (ohne = {}) => p.evaluate((ohne) => {
-  const c = window.__costs; const up = {};
+const voll = (id, ohne = {}) => p.evaluate(([kueche, ohne]) => {
+  const c = window.__costs; const up = Object.fromEntries(kueche.map((g) => [`m_${g}`, 1]));
   for (const u of c.UPGRADES) up[u.id] = u.max;
   for (const g of c.GROUPS) { up[`s_${g.id}`] = 1; for (const q of c.SORTER_PARTS) if (!q.only || q.only === g.id) up[`s_${g.id}_${q.id}`] = q.max; }
   for (const h of c.HELPERS) up[`h_${h.id}`] = h.max;
   return { ...up, h_leitung: 1, ...ohne };
-}, ohne);
+}, [KUECHE[id], ohne]);
 
 // ---------- 1. Bunten Tag bestellen ----------
 console.log('== Extras ==');
@@ -153,7 +156,11 @@ check(!v.spots['tab:extras'] && !v.texte.includes(TXT.extras), 'Markt noch nicht
 // Die Murmelbahn ist schon ganz da (seit 0.99.13 kann man sie wirklich kaufen): So geht es hier nur um den bunten Tag.
 await hinein(stand({ mode: 'dorf', taler: 90000, extra: { murmel: { dorf: 3 } } }));
 v = await bild();
-check(v.knoepfe.some((k) => k.t === TXT.extras && k.punkt) && v.knoepfe.filter((k) => Math.abs(k.y - v.spots['tab:laden'].y) < 3).length === 5, 'Geschafft: „Extras“ ist der fünfte Reiter, mit Punkt', v.knoepfe.map((k) => k.t));
+// Seit 0.99.25 steht „Küche“ gleich neben „Ausbauen“: Aus fünf Reitern sind sechs geworden.
+const reiter = v.knoepfe.filter((k) => Math.abs(k.y - v.spots['tab:laden'].y) < 3).sort((a, b) => a.x - b.x);
+const namen = [...(await Promise.all(['Ausbauen', 'Sortierer', 'Helfer', 'Einrichten'].map((t) => p.evaluate((t) => window.__einrichtung.tr(t), t)))), TXT.extras];
+namen.splice(1, 0, wort('Küche', 'Kitchen', 'Cocina', 'Кухня'));
+check(reiter.map((k) => k.t).join() === namen.join() && reiter[5].punkt, 'Geschafft: „Extras“ ist der sechste und letzte Reiter, mit Punkt', reiter);
 await auf('tab:extras');
 v = await passt('Extras');
 check(v.tab === 'extras' && v.spots['e:bunt'] && ARTEN.every((a) => v.spots[`b:${a}`]) && v.wahl === 'b:regen', 'Oben der bunte Tag, darunter die fünf Arten', { wahl: v.wahl, spots: Object.keys(v.spots) });
@@ -294,10 +301,15 @@ const k2 = await leiste();
 check(k2.anteil > k.anteil && !k2.reicht && !(await spur())['wunsch-glocke'].length, 'Mit der Einnahme wächst er', { vor: k.anteil, nach: k2.anteil });
 await shot('5_schicht');
 await verkaufe(400);
-await warte(() => window.__game.scene.getScene('Game').children.getByName('wunsch-glocke'));
-await p.waitForTimeout(260);
+// Sie steht keine zwei Sekunden. Deshalb misst die Seite selbst, sobald sie ganz aufgesprungen ist: Auf langsamen Rechnern war sie sonst schon wieder weg.
+const gl = await p.waitForFunction(() => {
+  const s = window.__game.scene.getScene('Game');
+  const g = s.children.getByName('wunsch-glocke');
+  if (!g || g.alpha < 1 || Math.abs(g.scaleX - 1) > 0.001) return null;
+  const r = g.getBounds();
+  return { t: g.list.find((o) => o.type === 'Text').text, x: r.x, r: r.right, W: s.scale.width };
+}, null, { timeout: 12000, polling: 'raf' }).then((h) => h.jsonValue(), () => null);
 await shot('6_klingel');
-const gl = await G("const g = s.children.getByName('wunsch-glocke'); if (!g) return null; const r = g.getBounds(); return { t: g.list.find((o) => o.type === 'Text').text, x: r.x, r: r.right, W: s.scale.width };");
 check(gl && gl.t.startsWith(TXT.reicht) && gl.x > 0 && gl.r < gl.W, 'Das Geld reicht: Die Klingel steht im Bild und nennt die Sache', gl);
 k = await leiste();
 check(k.reicht && !k.stoss.length, 'Der Balken ist voll', k);
@@ -370,7 +382,7 @@ check((await bild()).balken?.key === 'h:kasse' && (await spur())['wunsch-glocke'
 
 // ---------- 3. Kuckucksuhr ----------
 console.log('== Kuckucksuhr ==');
-await hinein(stand({ mode: 'markt', taler: 90000, upgrades: await voll({ h_leitung: 0 }) }));
+await hinein(stand({ mode: 'markt', taler: 90000, upgrades: await voll('markt', { h_leitung: 0 }) }));
 await p.waitForTimeout(1200);
 check(!(await spur()).kuckuck.length && !(await sv()).extra.kuckuck.length, 'Es fehlt noch etwas: keine Uhr');
 await auf('tab:helfer');
@@ -388,7 +400,7 @@ sp = await spur();
 check(sp.sprung === 3 && sp.kuckuck[0].aus - sp.kuckuck[0].an < 4000, 'Dreimal heraus und hinein, unter vier Sekunden', sp);
 await auf('tab:laden', 1800);
 check((await spur()).kuckuck.length === 1, 'Danach kommt sie in diesem Markt nicht wieder');
-await hinein(stand({ mode: 'markt', taler: 90000, upgrades: await voll() }));
+await hinein(stand({ mode: 'markt', taler: 90000, upgrades: await voll('markt') }));
 check(await warte(() => window.__spur.kuckuck.length === 1), 'Alter Stand, schon alles gekauft: Sie kommt beim Besuch');
 // Ganz am Anfang (eine Viertelsekunde) zählt kein Tipp, sonst schlösse sie der Tipp vom Kauf davor.
 await warte(() => (window.__game.scene.getScene('Shop').children.getByName('kuckuck')?.listenerCount('pointerdown') ?? 1) > 0);
@@ -400,7 +412,7 @@ check(await p.evaluate(() => !window.__game.textures.exists('kuckuck_auf')), 'Ih
 await auf('tab:extras');
 await auf('b:regen');
 check((await bild()).wahl === 'b:regen', 'Danach ist der Laden wieder bedienbar');
-await hinein(stand({ mode: 'markt', taler: 90000, upgrades: await voll() }), '?titel');
+await hinein(stand({ mode: 'markt', taler: 90000, upgrades: await voll('markt') }), '?titel');
 await p.waitForTimeout(1800);
 check(!(await spur()).kuckuck.length && !(await sv()).extra.kuckuck.length, 'Mit ?titel kommt keine Uhr');
 
@@ -432,7 +444,7 @@ await verkaufe(40);
 check(await warte(() => window.__spur.kassenlade.length === 1), 'Alter Look: Die Lade springt auf');
 await p.waitForTimeout(150);
 await shot('11_alt_schicht');
-await hinein(stand({ mode: 'dorf', taler: 900, upgrades: await voll() }), '?look=alt');
+await hinein(stand({ mode: 'dorf', taler: 900, upgrades: await voll('dorf') }), '?look=alt');
 check(await warte(() => window.__spur.kuckuck.length === 1), 'Alter Look: Die Uhr kommt');
 await p.waitForTimeout(900);
 await shot('12_alt_kuckuck');

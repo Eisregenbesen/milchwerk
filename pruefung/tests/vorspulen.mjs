@@ -21,7 +21,7 @@ async function lauf(referenz) {
     isMobile:true,hasTouch:true,deviceScaleFactor:3});
   page.on('pageerror',e=>fehler.push(e.message));
   try {
-    await page.goto((referenz&&process.env.ALT)||process.env.URL||'http://127.0.0.1:5173/',{timeout:180000});
+    await page.goto((referenz&&process.env.ALT)||process.env.URL||new URL('../dist-single/index.html',import.meta.url).href,{timeout:180000});
     await page.waitForFunction(()=>window.__game?.scene.isActive('Menu')&&!document.querySelector('#start')?.getClientRects().length,null,{timeout:180000});
     const aufbau=await page.evaluate(vorbereiten,{...cfg,maschinen:geraete('gross'),ton:false});
     assert.equal(aufbau.webgl,false);
@@ -65,8 +65,12 @@ async function lauf(referenz) {
       }
       const schritt=s.step;
       s.step=function(dt){
-        if(eigeneReferenz)this.mehrfach=false;
-        return schritt.call(this,dt);
+        if(!eigeneReferenz)return schritt.call(this,dt);
+        // Seit 0.99.49 lassen Sortierer und Molkerei leere Prüfungen auch im normalen Tempo aus.
+        // Die Vergleichsrechnung sieht deshalb nicht nur ohne „mehrfach“, sondern über skip jedes Mal nach.
+        const davor=stat.skip;
+        this.mehrfach=false;stat.skip=true;
+        try { return schritt.call(this,dt); } finally { stat.skip=davor; }
       };
       function pruefeBild(i){
         const r=g.renderer,cam=s.cameras.main,k=r.gameContext;

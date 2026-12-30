@@ -98,10 +98,10 @@ const zieh = async (from, to) => {
   await until(`return s.children.list.some(o => o.st === 'drag');`, 'Ware in der Hand');
 };
 const TONNE = `return { x: s.trashImg.x, y: s.trashImg.y };`;
-/** Alle Texte und Knöpfe einer Szene mit ihrem Platz. */
+/** Alle Texte und Knöpfe einer Szene mit ihrem Platz, so groß wie auf dem Bild. */
 const teile = (key) => p.evaluate((key) => {
   const out = [];
-  const walk = (o, box) => { if (!o.visible) return; if (o.type === 'Text' && o.text) { const r = o.getBounds(); out.push({ t: o.text, x: r.x, y: r.y, w: r.width, h: r.height, box }); } if (o.type === 'Container') { const kn = o.input?.enabled ? { x: o.x - o.width / 2, y: o.y - o.height / 2, w: o.width, h: o.height } : box; o.list.forEach((c) => walk(c, kn)); } };
+  const walk = (o, box) => { if (!o.visible) return; if (o.type === 'Text' && o.text) { const r = o.getBounds(); out.push({ t: o.text, x: r.x, y: r.y, w: r.width, h: r.height, box }); } if (o.type === 'Container') { const kn = o.input?.enabled ? { x: o.x - o.displayWidth / 2, y: o.y - o.displayHeight / 2, w: o.displayWidth, h: o.displayHeight } : box; o.list.forEach((c) => walk(c, kn)); } };
   window.__game.scene.getScene(key).children.list.forEach((o) => walk(o, null));
   return out;
 }, key);
@@ -130,14 +130,17 @@ await run('wand', async () => {
   await g(`s.will(0, 'normal', s.products[0], 1); s.will(1, 'normal', s.products[1], 2); s.updateOrders(0);`);
   await until(`return s.orders[1].box.alpha === 1 && !s.tweens.getTweensOf(s.orders[1].box).some((t) => t.isPlaying());`, 'Die Zettel hängen');
   await shot('wand');
-  // Zwischen den beiden Zetteln ist die Wand zu sehen: oben, an der Unterkante der Zettel und knapp darunter dieselbe Farbe.
+  // Zwischen den beiden Zetteln ist die Wand zu sehen, bis dicht an die Ober- und Unterkante der Zettel. Danach kommt ihr Rahmen,
+  // 10 Punkte breit: Darauf liegt ein Zettel höchstens zur Hälfte, auf die Tapete ragt er nie.
   const r = await g(`const o = s.orders[0].box, q = s.orders[1].box, x = Math.round((o.x + o.width / 2 + q.x - q.width / 2) / 2);
-    const farbe = (y) => new Promise((ok) => s.game.renderer.snapshotArea(x - 3, Math.round(y) - 1, 6, 3, (img) => { const c = document.createElement('canvas'); c.width = 6; c.height = 3; const k = c.getContext('2d'); k.drawImage(img, 0, 0); const d = k.getImageData(0, 0, 6, 3).data; const m = [0, 0, 0]; for (let i = 0; i < d.length; i++) if (i % 4 < 3) m[i % 4] += d[i] / 18; ok(m); }));
-    const unten = o.y + o.height / 2;
-    return (async () => ({ h: o.height, oben: await farbe(o.y - 20), kante: await farbe(unten - 4), drunter: await farbe(unten + 1) }))();`);
-  const fern = (a, c) => Math.max(...a.map((v, i) => Math.abs(v - c[i])));
+    const oben = Math.round(o.y - o.height / 2), unten = Math.round(o.y + o.height / 2), ab = oben - 8, n = unten + 8 - ab;
+    return new Promise((ok) => s.game.renderer.snapshotArea(x - 3, ab, 6, n, (img) => { const c = document.createElement('canvas'); c.width = 6; c.height = n; const k = c.getContext('2d'); k.drawImage(img, 0, 0); const d = k.getImageData(0, 0, 6, n).data;
+      const farbe = (y) => [0, 1, 2].map((i) => { let m = 0; for (let j = 0; j < 6; j++) m += d[((y - ab) * 6 + j) * 4 + i] / 6; return m; }), wand = farbe(Math.round(o.y - 20));
+      const gleich = (y) => Math.max(...farbe(y).map((v, i) => Math.abs(v - wand[i]))) < 45;
+      let von = oben - 8, bis = unten + 7; while (von < o.y && !gleich(von)) von++; while (bis > o.y && !gleich(bis)) bis--;
+      ok({ h: o.height, wand: wand.map(Math.round), zettel: [oben, unten], von, bis: bis + 1 }); }));`);
   check(r.h >= (fmt === 'port' ? 170 : 150), fmt === 'port' ? 'Auf dem langen Handy sind die Zettel höher' : 'Quer haben die Zettel ihre gewohnte Höhe', r);
-  check(fern(r.oben, r.kante) < 45 && fern(r.oben, r.drunter) < 45, 'Die Zettel hängen ganz auf der Pinnwand', r);
+  check(r.von - r.zettel[0] <= 5 && r.zettel[1] - r.bis <= 5, 'Die Zettel hängen ganz auf der Pinnwand', r);
   if (fmt === 'port') await p.setViewportSize({ width: VW, height: VH });
 });
 
@@ -236,7 +239,9 @@ await run('pleite', async () => {
     const drauf = t ? alle.filter((x) => x.box && x.box.y < t.y + t.h - 2 && x.box.y + x.box.h > t.y + 2 && x.box.x < t.x + t.w && x.box.x + x.box.w > t.x).map((x) => x.t) : ['fehlt'];
     check(!drauf.length, `Der Satz zur leeren Kasse steht frei (${wo})`, { t, drauf });
     const kn = [...new Map(alle.filter((x) => x.box && x.y > (t?.y ?? 0) - 40 && x.x < (fmt === 'port' ? 720 : 470)).map((x) => [JSON.stringify(x.box), x])).values()];
-    const eng = kn.flatMap((a, i) => kn.slice(i + 1).filter((c) => a.box.x < c.box.x + c.box.w && c.box.x < a.box.x + a.box.w && a.box.y < c.box.y + c.box.h && c.box.y < a.box.y + a.box.h).map((c) => `${a.t} / ${c.t}`));
+    // Das Erfolgs-Schild sitzt auf der Naht genau an den Reitern: Erst mehr als ein halber Punkt ist verdeckt.
+    const stoesst = (a, c) => Math.min(a.x + a.w, c.x + c.w) - Math.max(a.x, c.x) > 0.5 && Math.min(a.y + a.h, c.y + c.h) - Math.max(a.y, c.y) > 0.5;
+    const eng = kn.flatMap((a, i) => kn.slice(i + 1).filter((c) => stoesst(a.box, c.box)).map((c) => `${a.t} / ${c.t}`));
     check(kn.length >= 3 && !eng.length && kn.every((x) => x.box.y + x.box.h <= (fmt === 'port' ? 1280 : 682)), `Die Knöpfe liegen nebeneinander auf dem Papier (${wo})`, { eng, kn: kn.map((x) => [x.t, x.box]) });
   };
   await lies('am Abend');
@@ -253,6 +258,8 @@ await run('pleite', async () => {
   await seed(markt('markt', { taler: -400, stadt: 5000, day: 8, stars: 12 }));
   await p.evaluate(() => { window.__town.play(window.__game.scene.getScenes(true).find((s) => s.scene.key !== 'Cursor')); });
   await p.waitForFunction(() => window.__game.scene.isActive('Shop'), null, { timeout: 60000 }); await p.waitForTimeout(700);
+  // Ein Schild, das gerade aufspringt, ist kurz größer als sein Platz.
+  await p.waitForFunction(() => { const s = window.__game.scene.getScene('Shop'); return !s.children.list.some((o) => o.name === 'meldung' && s.tweens.getTweensOf(o).some((t) => t.isPlaying())); }, null, { timeout: 30000, polling: 100 });
   await shot('pleite_besuch');
   await lies('beim Besuch');
 });

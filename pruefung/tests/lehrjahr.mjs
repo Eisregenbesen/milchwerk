@@ -35,6 +35,8 @@ const T = {
   ordnung: { de: 'Ordnungsbonus', en: 'Tidy bonus', es: 'Prima de orden', ru: 'Бонус за порядок' }[L],
   eil: { de: 'Eilbestellungen', en: 'Rush orders', es: 'Pedidos urgentes', ru: 'Срочные заказы' }[L],
   eilAlt: { de: 'Neu: Eilbestellungen!', en: 'New: rush orders!', es: 'Nuevo: ¡pedidos urgentes!', ru: 'Новое: срочные заказы!' }[L],
+  geschenk: { de: 'Zum ersten Bon schenke ich dir ein Ladenschild!', en: 'Your first receipt! Pick a shop sign, my treat.', es: '¡Por tu primer recibo te regalo un letrero!', ru: 'В честь первого чека я дарю тебе вывеску!' }[L],
+  schild: { de: '^Schild anbringen$', en: '^Hang sign$', es: '^Colgar letrero$', ru: '^Повесить вывеску$' }[L],
   pingel: { de: 'Inspektor Pingel', en: 'Inspector Pingel', es: 'Inspector Pingel', ru: 'Инспектор Пингель' }[L],
   jacki: { de: 'Jacki', en: 'Jacki', es: 'Jacki', ru: 'Джеки' }[L],
 };
@@ -165,8 +167,17 @@ if (sh.b && sh.b.target) await tap(sh.b.target, 900);
 const after = await p.evaluate(() => { const s = window.__game.scene.getScene('Shop'); return { coach: s.coachOn, bubbles: window.__story.bubbles().length, kombo: window.__save().upgrades.kombo || 0 }; });
 check(after.kombo === 1 && !after.coach && after.bubbles === 0, 'Kauf beendet den Moment', after);
 check((await story()).moments.includes('kauf'), 'Erster Kauf gemerkt');
-// Nächster Morgen: Die neue Stufe steht in einer Zeile mit Bild.
+// Seit 0.99.35 schenkt Oma Hanne zum ersten Bon ein Ladenschild: Ihre Tafel kommt vor dem nächsten Tag, die Wahl kostet nichts.
 await press('Shop', T.next);
+await waitFor(() => btn('Shop', T.schild), 5000);
+const hanne = await p.evaluate(() => window.__game.scene.getScene('Shop').children.list.filter((o) => o.type === 'Text' && o.visible && o.depth > 5650).map((o) => o.text));
+check(hanne.includes(T.geschenk) && JSON.stringify(await active()) === '["Shop"]', 'Vor dem zweiten Tag schenkt Oma Hanne ein Ladenschild', hanne);
+await shot('4b_ladenschild');
+const taler0 = await p.evaluate(() => window.__save().taler);
+await press('Shop', T.schild);
+const stil = await p.evaluate(() => ({ taler: window.__save().taler, hof: window.__save().stil.laeden.hof }));
+check(stil.taler === taler0 && stil.hof?.an.schild === 1 && stil.hof.gekauft.schild.join() === '1', 'Das Ladenschild ist geschenkt und hängt', { taler0, ...stil });
+// Nächster Morgen: Die neue Stufe steht in einer Zeile mit Bild.
 await waitFor(async () => (await G()).active, 3000);
 await p.waitForTimeout(600);
 g = await G();

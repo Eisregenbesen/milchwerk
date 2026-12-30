@@ -1,7 +1,7 @@
 // Vergleich pro Bild in derselben Szene. Gleicher Takt, volle Auflösung.
 import {messe,blick} from './stadtprobe.mjs';
 import assert from 'node:assert/strict';
-await messe(process.env.URL,async p=>{
+await messe(process.env.URL||new URL('../dist-single/index.html',import.meta.url).href+(process.env.WEBGL?'?grafik=webgl':''),async p=>{
  const gl=!!process.env.WEBGL;
  console.log('Start',await p.evaluate(()=>[__story.chapter,!!__game.renderer.gl,m.world.cacheStat]));
  for(const [x,y,z,karte=false] of [[1800,660,.8,true],[1800,2000,1],[2770,2830,.4],[1200,1610,1.35]]){
@@ -37,17 +37,21 @@ await messe(process.env.URL,async p=>{
     if(i===2)m.setView(1880,770,.85);
     if(gl)step(4,false);else for(let j=0;j<4;j++)step();
     const b=zeichne(false),a=zeichne(true);
-    let diff=0,max=0;
+    let diff=0,max=0,stark=0;
     if(!gl)for(let k=0;k<a.rgba.length;k++)if(a.rgba[k]!==b.rgba[k]){
-     diff++;max=Math.max(max,Math.abs(a.rgba[k]-b.rgba[k]));
+     const d=Math.abs(a.rgba[k]-b.rgba[k]);
+     diff++;max=Math.max(max,d);
+     if(d>2)stark++;
     }
-    ergebnis.push({diff,max,zahl:b.zahl,pixel:b.pixel,vorher:b.vorher,
+    ergebnis.push({diff,max,stark,zahl:b.zahl,pixel:b.pixel,vorher:b.vorher,
      gleich:a.liste.length===b.liste.length&&a.liste.every((o,j)=>o===b.liste[j])});
    }
    return {ergebnis,stat:m.world.cacheStat};
   },gl);
   console.log(x,y,z,karte,JSON.stringify(daten));
-  assert.ok(daten.ergebnis.every(a=>a.gleich && a.max<=2 && a.diff<500));
+  // Reine Rundung beim Mischen. In Chrome 159 liegen einzelne von 13 Millionen Farbwerten um 3 Stufen daneben, beim Stand
+  // 0.99.43 (dort stand hier höchstens 2) genauso. Darum dürfen höchstens 20 Werte die 2 überschreiten, keiner die 4.
+  assert.ok(daten.ergebnis.every(a=>a.gleich && a.max<=4 && a.stark<=20 && a.diff<500));
   assert.ok(daten.ergebnis.some(a=>a.zahl && a.pixel<a.vorher));
   if(!gl)assert.ok(daten.stat.gespart>0);
  }

@@ -84,7 +84,8 @@ await p.evaluate(`(() => { const s = ${S}; s.earn(1000); })()`);
 await p.waitForTimeout(3600);
 await shot('kontrolle2');
 const before = await p.evaluate(`(() => { const s = ${S}; return { taler: window.__save().taler, earned: s.stats.earned, stadt: window.__save().stadt }; })()`);
-await p.evaluate(`(() => { const s = ${S}; s.timeLeft = 0.05; })()`);
+// Bedient bis hierher noch niemand, gäbe es keinen Stern und damit keinen Bonus, der bleiben könnte. Der Tag zählt darum vier Gäste.
+await p.evaluate(`(() => { const s = ${S}; s.stats.served = Math.max(4, s.stats.served); s.timeLeft = 0.05; })()`);
 await p.waitForFunction(() => window.__game.scene.isActive('Shop'), null, { timeout: 15000 });
 await p.waitForTimeout(1500);
 await shot('bon');
@@ -93,7 +94,7 @@ const after = await p.evaluate(() => ({ taler: window.__save().taler, stadt: win
 check('Kontrolle: richtige Stufe und Grenze im Hofladen', st.inspectIssues > 0 && st.inspectRate === Math.min(3, st.inspectIssues) * 10 && st.inspectCap === 1000);
 check('Kontrolle: Abzug entspricht dem Urteil', st.inspectCut === Math.min(1000, Math.floor(st.earned * st.inspectRate / 100)), `verdient ${st.earned}, Abzug ${st.inspectCut}`);
 check('Kontrolle: Kasse stimmt', after.taler === before.taler + (st.earned - before.earned) + st.bonus - st.penalty - st.untidy - st.rent - st.inspectCut, `${before.taler} → ${after.taler}`);
-check('Kontrolle: Sterne-Bonus bleibt', st.bonus > 0, `${st.bonus}`);
+check('Kontrolle: Sterne-Bonus bleibt', st.stars > 0 && st.bonus > 0, `${st.stars} Sterne, Bonus ${st.bonus}`);
 // Der Anteil der Stadtkasse ist seit 0.63 10 % (vorher 15 %).
 check('Kontrolle: Stadtkasse bekommt nur ihren Teil vom Rest', st.stadt === Math.round((st.earned - st.inspectCut + st.bonus) * 0.1), `${st.stadt}`);
 check('Kontrolle: Zeile auf dem Bon', (await texts('Shop')).some((t) => t === `−${st.inspectCut}`));

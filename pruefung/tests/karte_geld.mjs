@@ -253,15 +253,20 @@ await p.waitForTimeout(500);
 await tippe('Map', kauf, 200);
 await lies(`m.closeCard(false)`);
 check(await warte(`return !!f.dank && f.dank.laeuft && !!m.children.getByName('dank')`), 'Nach dem Ausbauen kommen zwei Bewohner und sagen danke', await lies(`return f.dank`));
-await p.waitForTimeout(300);
+// Die Blase steht nur drei Sekunden. Deshalb misst die Seite selbst, sobald sie ganz aufgesprungen ist: Auf langsamen Rechnern war sie nach dem Bild schon wieder weg.
+const blase = await p.waitForFunction(`(() => { ${KOPF} const o = m.children.getByName('dank'); if (!o || Math.abs(o.scaleX - 1) > 0.001) return null; const r = o.getBounds(); return { l: r.x, r: r.right, o: r.y, W: m.scale.width, bar: m.bar }; })()`, null, { timeout: 10000, polling: 'raf' }).then((h) => h.jsonValue(), () => null);
 await shot('5a_dank');
 check(await lies(`return f.dank.uid === window.__uid`), 'Sie kommen aus dem Haus, um das es ging');
-let blase = await lies(`const o = m.children.getByName('dank'); const r = o.getBounds(); return { l: r.x, r: r.right, o: r.y, W: m.scale.width, bar: m.bar }`);
-check(blase.l >= 0 && blase.r <= blase.W && blase.o > blase.bar, 'Die Blase liegt im Bild', blase);
+check(!!blase && blase.l >= 0 && blase.r <= blase.W && blase.o > blase.bar, 'Die Blase liegt im Bild', blase);
 check(await warte(`return !f.dank.laeuft && !m.children.getByName('dank')`), 'Dann gehen sie wieder hinein');
-await lies(`f.h.src().addTaler(-10)`);
-await p.waitForTimeout(1600);
-check(await lies(`return !f.dank.laeuft && !f.test.dank.wartet`), 'In derselben Minute kommt kein zweites');
+// Hängt gerade eine Nachricht aus der Stadt im Bild (`lebenNews`, seit dem Leben in den Vierteln öfter), wartet alles andere, auch der nächste Dank.
+// Gekauft wird deshalb erst, wenn die Karte Ruhe hat. Dann ist der Kauf bald erledigt, ohne dass jemand herauskommt.
+await ruhe(30000);
+await lies(`window.__erster = f.dank; window.__seit = Date.now(); f.h.src().addTaler(-10)`);
+check(await lies(`return !!f.test.dank.wartet`), 'Der nächste Kauf ist vorgemerkt');
+const zweites = await warte(`return !f.test.dank.wartet || f.dank !== window.__erster`, 20000);
+const danach = await lies(`return { neu: f.dank !== window.__erster, laeuft: f.dank.laeuft, wartet: f.test.dank.wartet, nachKauf: Date.now() - window.__seit, nachDank: Date.now() - f.test.dank.zuletzt }`);
+check(zweites && !danach.neu && !danach.laeuft && !danach.wartet, 'In derselben Minute kommt kein zweites', danach);
 check(await lies(`return new Set(f.test.saetze).size`) >= 12, 'Mindestens zwölf Sätze');
 // Aus dem Bauhof: nur das letzte, sobald die Karte wieder da ist.
 await lies(`f.test.dank.vergiss()`);
