@@ -7,6 +7,7 @@
 // 4. Im Look von früher (`?look=alt`) wird nichts behalten: Dort geht alles wie bisher.
 // Endet mit „ALLES OK“.
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
+import { grafikUrl } from './grafik.mjs';
 import { readFileSync } from 'fs';
 const [fmt = 'port'] = process.argv.slice(2);
 const [VW, VH] = fmt === 'port' ? [360, 780] : [780, 360];
@@ -31,7 +32,8 @@ const stock = Object.fromEntries((ids.gross || []).map((id, i) => [id, [[2, 4, 6
 const shops = {}; for (const id of ['hof', 'dorf', 'markt', 'bio']) shops[id] = shop({ taler: 3000 });
 const save = { v: 3, mode: 'gross', shops, stadt: 40000, know: 15, news: 15, miles: ['hof-sterne', 'dorf-sterne', 'markt-sterne', 'bio-sterne'], started: true, sahne: 3, sahneSpent: 0, perks: {}, erfolge: [], tutDone: true, won: false, marktOpen: true, wishSeen: true, hubSeen: true, music: 0, sound: 0, lang: 'de', story: STORY,
   ...shop({ stars: 12, seen: 13, day: 20, taler: 5000, level: 6, xp: 2000, upgrades: { regal: 1, h_leitung: 1, s_milch: 1, s_getraenke: 1, s_kuehl: 1 }, stock }), city };
-const URL0 = process.env.URL || 'file:///home/user/milchwerk/dist-single/index.html';
+// Gemessen und verglichen wird der Weg über WebGL. Ohne echte Grafikkarte nähme das Spiel seit 0.99.27 sonst Canvas.
+const adresse = (frage = '') => grafikUrl((process.env.URL || 'file:///home/user/milchwerk/dist-single/index.html') + frage);
 
 // Was die Seite zum Prüfen braucht: Bildpunkte der Leinwand, der Grafikkarte und des Bildschirms (nur die Hintergründe), und was hochgeladen wird.
 const werkzeug = () => {
@@ -53,7 +55,7 @@ const werkzeug = () => {
   T.flaeche = (key) => { const t = g.textures.get(key).source[0]; return t.width * t.height; };
 };
 const lade = async (lang, frage = '') => {
-  await p.goto(URL0 + frage);
+  await p.goto(adresse(frage));
   await p.evaluate((s) => { localStorage.clear(); localStorage.setItem('milchwerk-save-v2', JSON.stringify(s)); Storage.prototype.setItem = () => {}; }, { ...save, lang, laden: { on: {}, owned: ['gross_backstein', 'gross_hafen'] } });
   await p.reload();
   await p.waitForFunction(() => window.__game && window.__game.scene.isActive('Map') && window.__game.scene.getScene('Map').sys.settings.status === 5, null, { timeout: 60000 });

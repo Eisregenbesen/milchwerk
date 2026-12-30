@@ -47,12 +47,18 @@ const klein = {};
 for (const lang of ['de', 'en', 'es', 'ru']) {
   await start({ lang });
   // Anteil kleiner Texte, der bleiben darf: Preisschilder, „vorn“, Zahlen an Zeichen, lange Namen auf schmalen Schildern
-  for (const [key, data, darf] of [['Map', { quiet: true }, 0.12], ['Shop', TAG, 0.04], ['Bauhof', { back: 'Map' }, 0.22], ['Battle', undefined, 0.06], ['Menu', undefined, 0.15], ['Sahne', undefined, 0.05], ['Tages', undefined, 0.05]]) {
+  for (const [key, data, darf] of [['Map', { quiet: true }, 0.12], ['Shop', TAG, 0.04], ['Bauhof', { back: 'Map' }, 0.05], ['Battle', undefined, 0.06], ['Menu', undefined, 0.15], ['Sahne', undefined, 0.05], ['Tages', undefined, 0.05]]) {
     await go(key, data);
     if (key === 'Battle') await p.evaluate(() => window.__game.scene.getScene('Battle').closeSheet?.());
     const t = await texte(key); const k = t.filter((x) => x.px < 7.5);
     klein[`${lang} ${key}`] = k.length;
     check(k.length <= t.length * darf, `${lang} ${key}: ${k.length} von ${t.length} Texten sind kleiner als 7,5 Punkte`, process.env.LISTE || k.length > t.length * darf ? k.map((x) => `${x.px.toFixed(1)} ${x.t}`).join(' | ') : '');
+    if (key === 'Bauhof') {
+      // Die Namen der sieben Märkte an den Rampen einzeln: Früher war „Feinkost-Kaufhaus“ dort nur vier Punkte hoch.
+      const ramp = await p.evaluate(() => { const G = window.__game; const k = G.canvas.getBoundingClientRect().width / G.scale.width;
+        return G.scene.getScene('Bauhof').children.list.filter((o) => o.name.startsWith('rampe-')).map((o) => [o.text, +(parseFloat(o.style.fontSize) * Math.abs(o.scaleY) * k).toFixed(1)]); });
+      check(ramp.length === 7 && ramp.every(([, px]) => px >= 9), `${lang} Bauhof: Jeder Marktname an den Rampen ist mindestens 9 Punkte hoch`, ramp.map((x) => x.join(' ')).join(' | '));
+    }
     const zu = await knoepfe(key);
     check(!zu.length, `${lang} ${key}: Keine Schrift steht über ihren Knopf hinaus`, zu.join(' | '));
   }

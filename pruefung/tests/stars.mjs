@@ -245,7 +245,7 @@ if (what === 'dorf') {
   await p.waitForTimeout(700); await shot('zettel');
   // Erna wünscht Ordnung: Mit einem unordentlichen Fach ist die Karte nicht bereit.
   await call(0); await stock();
-  await g(`const o = s.orders.find(o => o && o.who === 'erna'); const sh = s.stockOf(o.needs[0].product); if (sh.items.length > 1) { sh.items[0].life = 9; sh.items[sh.items.length - 1].life = 2; sh.items.forEach(i => i.drawBadge()); }`);
+  await g(`const o = s.orders.find(o => o && o.who === 'erna'); const sh = s.stockOf(o.needs[0].product); if (sh.items.length > 1) { sh.items[0].life = 9; sh.items[sh.items.length - 1].life = 2; sh.items.forEach(i => i.drawBadge()); s.relayout(sh); }`);
   await p.waitForTimeout(400); console.log('unordentlich:', await orders());
   await serve('erna'); await shot('erna_unordentlich');
   await g(`const o = s.orders.find(o => o && o.who === 'erna'); const sh = s.stockOf(o.needs[0].product); sh.items.sort((a, b) => a.life - b.life); s.relayout(sh);`);

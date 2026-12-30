@@ -131,12 +131,13 @@ TMO=1200 run ersttag node tests/ersttag.mjs
 for f in port land klein; do run ladenbild_$f node tests/ladenbild.mjs $f alle; done
 for f in port land; do run kartenbild_$f node tests/kartenbild.mjs $f; done
 # Karte im schrägen Blick (seit 0.99.8): vergessene Grafik, Bögen, Ausbau, Dächer, Blatt, Verstecke und Kostüme
-for f in port land; do run karte3d_$f node tests/karte3d.mjs $f; done
+for f in port land; do TMO=900 run karte3d_$f node tests/karte3d.mjs $f; done
 # Version 0.60: Schmuck als Belohnung für Erfolge
 for f in port land; do for l in de en es ru; do run schmuck_${f}_$l node tests/schmuck.mjs $f $l; done; done
 run regeln_schmuck bash -c 'npx esbuild tests/schmuck.ts --bundle --platform=node --outfile=/tmp/schmuck.cjs --log-level=error && node /tmp/schmuck.cjs'
 for f in port land; do for l in de en es ru; do run kunden_${f}_$l node tests/kunden.mjs $f $l; done; done
 run regeln_kunden bash -c 'npx esbuild tests/kunden.ts --bundle --platform=node --outfile=/tmp/kunden.cjs --log-level=error && node /tmp/kunden.cjs'
+run regeln_kurz node tests/kurz.mjs
 # Version 0.62: Spielstand sichern und zurückholen
 for f in port land; do for l in de en es ru; do run sichern_${f}_$l node tests/sichern.mjs $f $l; done; done
 run regeln_sichern bash -c 'npx esbuild tests/sichern.ts --bundle --platform=node --outfile=/tmp/sichern.cjs --log-level=error && node /tmp/sichern.cjs'
@@ -168,9 +169,10 @@ run regeln_feste bash -c 'npx esbuild tests/feste.ts --bundle --platform=node --
 for f in port land; do for l in de en es ru; do run feste2_${f}_$l node tests/feste2.mjs $f $l; done; done
 # Mehr Feste im Kalender, Teil 2: Tag der Milch, Erntefest (Kürbisse von Graf Schimmel), Sankt Martin (feste Uhr 2027)
 for f in port land; do for l in de en es ru; do run feste3_${f}_$l node tests/feste3.mjs $f $l; done; done
-# Version 0.71: Mehr Musik. Lieder je Ort, Einstellung, kurze Melodien; mit de zusätzlich jedes Lied offline gerechnet
+# Musik aus Suno: Lieder je Ort, Wechsel im Laden, Einstellung, kurze Melodien; mit de zusätzlich jedes Lied offline gerechnet. aufnahme: keine Nähte, keine Aussetzer
 for f in port land; do for l in de en es ru; do run musik_${f}_$l node tests/musik.mjs $f $l; done; done
 run regeln_musik bash -c 'npx esbuild tests/musik.ts --bundle --platform=node --outfile=/tmp/musik.cjs --log-level=error && node /tmp/musik.cjs'
+run aufnahme node tests/aufnahme.mjs
 # Version 0.72: Jacki läuft über die Karte
 for f in port land; do for l in de en es ru; do run jacki_${f}_$l node tests/jacki.mjs $f $l; done; done
 # Version 0.73: Fotomodus mit Postkarte
@@ -186,7 +188,7 @@ run regeln_kundschaft bash -c 'npx esbuild tests/kundschaft.ts --bundle --platfo
 # Der Bestellzettel zeigt, was noch fehlt, und beim Antippen leuchtet die passende Ware (Idee 2 aus der Durchsicht nach 0.99.5); „handy“ und ru mit großer Schrift
 for f in port land; do for l in de en es ru; do TMO=600 run bestellzettel_${f}_$l node tests/bestellzettel.mjs $f $l; done; done
 for l in de es ru; do TMO=600 run bestellzettel_handy_$l node tests/bestellzettel.mjs handy $l; done
-# Mehr Klang (Idee 8 nach 0.77): Umgebung auf der Karte, Regler „Umgebung“, zweites Lied je Ort; mit de zusätzlich offline gerechnet
+# Mehr Klang (Idee 8 nach 0.77): Umgebung auf der Karte, Regler „Umgebung“; mit de zusätzlich offline gerechnet
 for f in port land; do for l in de en es ru; do TMO=900 run klang_${f}_$l node tests/klang.mjs $f $l; done; done
 run regeln_klang bash -c 'npx esbuild tests/klang.ts --bundle --platform=node --outfile=/tmp/klang.cjs --log-level=error && node /tmp/klang.cjs'
 # Version 0.78: Gerüst „Sammlung“ im Notizbuch (Seiten für Waren, Gegner, Geschenke, Tiere melden sich dort an)

@@ -20,6 +20,8 @@ await p.evaluate(() => { localStorage.clear(); localStorage.setItem('milchwerk-s
 await p.reload();
 await p.waitForFunction(() => window.__game && window.__game.scene.isActive('Town'), null, { timeout: 30000 });
 await p.waitForTimeout(1500);
+// Einfache Schärfe: `snapshotArea` liest echte Bildpunkte. Am Rechner zeichnet das Spiel feiner, dann träfe der Ausschnitt eine andere Stelle.
+await p.evaluate(() => window.__hidpi?.set(1));
 
 // ---------- 1. Bilder aller Stufen und Spielarten ----------
 // Neun Bilder nebeneinander auf glattem Grund, so wie sie auch im Hausblatt stehen, und dann ein Foto vom Bildschirm.
