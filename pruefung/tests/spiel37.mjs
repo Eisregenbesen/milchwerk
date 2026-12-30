@@ -35,7 +35,10 @@ await messe(URL,async p=>{
    s.progress.markt_dorf=c.projectOf('dorf').parts.map(t=>t.n);
    offen('dorf');
  });
- assert.match(await p.evaluate(()=>texte().join(' ')),/Sortierer/);
+ // Seit 0.99.54 schickt Jacki erst zur Leitung, wenn sie zu haben ist. Bis dahin stand hier „Erst alle Helfer und Sortierer kaufen“.
+ const ohneTeam=await p.evaluate(()=>texte().join(' '));
+ assert.match(ohneTeam,/Jede Schicht füllt die Stadtkasse\. Mit der Leitung kannst du Gewinn/);
+ assert.doesNotMatch(ohneTeam,/Sortierer|Stell die Filialleitung/);
  await bild('Team');
  assert.match(await p.evaluate(()=>{hof.upgrades.s_milch=1;offen('dorf');return texte().join(' ')}),/Filialleitung/);
  assert.match(await p.evaluate(()=>{hof.upgrades.h_leitung=1;hof.taler=500;offen('dorf');return texte().join(' ')}),/Spiel am Hof/);

@@ -73,7 +73,8 @@ try {
   };
   await bild(200);
   assert.equal(await p.evaluate(() => stadt.card?.id), undefined);
-  assert.equal(await p.evaluate(() => !!stadt.children.getByName('stadt:wache')), true);
+  // Seit 0.99.54 steht unten nur noch, was man ständig braucht (genau prüft das rand.mjs).
+  assert.deepEqual(await p.evaluate(() => ['bauhof', 'wache', 'picknick', 'uebersicht'].map(n => !!stadt.children.getByName('stadt:' + n))), [false, false, false, true]);
   await foto('stadt');
   // Korbautomatik unabhängig von der Pause des Helfers, mit echtem Maus- bzw. Touch-Ereignis.
   {
@@ -98,7 +99,7 @@ try {
       bild(20);
     });
   }
-  await tap('stadt:picknick');
+  await p.evaluate(() => { stadt.openPicknick(); bild(16); }); // der Weg vom Zettel „Heute“
   assert.equal(await p.evaluate(() => stadt.card?.id), 'picknick');
   await foto('picknick');
   await p.evaluate(() => { stadt.closeCard(false); bild(6); });
@@ -108,7 +109,10 @@ try {
   await tap(await p.evaluate(() => stadt.hubBtns.filter(o => o.kind === 'ware').at(-1)));
   assert.equal(await p.evaluate(() => stadt.card?.id), 'haus');
   await p.evaluate(() => { stadt.closeCard(false); bild(6); });
-  await tap('stadt:bauhof');
+  // Zum Bauhof geht es über die Übersicht.
+  await tap('stadt:uebersicht');
+  assert.equal(await p.evaluate(() => stadt.card?.id), 'uebersicht');
+  await tap(await p.evaluate(() => stadt.overviewBtns.find(b => b.kind === 'bauhof')));
   assert.equal(await p.evaluate(() => __game.scene.isActive('Bauhof')), true);
   await foto('hof');
   await tap('hof:verbinden');

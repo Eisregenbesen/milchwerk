@@ -48,7 +48,8 @@ const city = {
 };
 // Hofladen geschafft, Dorfladen läuft: Das Spiel beginnt auf der Karte.
 // Mit Flaschenorgel und Milchmurmelbahn, damit sich beide Tafeln öffnen lassen.
-const STADT = v3({ mode: 'dorf', day: 5, stars: 12, seen: 6, stadt: 40000, sahne: 4, miles: ['hof-sterne'], shops: { hof: shop({ taler: 300 }) }, city, perks: { orgel: 1 }, extra: { murmel: { dorf: 1 } } });
+// `hubSeen`: Ohne ihn öffnet sich beim ersten Blick auf die Karte die Begrüßung, und Jackis Frage kommt nicht.
+const STADT = v3({ hubSeen: true, mode: 'dorf', day: 5, stars: 12, seen: 6, stadt: 40000, sahne: 4, miles: ['hof-sterne'], shops: { hof: shop({ taler: 300 }) }, city, perks: { orgel: 1 }, extra: { murmel: { dorf: 1 } } });
 
 const G = 'window.__game';
 const aktiv = () => p.evaluate(() => window.__game.scene.getScenes(true).map((s) => s.scene.key).filter((k) => k !== 'Cursor').join(','));
@@ -69,9 +70,11 @@ const load = async (s, url = URL0) => {
   await p.goto('about:blank'); await p.goto(url);
   await bis(() => !!window.__game && !!window.__tafel && window.__game.scene.getScenes(true).some((s) => ['Map', 'Menu', 'Prolog'].includes(s.scene.key)), null, 60000);
 };
-const esc = async (ms = 450) => { await p.keyboard.press('Escape'); await warte(ms); };
+/** Zwei gezeichnete Bilder: Nach einem Druck zählt der nächste erst ab dem folgenden Bild, und ein voller Rechner braucht dafür länger als jede feste Wartezeit. */
+const bilder = () => p.evaluate(() => new Promise((fertig) => { let k = 0; const e = window.__game.events, f = () => { if (++k >= 2) { e.off('poststep', f); fertig(); } }; e.on('poststep', f); setTimeout(fertig, 4000); }));
+const esc = async (ms = 450) => { await bilder(); await p.keyboard.press('Escape'); await warte(ms); await bilder(); };
 /** Der Haken der App. true: Es ist etwas passiert. */
-const haken = async (ms = 450) => { const r = await p.evaluate(() => window.__zurueck()); await warte(ms); return r; };
+const haken = async (ms = 450) => { await bilder(); const r = await p.evaluate(() => window.__zurueck()); await warte(ms); await bilder(); return r; };
 const los = async (key, data) => { await p.evaluate(([key, data]) => { window.__game.scene.getScenes(true).find((s) => s.scene.key !== 'Cursor').scene.start(key, data); }, [key, data]); await da(key); };
 /** Liegt in der Szene noch etwas Tippbares über dem ganzen Bild (ab Tiefe 1000)? */
 const verdeckt = (key) => p.evaluate((key) => {
@@ -125,6 +128,7 @@ const KARTE = [
   ['Flaschenorgel', `window.__orgel.open(S, {})`],
   ['Heute-Zettel', `window.__heute.open(S, {})`],
   ['Wochenkarte', `window.__heute.woche(S)`],
+  ['Bitten der Kundschaft', `window.__bitten.open(S)`],
   ['Namen des Ladentiers', `window.__leben.openNamePicker(S, 'hof')`],
   ['Meisterprüfungen', `window.__meister.open(S, () => {})`],
   ['Notizbuch', `window.__album.notebook(S)`],
@@ -492,9 +496,9 @@ if (await teil(6)) {
   // Jackis Frage (alter Stand ohne Prolog): Die Taste tut nichts, auch wenn darunter eine Tafel läge.
   await load({ ...STADT, story: { ...STORY, prolog: 'angeboten' } });
   await da('Map');
-  // Die Karte fragt nur, wenn sonst nichts ansteht: hier direkt.
+  // Die Karte fragt nur, wenn sonst nichts ansteht: hier direkt. Auf einem schnellen Rechner liegt der Gruß „hallo“ schon da, der geht vorher zu.
   await warte(1200);
-  await p.evaluate(() => { const m = window.__game.scene.getScene('Map'); if (!window.__story.bubbles().some((b) => b.open && b.sperrt)) m.storyOffer(); });
+  await p.evaluate(() => { const m = window.__game.scene.getScene('Map'); if (!window.__story.bubbles().some((b) => b.open && b.sperrt)) { if (m.card) m.closeCard(false); m.storyOffer(); } });
   await warte(500);
   const fragt = await p.evaluate(() => window.__story.bubbles().filter((b) => b.open && b.sperrt).length);
   check(fragt === 1, 'Jackis Frage steht auf der Karte', fragt);
@@ -579,7 +583,7 @@ if (await teil(7)) {
   const q = await p.evaluate((o) => { const r = window.__game.canvas.getBoundingClientRect(); const k = r.width / window.__game.scale.width; return { x: r.left + (o?.x ?? 0) * k, y: r.top + (o?.y ?? 0) * k }; }, f2.go);
   await p.mouse.click(q.x, q.y);
   await warte(120);
-  const h3 = await haken(60), f3 = await fest();
+  const h3 = await p.evaluate(() => window.__zurueck()); await warte(60); const f3 = await fest();
   check(h3 === true && f3.box, 'Eröffnung: Solange „Weiterspielen“ einblendet, bleibt das Fest', { h3, f3 });
   await bis(() => { const w = window.__game.scene.getScene('Map').children.getByName('fest:weiter'); return !!w && !!w.input?.enabled; }, null, 8000);
   await warte(200);

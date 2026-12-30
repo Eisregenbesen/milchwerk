@@ -7,13 +7,14 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from 'playwright-core';
+import { grafikUrl } from './grafik.mjs';
 
 const HIER = path.dirname(fileURLToPath(import.meta.url));
 const SEITE = process.env.URL || pathToFileURL(path.join(HIER, '..', 'dist-single', 'index.html')).href;
 const CHROME = process.env.CHROME || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : '/usr/bin/google-chrome');
 
 export const SPRACHEN = ['de', 'en', 'es', 'ru'];
-export const BEREICHE = ['laden', 'abend', 'wache', 'bauhof', 'karte', 'einstellungen'];
+export const BEREICHE = ['laden', 'abend', 'wache', 'bauhof', 'karte', 'tafeln', 'einstellungen'];
 export const MAERKTE = ['hof', 'dorf', 'markt', 'bio', 'gross', 'feinkost', 'bahnhof'];
 /** Bildgrößen in CSS-Pixeln. „gross“ ist hochkant mit „Große Schrift“, „kurz“ das kleinste Handy. */
 export const FORMEN = {
@@ -346,10 +347,10 @@ function imSpiel({ s, fix }) {
   };
 }
 
-/** Ein Fenster mit dem Spiel. `starte()` lädt einen Stand neu, alles andere arbeitet in der offenen Seite. */
-export async function oeffne(form) {
+/** Ein Fenster mit dem Spiel. `starte()` lädt einen Stand neu, alles andere arbeitet in der offenen Seite. `webgl` zeichnet wie auf dem Handy. */
+export async function oeffne(form, { webgl = false } = {}) {
   const f = FORMEN[form];
-  const browser = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox', '--disable-webgl'] });
+  const browser = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox', ...(webgl ? ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] : ['--disable-webgl'])] });
   const fehler = [];
   let ctx = null, p = null, wo = '';
   const g = (fn, arg) => p.evaluate(([text, arg]) => window.__mess.tu(text, arg), [fn.toString(), arg]);
@@ -370,7 +371,7 @@ export async function oeffne(form) {
       const s = stand(name);
       Object.assign(s, { lang, sound: 0, music: 0, bigText: !!f.bigText });
       await p.addInitScript(imSpiel, { s, fix: s.lastAt });
-      await p.goto(SEITE);
+      await p.goto(grafikUrl(SEITE, webgl));
       await p.waitForFunction(() => window.__game?.isRunning && window.__game.scene.getScenes(true).some((x) => !['Boot', 'Cursor'].includes(x.scene.key)), null, { polling: 50 });
       await g(() => {
         __mess.halte();
@@ -606,11 +607,50 @@ const karte = async (h, blick) => {
 };
 const blatt = (blick, fn, arg) => async (h) => { await karte(h, blick); await h.g(fn, arg); };
 const bauhof = (fn, arg, vorher) => async (h) => { await szene(h, 'Bauhof', { quiet: true }, vorher); if (fn) await h.g(fn, arg); };
+/** Der Bauplan `id` liegt mit allen Teilen und genug Geld aus und wird gebaut. */
+const baue = (id) => async (h) => {
+  await szene(h, 'Bauhof', { quiet: true, back: 'Map' });
+  await h.g((id) => {
+    const s = __mess.szene(), c = __save().city;
+    const d = ['markt', 'wohnen', 'betrieb', 'versorgung', 'wahrzeichen'].flatMap((t) => s.plansOf(t)).find((x) => x.id === id);
+    __save().stadt = 900000;
+    if (d.market) delete __save().shops[d.market];
+    c.goals = c.goals.map(() => true);
+    c.plans = [id];
+    c.progress[id] = d.parts.map((q) => q.n);
+    s.refresh();
+    s.construct(d);
+    __mess.schritt(20);
+  }, id);
+};
 const wache = (fn, arg) => async (h) => { await szene(h, 'Battle'); await h.bis(() => !!__mess.szene().bFight, null, 'die Bühne steht'); if (fn) await h.g(fn, arg); };
+
+/** Ein Stand, in dem jede Art von Bitte und jeder Zustand vorkommt, dazu ein volles Picknick, Post, neue Puzzleteile und ein paar Auszeichnungen. */
+const BITTEN = () => {
+  const sv = __save();
+  for (const k of Object.keys(sv.zahl)) if (k.startsWith('marktbrief')) delete sv.zahl[k];
+  Object.assign(sv.zahl, { 'marktbrief-hof': 4, 'marktbrief-dorf': 1, ehrenband_handwerk: 1, ehrenband_solo: 1 });
+  sv.album.n = sv.album.n.map((n, i) => (i === 10 ? 0 : Math.max(n, 6)));
+  sv.album.seen = sv.album.n.map(() => 3);
+  sv.erzaehlt = { erna: { phase: 4, wahl: 1, anfang: 0, fortschritt: 3, neu: true }, jan: { phase: 2, wahl: 2, anfang: sv.city.tally.made.brot ?? 0, fortschritt: 0, neu: false }, mia: { phase: 1, wahl: 0, anfang: 0, fortschritt: 0, neu: false }, fenster: '' };
+  sv.touren = { aktiv: { gast: 'mia', start: sv.city.tally.made.eis ?? 0, tage: 1, werte: [2, 0] }, gewonnen: { jan: 3, mia: 1, erna: 0 }, rekord: { jan: 4, mia: 0, erna: 0 } };
+  sv.bitteBlick = 'folge:jan';
+  sv.meister.done = { hof: ['frisch', 'hand', 'ordnung'], [sv.mode]: ['frisch', 'hand'] };
+  sv.extra.urkunde = 2;
+  sv.city.picknick = { korb: 6, ware: ['milch', 'joghurt', 'butter', 'milch', 'joghurt', 'butter'], feste: 1 };
+};
+/** Auf der Karte mit dem Stand oben eine Tafel öffnen. */
+export const tafel = (fn, arg, mehr = null) => async (h) => {
+  await szene(h, 'Map', { quiet: true }, BITTEN);
+  await h.bis(() => __mess.szene().tags?.length > 0 && !__mess.szene().leer, null, 'die Karte steht');
+  if (mehr) await h.g(mehr);
+  await h.g(fn, arg);
+};
 
 /** Mehr, als in die erste Ansicht passt: schieben oder blättern. */
 const WEITER = {
   schieben: () => __mess.schieben(),
+  bitten: () => { const b = __mess.szene().children.getByName('bitten:vor'); b?.emit('pointerdown'); return !!b; },
   projekte: () => { const s = __mess.szene(), war = s.hubPage++; s.openHub('projekte', false); return s.hubPage > war; },
 };
 /** Woran zu sehen ist, dass die Tafel eines Orts wirklich offen ist. Sonst mäße die Prüfung nur, was dahinter liegt. */
@@ -668,6 +708,9 @@ export const ORTE = [
   ...['markt', 'wohnen', 'betrieb', 'versorgung', 'wahrzeichen'].map((t) => ({ id: 'bauhof/liste-' + t, da: DA.liste, weiter: WEITER.schieben, stand: 'feinkost', auf: bauhof((t) => __mess.szene().openList(t, true), t) })),
   { id: 'bauhof/handel', da: DA.liste, stand: 'feinkost', auf: bauhof(() => __mess.szene().openTrade(true)) },
   { id: 'bauhof/helfer', da: DA.liste, stand: 'feinkost', auf: bauhof(() => __mess.szene().openYard(true)) },
+  // Die Feier nach dem Bauen (seit 0.99.54), mit vielen Zeilen, und die eines neuen Markts.
+  { id: 'bauhof/feier', da: DA.liste, stand: 'feinkost', auf: baue('hochhaus') },
+  { id: 'bauhof/feier-markt', da: DA.liste, stand: 'feinkost', auf: baue('markt_bahnhof') },
   { id: 'karte/weit', stand: 'feinkost', auf: (h) => karte(h, 'weit') },
   { id: 'karte/mittel', stand: 'feinkost', auf: (h) => karte(h, 'mittel') },
   { id: 'karte/nah', stand: 'feinkost', auf: (h) => karte(h, 'nah') },
@@ -678,6 +721,16 @@ export const ORTE = [
   { id: 'karte/marktblatt', da: DA.blatt, stand: 'feinkost', auf: blatt('mittel', () => __mess.szene().openCard('feinkost', false)) },
   { id: 'karte/viertelziel', da: DA.blatt, stand: 'feinkost', auf: blatt('mittel', () => __mess.szene().openGoal(6, false)) },
   { id: 'karte/stadt', da: DA.blatt, stand: 'feinkost', auf: blatt('mittel', () => __mess.szene().openTown(false)) },
+  // Seit 0.99.54: der Zettel „Heute“ mit allem darauf, die Bitten der Kundschaft und was mit ihnen zusammengelegt ist.
+  { id: 'tafeln/heute', da: DA.decke, stand: 'feinkost', auf: tafel(() => __heute.open(__mess.szene(), { picknick: () => {}, aufgabe: () => {} })) },
+  { id: 'tafeln/bitten', da: DA.decke, weiter: WEITER.bitten, stand: 'feinkost', auf: tafel(() => __bitten.open(__mess.szene())) },
+  { id: 'tafeln/bitten-erfuellt', da: DA.decke, stand: 'feinkost', auf: tafel(() => __bitten.open(__mess.szene(), {}, { reiter: 1, seite: 0, detail: '' })) },
+  { id: 'tafeln/bitten-brief', da: DA.decke, stand: 'feinkost', auf: tafel(() => __bitten.open(__mess.szene(), { detail: 'brief:hof' })) },
+  { id: 'tafeln/bitten-tour', da: DA.decke, stand: 'feinkost', auf: async (h) => { await szene(h, 'Menu', { quiet: true }, BITTEN); await h.g(() => __bitten.open(__mess.szene(), { detail: 'tour:mia' })); } },
+  { id: 'tafeln/meister', da: DA.decke, stand: 'feinkost', auf: tafel(() => __meister.open(__mess.szene(), () => {})) },
+  { id: 'tafeln/baender', da: DA.decke, stand: 'feinkost', auf: tafel(() => { __meister.open(__mess.szene(), () => {}); __mess.szene().children.getByName('meister:plus').emit('pointerdown'); }) },
+  { id: 'tafeln/woche', da: DA.decke, stand: 'feinkost', auf: tafel(() => __heute.woche(__mess.szene())) },
+  { id: 'tafeln/auszeichnungen', da: DA.decke, stand: 'feinkost', auf: tafel(() => __album.notebook(__mess.szene(), { tab: 2, seite: 'auszeichnungen' })) },
   { id: 'einstellungen/karte', da: DA.decke, stand: 'feinkost', auf: blatt('mittel', () => __sehen.settings(__mess.szene(), { menu: true })) },
   { id: 'einstellungen/sehen', da: DA.decke, stand: 'feinkost', auf: blatt('mittel', () => __sehen.open(__mess.szene(), true)) },
   { id: 'einstellungen/pause', da: DA.decke, stand: 'bahnhof', auf: async (h) => { await schicht(h, 'bahnhof', { weiter: true }); await h.g(() => __mess.szene().pause()); } },

@@ -124,7 +124,7 @@ check(!!lay, 'Kuhweide lässt sich auslegen', JSON.stringify(ls.taps.map((x) => 
 if (lay) { await tap(lay); await p.waitForTimeout(600); }
 s = await p.evaluate(`window.__save().city.plans`);
 check(s.includes('kuhweide'), 'Ein Tipp in der Liste legt den Bauplan aus', JSON.stringify(s));
-// Bauen im Bauhof erfüllt das Ziel: Meldungen fahren herein, der Bauplan für den Markt liegt aus.
+// Bauen im Bauhof erfüllt das Ziel: Die Feier sagt es (seit 0.99.54, vorher fuhren Meldungen herein), der Bauplan für den Markt liegt aus.
 await p.evaluate(`(() => { const c = window.__city; const s = window.__save(); s.city.built = { bauernhaus: 3, kuhweide: 1 }; s.city.tally.orders = 3; s.city.plans = ['schreinerei']; s.city.progress = { schreinerei: c.building('schreinerei').parts.map((q) => q.n) }; ${B}.closeList(); ${B}.refresh(); })()`);
 await p.waitForTimeout(300);
 const br = await p.evaluate(`(() => { const r = ${B}.planRects.find((x) => x.id === 'schreinerei').rect; return { x: r.centerX, y: r.bottom - 30 }; })()`);
@@ -132,7 +132,10 @@ await tap(br); await p.waitForTimeout(2300);
 s = await sv();
 check(s.city.built.schreinerei === 1 && s.city.goals[0] && s.city.feste.join() === '0' && s.city.plans.includes('markt_dorf'), 'Im Bauhof gebaut: Ziel erfüllt, Fest steht an, Bauplan für den Dorfladen liegt aus', JSON.stringify([s.city.goals[0], s.city.feste, s.city.plans]));
 await shot('2gebaut');
-await p.waitForTimeout(5200);
+const feier = await p.evaluate(`${B}.listObjs.flatMap((o) => [o, ...(o.list ?? [])]).filter((o) => o.type === 'Text').map((o) => o.text)`);
+check(feier.some((t) => t.includes(T.quarter[0])), 'Die Feier nennt das erfüllte Viertel-Ziel', JSON.stringify(feier));
+await tap(await p.evaluate(`(() => { const o = ${B}.listObjs.find((x) => x.name === 'feier:bleiben'); return { x: o.x, y: o.y }; })()`)); await p.waitForTimeout(500);
+check(await p.evaluate(`!${B}.listObjs.length`), '„Im Bauhof bleiben“ schließt die Feier');
 
 // ---------- 3. Markt im Bauhof bauen ----------
 await p.evaluate(`(() => { const c = window.__city; const s = window.__save(); s.city.progress.markt_dorf = c.projectOf('dorf').parts.map((q) => q.n); ${B}.refresh(); })()`);

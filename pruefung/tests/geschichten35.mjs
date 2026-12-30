@@ -50,13 +50,20 @@ try {
       const b = shop.children.list.find(o => o.input && o.x === h.x && o.y === h.y);
       check(b, 'Fehlendes Ziel ' + id); b.emit('pointerdown', g.input.activePointer);
     };
+    /** Ein Ziel der Tafel „Bitten der Kundschaft“. */
+    const tafel = id => {
+      const h = window.__bitten.state.hits.find(h => h.id === id);
+      check(h, 'Fehlt bei den Bitten: ' + id);
+      const b = shop.children.list.find(o => o.input && o.x === h.x && o.y === h.y);
+      check(b, 'Fehlendes Ziel ' + id); b.emit('pointerdown', g.input.activePointer);
+    };
     const auf = () => {
       const b = shop.children.getByName('ladengeschichten');
       check(b, 'Zugang vom Bon fehlt'); b.emit('pointerdown', g.input.activePointer);
       for (let i = 0; i < 17; i++) step();
     };
     const foto = () => g.step(now += 34, 34);
-    window.testBuch = { sv, s, g, shop, start, tag, tap, auf, check, foto };
+    window.testBuch = { sv, s, g, shop, start, tag, tap, tafel, auf, check, foto };
     tag(); check(sv.erzaehlt.mia.phase === 1, 'Mias erster Besuch'); auf();
     for (const lang of ['ru', 'es', 'en', 'de']) {
       sv.lang = lang;
@@ -87,8 +94,11 @@ try {
   });
   await bild('rahmen');
   await page.evaluate(() => {
-    const { start, tap, check, foto, sv, g, s, shop } = window.testBuch;
-    tap('zurueck'); tap('ladengeschichten'); tap('folge:mia');
+    const { start, tap, tafel, check, foto, sv, g, s, shop } = window.testBuch;
+    // Seit 0.99.54 liegt hinter dem Buch die Tafel „Bitten der Kundschaft“.
+    tap('zurueck');
+    check(window.__bitten.state.open, 'Zurück führt zu den Bitten');
+    tafel('erfuellt'); tafel('folge:mia');
     for (const lang of ['de', 'en', 'ru', 'es']) {
       sv.lang = lang;
       for (const person of ['mia', 'jan', 'erna']) {

@@ -83,7 +83,7 @@ try {
   };
   await bild(200);
   assert.equal(await p.evaluate(() => stadt.card?.id), undefined);
-  assert.equal(await p.evaluate(() => !!stadt.children.getByName('stadt:wache')), true);
+  assert.equal(await p.evaluate(() => !!stadt.children.getByName('stadt:kasse')), true);
   await foto('stadt');
   const kassen=()=>p.evaluate(()=>[__save().taler,__save().stadt,__save().zahl.abgefuehrt??0]);
   const start=[2000,2260,0];

@@ -9,7 +9,8 @@ const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args
 const p = await (await b.newContext({ viewport: { width: VW, height: VH } })).newPage();
 const errs = [];
 p.on('pageerror', e => { errs.push(String(e)); console.log('PAGEERROR', (e.stack || '').split('\n').slice(0, 6).join(' | ').slice(0, 700)); });
-p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+// Beim allerersten Laden ist die Musik noch an, und neben dieser Seite liegt kein Musikpaket: Das zählt nicht als Fehler.
+p.on('console', m => { if (m.type() === 'error' && !/musik-\w+\.pack|net::ERR_FAILED/.test(m.text())) errs.push(m.text()); });
 await p.goto(FILE);
 await p.evaluate((L) => { localStorage.clear(); localStorage.setItem('milchwerk-save-v2', JSON.stringify({ music: 0, sound: 0, lang: L })); Storage.prototype.setItem = () => {}; }, L);
 await p.reload(); await p.waitForTimeout(1500);
@@ -27,7 +28,9 @@ await shot('1start');
 // Hintergrund und Karten sind fertige Bilder (seit 0.40): Was der Renderer in jedem Bild neu in Dreiecke zerlegen muss, bleibt klein.
 // Vorher waren es über 7000 Zeichenbefehle je Bild, das ruckelte auf dem Handy.
 const cmds = await p.evaluate(`(() => { let n = 0; const walk = (o) => { if (o.type === 'Graphics') n += o.commandBuffer.length; if (o.list) o.list.forEach(walk); }; ${S}.children.list.forEach(walk); return n; })()`);
-ok('Hintergrund und Karten sind fertige Bilder', cmds < 1500, String(cmds));
+// Seit 0.99.54 sind auch die Rahmen um die nächsten Kisten und die Rinnen der Rampen Bilder. Übrig bleiben der Wunschzettel und die
+// Füllung der drei laufenden Rampen: je nach ihrem Stand 852 bis 936.
+ok('Hintergrund und Karten sind fertige Bilder', cmds < 1000, String(cmds));
 
 // 1. Einfaches Zusammenlegen: Bretter 14 auf 15 ergibt Balken
 let bd = await board();
@@ -44,8 +47,12 @@ await drag(await cell(0), await cell(33)); bd = await board(); ok('Tauschen', bd
 // 4. Rampe: zwei Bretter holen
 const ramps = await p.evaluate(`(() => { const s = ${S}; const L = s.L; return [0,1,2,3,4].map(i => ({ x: L.ramp.x + i * (L.ramp.w + L.ramp.gap) + L.ramp.w / 2, y: L.ramp.y + L.ramp.h / 2 })); })()`);
 const r0 = (await state()).ramp.holz;
-await p.mouse.click(P(ramps[0]).x, P(ramps[0]).y); await p.waitForTimeout(300);
-await p.mouse.click(P(ramps[0]).x, P(ramps[0]).y); await p.waitForTimeout(300);
+// Bei voller Last braucht ein Tipp länger als 300 ms: auf die Kiste warten, nicht auf die Uhr.
+for (let i = 1; i < 3; i++) {
+  await p.mouse.click(P(ramps[0]).x, P(ramps[0]).y);
+  await p.waitForFunction(([r, i]) => window.__game.scene.getScene('Bauhof').src.city.ramp.holz <= r - i, [r0, i], { timeout: 5000 }).catch(() => {});
+  await p.waitForTimeout(300);
+}
 let st = await state(); bd = await board();
 ok('Rampe liefert zwei Bretter', bd.filter(x => x === 'h1').length === 2, `ramp ${r0} -> ${st.ramp.holz}`);
 await p.mouse.click(P(ramps[3]).x, P(ramps[3]).y); await p.waitForTimeout(200);
@@ -66,6 +73,17 @@ const t0 = st.taler;
 const btn = P(await p.evaluate(`(() => { const s = ${S}; const r = s.planRects[0].rect; return { x: r.centerX, y: r.bottom - 30 }; })()`));
 await p.mouse.click(btn.x, btn.y); await p.waitForTimeout(500); await shot('5built');
 st = await state(); ok('Bauernhaus gebaut', st.built.bauernhaus === 1 && st.taler === t0 - 150 && st.bonus.residents === 20 && st.toPlace.length === 1, JSON.stringify({ t: st.taler, b: st.built, r: st.bonus.residents }));
+// Seit 0.99.54 feiert der Bauhof das neue Haus: Erst der Knopf darunter gibt das Brett wieder frei. Auf dieser Seite fehlt die Karte,
+// darum gibt es hier nur „Weiter“ (beide Knöpfe prüft fertigfeier.mjs).
+const bleiben = async () => {
+  const k = await p.evaluate(`(() => { const b = ${S}.listObjs.find((o) => o.name === 'feier:weiter'); return b ? { x: b.x, y: b.y } : null; })()`);
+  ok('Die Feier ist offen', !!k);
+  if (!k) return;
+  await p.waitForTimeout(600);
+  await p.mouse.click(P(k).x, P(k).y); await p.waitForTimeout(300);
+  ok('„Weiter“ schließt sie', await p.evaluate(`!${S}.listObjs.length`));
+};
+await bleiben();
 // 6. Verkaufen
 const sell = P(await p.evaluate(`(() => { const s = ${S}.L.sell; return { x: s.x, y: s.y }; })()`));
 const t1 = st.taler; await drag(await cell(await find('z1')), sell); st = await state(); ok('Verkaufen bringt Taler', st.taler === t1 + 4);
@@ -81,6 +99,7 @@ const b2 = P(await p.evaluate(`(() => { const r = ${S}.planRects[0].rect; return
 await p.mouse.click(b2.x, b2.y); await p.waitForTimeout(2300); await shot('7rank');
 // Seit 0.34 zählt der Rang die erfüllten Viertel-Ziele. Im Beispiel sind es drei (Kleinstadt), die Einwohner ändern daran nichts.
 st = await state(); ok('Einwohner gezählt, der Rang kommt aus den Viertel-Zielen', st.bonus.rank === 3 && st.bonus.residents === 66, JSON.stringify(st.bonus));
+await bleiben();
 await p.evaluate(`(() => { const s = ${S}; const C = window.__city.CHAINS; s.src.city.board = s.src.city.board.map((_, i) => ({ chain: C[i % 7].id, tier: 1 + (Math.floor(i / 7) % 4) })); s.src.city.ramp.holz = 3; s.src.persist(); s.refresh(); })()`);
 await p.mouse.click(P(ramps[0]).x, P(ramps[0]).y); await p.waitForTimeout(250); await shot('8full');
 ok('Volles Brett nimmt nichts an', (await board()).every(x => x !== '--') && (await state()).ramp.holz >= 3);
@@ -93,7 +112,8 @@ async function PORTRAITQ() { return p.evaluate(() => window.__game.scale.height 
 await p.evaluate(`(() => { const s = ${S}; s.src.city.board = s.src.city.board.map(() => null); s.src.city.plans = []; s.src.city.yard = {}; s.src.city.yardOff = []; s.src.city.goals = [true, false, false, false, false, false, false]; s.src.addTaler(-1e9); s.src.addTaler(3000); s.src.persist(); s.refresh(); })()`);
 const hb = P({ x: (await P0) ? 478 : 560, y: (await P0) ? 44 : 32 });
 await p.mouse.click(hb.x, hb.y); await p.waitForTimeout(400); await shot('9yard');
-const buyAt = async (i) => P(await p.evaluate(`(() => { const s = ${S}; const L = s.L.list; const P = window.__game.scale.height > window.__game.scale.width; const row = P ? 134 : 88; const top = L.y + (P ? 84 : 58); const rh = row - 10; return { x: L.x + L.w - 14 - 12 - (P ? 75 : 80), y: top + ${i} * row + rh / 2 + (P ? 16 : 10) }; })()`));
+// Stapler (0) und Rampenhelfer (2) haben einen Knopf, die gesperrten Reihen liegen im gleichen Abstand.
+const buyAt = async (i) => P(await p.evaluate(`(() => { const k = (n) => ${S}.listObjs.find((o) => o.name === 'hof:helfer:' + n); const a = k('stapler'), b = k('rampe'); return { x: a.x, y: a.y + ${i} * (b.y - a.y) / 2 }; })()`));
 let b0 = await buyAt(0); await p.mouse.click(b0.x, b0.y); await p.waitForTimeout(300);
 b0 = await buyAt(2); await p.mouse.click(b0.x, b0.y); await p.waitForTimeout(300);
 b0 = await buyAt(3); await p.mouse.click(b0.x, b0.y); await p.waitForTimeout(300); // Bauleiter: erst ab Kleinstadt, darf nichts kaufen

@@ -179,7 +179,7 @@ const panel = (key) => p.evaluate((key) => {
   const W = s.scale.width;
   return {
     zone: { x: zone.x, y: zone.y, w: zone.width, h: zone.height }, style: style ? { x: style.x, y: style.y, w: style.width, h: style.height } : null,
-    pill: pill ? { t: pill.text, w: pill.displayWidth, bx: box.x, by: box.y } : null, texts, left: W / 2 - 300, right: W / 2 + 300,
+    pill: pill ? { t: pill.text, w: pill.displayWidth, x: pill.x, h: pill.displayHeight, bx: box.x, by: box.y, fw: box.width, fh: box.height } : null, texts, left: W / 2 - 300, right: W / 2 + 300,
   };
 }, key);
 const tone = await p.evaluate(() => window.__sichern.tr('Töne'));
@@ -187,7 +187,9 @@ const checkPanel = async (key, where) => {
   const pn = await panel(key);
   check(!!pn && !!pn.pill, `${where}: Feld „Umgebung“ unter „Töne“`, pn && pn.zone);
   if (!pn || !pn.pill) return pn;
-  check(pn.pill.w <= 80, `${where}: der Text passt ins Feld (${pn.pill.t})`, pn.pill);
+  // Seit 0.99.54 ist das Feld breiter (hochkant 150, quer 132, vorher 112) und die Schrift größer: Gemessen wird am Feld selbst, links ein Rand, rechts ab `fw / 2 - 20` die Balken.
+  const q = pn.pill;
+  check(q.fw > 0 && q.x - q.w / 2 >= -q.fw / 2 + 4 && q.x + q.w / 2 <= q.fw / 2 - 20 && q.h <= q.fh + 1, `${where}: der Text passt ins Feld (${q.t})`, q);
   const out = pn.texts.filter((x) => x.l < pn.left - 1 || x.r > pn.right + 1);
   check(out.length === 0, `${where}: alle Texte bleiben in der Tafel`, out);
   check(pn.zone.x + pn.zone.w / 2 < pn.left + 300 - 120 - 17, `${where}: Feld und Regler überlappen nicht`, pn.zone);

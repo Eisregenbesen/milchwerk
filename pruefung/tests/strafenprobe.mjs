@@ -25,7 +25,8 @@ export async function oeffne(fmt = 'port') {
   p.on('pageerror', (e) => { fehler.push(e.message); console.error(e.stack?.slice(0, 500)); });
   await p.routeWebSocket('**', () => {});
   await p.addInitScript({ path: fileURLToPath(new URL('testspieler.js', import.meta.url)) });
-  await p.goto(process.env.URL || 'http://127.0.0.1:5173/', { timeout: 180000 });
+  // Ohne URL läuft das fertige Spiel, wie in den anderen Tests. Einen Server auf 5173 gibt es in der Testreihe nicht.
+  await p.goto(process.env.URL || new URL('../dist-single/index.html', import.meta.url).href, { timeout: 180000 });
   await p.waitForFunction(() => window.__game?.scene.isActive('Menu') && !document.getElementById('start')?.getClientRects().length
     && Object.getPrototypeOf(window.__game.scene.getScene('Game')).__botHooked, null, { timeout: 180000 });
   await p.evaluate(() => {

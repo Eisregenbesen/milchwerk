@@ -182,7 +182,7 @@ export async function kampagne(page,out,version) {
      await page.evaluate(basis=>{
        Object.assign(__save(),JSON.parse(basis));
        const markt=__save().shops.markt;
-       // Seit 0.99.53 kommen die Grundausbauten mit, höchstens bis zur Obergrenze. Sonst ist der Supermarkt leer.
+       // Seit 0.99.54 kommen die Grundausbauten mit, höchstens bis zur Obergrenze. Sonst ist der Supermarkt leer.
        if(!markt||markt.stars||markt.day!==1||Object.entries(markt.upgrades).some(([id,n])=>!(n<=__costs.MITBRINGEN[id])))throw Error('Kein neuer Supermarkt');
      },basis);
      for(let tag=1;tag<=(nachlauf===null?24:30);tag++){

@@ -19,7 +19,12 @@ await messe(URL,async p=>{
  });
  await bild('Uebersicht');
  if(ALT)return;
- await p.evaluate(()=>tip('karte:tour'));
+ // Seit 0.99.54 ohne eigenen Knopf in der Übersicht: Karte und Zettel rufen das Blatt über ein Ereignis.
+ await p.evaluate(()=>{
+   if(m.card.parts[1].list.some(o=>o.name==='karte:tour'))throw Error('Tourknopf noch in der Übersicht');
+   m.closeCard(false);m.events.emit('tour-zeigen',0);step(28,false);
+   if(m.card?.id!=='tour')throw Error('Tourblatt fehlt');
+ });
  await bild('Genuss');
  const start=await p.evaluate(()=>{
    tip('genuss:rechts');tip('genuss:start');

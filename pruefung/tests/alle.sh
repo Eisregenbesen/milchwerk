@@ -319,7 +319,7 @@ U=file:///home/user/milchwerk/dist-single/index.html; CH=${CHROME:-/usr/bin/goog
 run atelier_land_de_hof env URL=$U CHROME=$CH node tests/atelier.mjs land de hof
 run auszeichnung_land_de env URL=$U CHROME=$CH node tests/auszeichnung.mjs land de
 run baender35 env URL=$U CHROME=$CH node tests/baender35.mjs
-run bauhof_de env CHROME=$CH node tests/bauhof.mjs de
+for l in de ru; do run bauhof_$l env CHROME=$CH node tests/bauhof.mjs $l; VW=1280 VH=720 run bauhof_quer_$l env CHROME=$CH node tests/bauhof.mjs $l; done
 run bildfilter env CHROME=$CH node tests/bildfilter.mjs
 run bildrate_land_de env URL=$U CHROME=$CH node tests/bildrate.mjs land de
 run bonbild_land_de env URL=$U CHROME=$CH node tests/bonbild.mjs land de
@@ -423,14 +423,37 @@ run spaeter_port_de node tests/spaeter.mjs port de; run spaeter_land_ru node tes
 for t in vorhaben wachplan leitung wachhilfe; do run ${t}_port_de env URL=$U CHROME=$CH node tests/$t.mjs port de; run ${t}_land_ru env URL=$U CHROME=$CH node tests/$t.mjs land ru; done
 # Strafen spürbar, eigene Griffe, Großandrang
 run regeln_strafen bash -c 'npx esbuild tests/strafen.ts --bundle --platform=node --outfile=/tmp/strafen.cjs --log-level=error && TZ=UTC node /tmp/strafen.cjs'
-for f in port land; do run schliessung_$f node tests/schliessung.mjs $f; done
+for f in port land; do run schliessung_$f env URL=$U CHROME=$CH node tests/schliessung.mjs $f; done
 for f in land port lang; do run kontrolle_$f env URL=$U CHROME=$CH node tests/kontrolle.mjs $f; done
-for f in port land; do TMO=900 run handgriffe_${f}_a node tests/handgriffe.mjs $f a; run handgriffe_${f}_b node tests/handgriffe.mjs $f b; done
-run handgriffe_handy_b node tests/handgriffe.mjs handy b
-for f in port land; do for l in de en es ru; do run grossandrang_${f}_$l node tests/grossandrang.mjs $f $l; done; done
-run grossandrang_handy_de node tests/grossandrang.mjs handy de; run grossandrang_handy_ru node tests/grossandrang.mjs handy ru
+for f in port land; do TMO=900 run handgriffe_${f}_a env URL=$U CHROME=$CH node tests/handgriffe.mjs $f a; run handgriffe_${f}_b env URL=$U CHROME=$CH node tests/handgriffe.mjs $f b; done
+run handgriffe_handy_b env URL=$U CHROME=$CH node tests/handgriffe.mjs handy b
+for f in port land; do for l in de en es ru; do run grossandrang_${f}_$l env URL=$U CHROME=$CH node tests/grossandrang.mjs $f $l; done; done
+run grossandrang_handy_de env URL=$U CHROME=$CH node tests/grossandrang.mjs handy de; run grossandrang_handy_ru env URL=$U CHROME=$CH node tests/grossandrang.mjs handy ru
 # Werkschicht: Regeln ohne Browser
 run regeln_werkschicht bash -c 'npx esbuild tests/werkschicht.ts --bundle --platform=node --outfile=/tmp/werkschicht.cjs --log-level=error && TZ=UTC node /tmp/werkschicht.cjs'
 # Foto der Stadt in Handy-Schärfe (das Bild zeigte dort nur zwei Drittel)
 TMO=600 run foto_port_de_handy node tests/foto.mjs port de handy; TMO=600 run foto_land_ru_handy node tests/foto.mjs land ru handy
+# Grundausbauten kommen in neue Märkte mit, 19 eigene Ausbauten je Markt (Regeln, Regal)
+run regeln_mitbringen bash -c 'npx esbuild tests/mitbringen.ts --bundle --platform=node --format=esm --outfile=/tmp/mitbringen.mjs --log-level=error && node /tmp/mitbringen.mjs'
+run regeln_eigenes bash -c 'node tests/zielstand.mjs tests/eigenes.ts'
+for f in port land; do for l in de en es ru; do TMO=700 run regal_eigene_${f}_$l node tests/regal.mjs $f $l eigene; done; done
+TMO=700 run regal_eigene_lang_de node tests/regal.mjs lang de eigene
+# Bitten der Kundschaft (seit 0.99.54): Regeln, dann die Tafel von Zettel, Notizbuch und Kassenbon aus
+run regeln_bitten bash -c 'npx esbuild tests/bitten.ts --bundle --platform=node --outfile=/tmp/bitten.cjs --log-level=error && node /tmp/bitten.cjs'
+run bitten_port_de node tests/bitten.mjs port de
+run bitten_land_ru node tests/bitten.mjs land ru
+run lesbar_tafeln_port_de node tests/lesbar.mjs port de tafeln
+run lesbar_tafeln_land_ru node tests/lesbar.mjs land ru tafeln
+run freiraum_tafeln_port_de node tests/freiraum.mjs port de tafeln
+# Baukasse und besondere Schichten (seit 0.99.54): Beträge, Griffe, Bauen, alte Spielstände
+run regeln_baukasse bash -c 'npx esbuild tests/baukasse.ts --bundle --platform=node --outfile=/tmp/baukasse.cjs --log-level=error && TZ=UTC node /tmp/baukasse.cjs'
+# Bauhof (seit 0.99.54): Feier nach dem Bauen, Schrift und Platz in allen Zuständen
+for f in port land; do for l in de en es ru; do TMO=600 run fertigfeier_${f}_$l node tests/fertigfeier.mjs $f $l; done; done
+for f in port kurz land; do TMO=900 run bauhofschrift_$f node tests/bauhofschrift.mjs $f alle; done
+for l in de en es ru; do run lesbar_bauhof_port_$l node tests/lesbar.mjs port $l bauhof; run lesbar_bauhof_land_$l node tests/lesbar.mjs land $l bauhof; done
+run freiraum_bauhof_port node tests/freiraum.mjs port de bauhof
+# Rand der Karte (seit 0.99.54): acht Flächen, Ersatzwege, Tippflächen
+for f in port land; do for l in de en es ru; do TMO=600 run rand_${f}_$l node tests/rand.mjs $f $l; done; done
+run rand_lang_es node tests/rand.mjs lang es
+run wortliste node tests/wortliste.mjs
 echo ALLDONE

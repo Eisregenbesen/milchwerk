@@ -81,9 +81,12 @@ const hinflug = async (kind, id, n) => {
   await p.evaluate(`${T}.setView(1800, 2300, ${T}.zMin)`); await p.waitForTimeout(700);
   const t = (await probe()).tags.find((x) => x.kind === kind && (!id || x.id === id));
   if (!t) { check(false, `${kind} ${id}: steht im Bild`); return; }
-  await p.mouse.click(t.x, t.y - (kind === 'nadel' ? 30 : 0)); await p.waitForTimeout(1900);
-  const s = await probe(), mid = await p.evaluate(`${T}.t.quarters[${n}].mid`);
-  check(s.lod !== 'weit' && Math.hypot(s.view.x - mid.x, s.view.y - mid.y) < 420, `Tipp auf ${kind} ${id} fliegt ins Viertel`, JSON.stringify([s.view, mid]));
+  await p.mouse.click(t.x, t.y - (kind === 'nadel' ? 30 : 0));
+  // Warten, bis der Flug da ist: Ohne Grafikkarte schafft der Browser hier nur zwei Bilder je Sekunde, eine feste Zeit reicht dann nicht.
+  const mid = await p.evaluate(`${T}.t.quarters[${n}].mid`), da = (s) => s.lod !== 'weit' && Math.hypot(s.view.x - mid.x, s.view.y - mid.y) < 420;
+  let s = await probe();
+  for (let i = 0; i < 60 && !da(s); i++) { await p.waitForTimeout(500); s = await probe(); }
+  check(da(s), `Tipp auf ${kind} ${id} fliegt ins Viertel`, JSON.stringify([s.view, mid]));
 };
 await hinflug('viertel', 'dorf', 1);
 await shot('4dorf');

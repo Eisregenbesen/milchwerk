@@ -219,7 +219,8 @@ await run('wunsch', async () => {
 });
 
 await run('tausch', async () => {
-  await seed(town({ city: city({ built: { kuhweide: 1 }, goals: goals(0), shipped: ['hof'], made: { kuhweide: 0 }, orders: [6, 8, 10].map((n) => ({ items: { rohmilch: n }, crate: { chain: 'holz', tier: 2 } })), ruf: { level: 1, xp: 0 } }), stadt: 1000, mode: 'hof', miles: ['hof-sterne'], shops: {} }));
+  // `zahl.startgeld`: Oma Hannes Startgeld (seit 0.99.54, 3.000 Taler für Stände ohne Dorfladen) ist schon ausgegeben.
+  await seed(town({ zahl: { startgeld: 1 }, city: city({ built: { kuhweide: 1 }, goals: goals(0), shipped: ['hof'], made: { kuhweide: 0 }, orders: [6, 8, 10].map((n) => ({ items: { rohmilch: n }, crate: { chain: 'holz', tier: 2 } })), ruf: { level: 1, xp: 0 } }), stadt: 1000, mode: 'hof', miles: ['hof-sterne'], shops: {} }));
   await g(`s.openHub('auftraege', false);`);
   await frames();
   const at = await g(`return s.hubBtns.find((k) => k.kind === 'tausch' && k.id === '0');`);

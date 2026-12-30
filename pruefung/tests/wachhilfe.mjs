@@ -137,8 +137,7 @@ try {
   await p.waitForFunction(()=>{bild(3);return karte.sys.isActive()&&karte.bilder?.dinge.size>0},null,{timeout:120000});
   await p.evaluate(()=>{bild(140);karte.closeCard(false);bild(3)});
   await foto('karte');
-  await tap('stadt:picknick');
-  await p.evaluate(()=>bild(9));
+  await p.evaluate(()=>{karte.openPicknick();bild(25)}); // der Weg vom Zettel „Heute“
   await foto('korb');
   const vorher=await p.evaluate(()=>window.__save().city.ramp.holz??0);
   await tap('auftischen');

@@ -57,15 +57,18 @@ try {
    game.updateOrders(0);
    if(!o.ready)throw Error('Küchenware abgelehnt');
    game.tryServe(o);
+   // Seit 0.99.54: Mit voller Automatik zählt auch eine Prüfung nur mit genug eigenen Griffen. Der Verkauf eben war der erste.
+   const griffe=[game.stats.griffe,game.stats.griffZiel];
+   while(game.stats.griffe<game.stats.griffZiel)game.griff();
    game.endDay(false);
    const exam=game.stats.exam;
    const band=s.zahl.ehrenband_handwerk;
    __meister.sondertag.startPruefung('solo');
    game.scene.restart({quiet:true});step();step();begin();
    const kasse=game.kasseIn;game.updateHelpers(15);
-   return {stueck,band,exam,solo:game.exam,sortierer:game.sorters.length,aus:kasse===game.kasseIn};
+   return {stueck,griffe,band,exam,solo:game.exam,sortierer:game.sorters.length,aus:kasse===game.kasseIn};
  });
  console.log(check);
- assert.equal(check.stueck,6);assert.equal(check.band,1);assert.ok(check.exam.neu&&!check.exam.pokal);
+ assert.equal(check.stueck,6);assert.ok(check.griffe[0]>=1&&check.griffe[1]>=10,'Ziel für eigene Griffe im Prüfungstag');assert.equal(check.band,1);assert.ok(check.exam.neu&&!check.exam.pokal);
  assert.equal(check.solo,'solo');assert.equal(check.sortierer,0);assert.ok(check.aus);assert.deepEqual(errors,[]);
 }finally{await b.close()}

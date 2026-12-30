@@ -8,7 +8,7 @@
 // Die Regeln selbst prüft `tests/karten.ts`. Die Uhr steht auf Dienstag, 22.12.2026, 10 Uhr in Berlin.
 //   node tests/karten.mjs <port|land|handy> <de|en|es|ru> [a|b]     Bilder nach /tmp/t (Ka<p|l|h>_<sprache>_*.png). Endet mit „ALLES OK“.
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
-import { nachFeier } from './_feier.mjs';
+import { ausreden, nachFeier } from './_feier.mjs';
 import { laden } from './_laden.mjs';
 const [fmt = 'port', L = 'de', teil = 'ab'] = process.argv.slice(2);
 const [VW, VH] = { port: [720, 1280], land: [1280, 720], handy: [360, 780] }[fmt];
@@ -197,6 +197,8 @@ if (teil.includes('a')) {
   check(g2.event === wahl && g2.karte === wahl && g2.geld === g.geld && g2.schild === g.schild, 'Drehen mitten in der Schicht ändert nichts daran', { g2, g });
   await drehen(false); await p.waitForTimeout(400);
   await bisAbend();
+  // Hochkant liegt Frau Ilses Blase über dem Knopf, der erste Tipp gilt ihr.
+  await ausreden(p);
   await tap(await btn('Shop', T.alles), 800);
   const bon = await texts('Shop');
   const zeile = await p.evaluate((id) => window.__karten.zeile(id), wahl);

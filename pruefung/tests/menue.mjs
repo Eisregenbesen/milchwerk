@@ -151,10 +151,10 @@ await mapReady();
 await p.waitForFunction(`${M}.time.now > 2500`, null, { timeout: 40000 }).catch(() => 0);
 check((await cardId()) === null && (await p.evaluate(() => window.__save().hubSeen)) === true, 'beim nächsten Start kommt der Hinweis nicht wieder');
 
-// Runde Knöpfe (seit 0.99.3): rechts der eigene Markt und die Übersicht, gleich groß. Nur mit der Maus stehen darüber „+“ und „−“, am Handy
+// Runde Knöpfe: rechts die Übersicht (seit 0.99.54 allein). Nur mit der Maus stehen darüber „+“ und „−“, am Handy
 // zoomt man mit zwei Fingern (das prüft zoom.mjs).
 const rund = await p.evaluate(`${M}.children.list.filter(o => o.type === 'Container' && o.input && o.visible && o.width === o.height && o.depth === 101 && o.x > ${M}.scale.width / 2).map(o => ({ y: Math.round(o.y), d: o.width, t: o.list.find(c => c.type === 'Text')?.text ?? '' })).sort((a, b) => b.y - a.y)`);
-check(rund.length === 4 && rund[0].d === rund[1].d && rund[2].d < rund[1].d && rund.map(o => o.t).join('') === '+−', 'rechts stehen zwei große runde Knöpfe, mit der Maus darüber „+“ und „−“', JSON.stringify(rund));
+check(rund.length === 3 && rund[1].d < rund[0].d && rund[1].d === rund[2].d && rund.map(o => o.t).join('') === '+−', 'rechts steht die Übersicht, mit der Maus darüber „+“ und „−“', JSON.stringify(rund));
 
 // 3. Das Menü der Karte: alles aus dem Titelbild.
 const at = await p.evaluate(`${M}.menuAt`);

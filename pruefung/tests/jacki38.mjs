@@ -69,7 +69,9 @@ await messe(URL,async p=>{
    if(__game.scale.width < 1000 && !b.children.getByName('hof:alle'))throw Error('Alle Pläne fehlt');
    return stand;
  });
- assert.deepEqual(status,nach.slice(4));
+ // Seit 0.99.54 darf im Bauhof hochkant der Name der Etappe fehlen, dafür ist der Rest groß genug.
+ assert(status[0]===nach[4]||HOCH&&nach[4].endsWith(' · '+status[0]),JSON.stringify([status[0],nach[4]]));
+ assert.equal(status[1],nach[5]);
  await bild('Fundament');
  await p.evaluate(()=>step(125,false));
  await bild('Bauhof');

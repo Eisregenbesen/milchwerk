@@ -146,6 +146,7 @@ let chipWait = null;
 let overlap = [];
 let chapterSeen = false;
 const paid = [];
+let feiern = 0; // seit 0.99.54: Nach dem Bauen feiert der Bauhof, solange Jacki führt mit „Weiter“ als einzigem Knopf
 for (let i = 0; i < 260; i++) {
   j = await jacki();
   if (j.hand === 99 && !j.key) break;
@@ -166,6 +167,14 @@ for (let i = 0; i < 260; i++) {
     if (c) await tap(c, 500);
     await press('Battle', T.back);
     await mapReady();
+    continue;
+  }
+  const feier = await p.evaluate(() => (window.__game.scene.getScene('Bauhof').listObjs ?? []).filter((o) => o.scene && /^feier:/.test(o.name ?? '')).map((o) => ({ name: o.name, x: o.x, y: o.y })));
+  if (feier.length) {
+    if (feiern++ > 4 || feier.length > 1 || feier[0].name !== 'feier:weiter') { check(false, 'Während der Übergabe hat die Feier nur „Weiter“', feier); break; }
+    await p.waitForTimeout(700);
+    if (feiern === 1) await shot('9b_feier');
+    await tap(feier[0], 500);
     continue;
   }
   if (!j.key || j.fly) {
@@ -213,6 +222,7 @@ const lacking = want.filter((k) => !keys.includes(k));
 check(!lacking.length, 'Jacki führt durch alle Schritte (Blick, Name, Bauhof, Kuhweide, Platz, Rohmilch, Auftrag, Ratzenkönig, Wachhaus, Wache, Abschied)', lacking);
 check(geschenk ? !keys.includes('kasse:startgeld') : keys.indexOf('kasse:startgeld') === keys.indexOf('name:fertig') + 1, geschenk ? 'Ohne neues Startgeld sagt Jacki auch nichts davon' : 'Nach dem Namen erzählt Jacki vom Startgeld', keys);
 check(!s.zahl.startgeldNeu, 'Vom Startgeld wird danach nicht noch einmal gesprochen', s.zahl);
+check(feiern === 2, 'Nach beiden Bauten kam die Feier, „Weiter“ schließt sie', feiern);
 check(!!s.city.name, 'Das Tal hat einen gewürfelten Namen', s.city.name);
 check((s.city.built.kuhweide ?? 0) === 1 && (s.city.built.wachhaus ?? 0) === 1, 'Kuhweide und Wachhaus sind gebaut', s.city.built);
 const placedIds = await p.evaluate(() => window.__town.layout.placed.map((x) => x.id));

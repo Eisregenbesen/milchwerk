@@ -29,7 +29,7 @@ await messe(grafikUrl(URL,!!process.env.WEBGL),async p=>{
     sv.story.cards=sv.story.cards.filter(k=>k!=='finale');
     stadt.fest=false;stadt.feste=[];stadt.werkLevel=1;
     delete stadt.built.milchwerk;stadt.werkBau=2;stadt.goals=Array(7).fill(true);
-    stadt.werkProbe={ware:24,auftrag:3,gast:15};
+    stadt.werkKasse=45000;
     stadt.progress.milchwerk=__city.building('milchwerk').parts.map(t=>t.n);
     stadt.plans=['milchwerk'];sv.stadt=655000;sv.zahl.bedient=4708;
     sv.calm=true;

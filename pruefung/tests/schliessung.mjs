@@ -131,6 +131,52 @@ try {
   check(H.andrangZwei.zettel === 2 && H.andrangZwei.ended && H.andrangZwei.closed && H.andrangZwei.satz === 50, 'Großandrang, zwei Zettel zugleich: geschlossen mit 50 %', H.andrangZwei);
   check(H.wieder.gesagt[0]?.text.includes('15 %') && H.wieder.zu?.satz === 15, 'Zweite Schließung am selben Spieltag: Jacki nennt den halben Satz', H.wieder);
 
+  // ---------- Bauzeit: Was ein geschlossener oder pleite gegangener Tag in die Baukasse zahlt (seit 0.99.54) ----------
+  const bau = await p.evaluate(() => {
+    const sv = window.__save();
+    const kasse = () => [sv.city.werkKasse, !!sv.city.werkTag, !!s.stats.baustelle];
+    // Geschlossen gibt es null Sterne. Damit ein Fehler trotzdem auffällt, gilt die besondere Schicht (Hofladen, Rate 1) hier als geschafft.
+    const tag = (mode, zu, taler = 20000) => {
+      window.auf({ mode, up: {}, karten: false, taler });
+      Object.assign(sv.city, { goals: Array(7).fill(true), werkBau: 0, werkKasse: 5000 });
+      delete sv.city.werkTag;
+      window.los();
+      window.schritt(10);
+      Object.assign(s.stats, { served: 20, missed: 0, griffe: 40, bautag: { art: 'brot', etappe: 0, ok: true } });
+      const tagNr = sv.day;
+      s.endDay(zu);
+      return { kasse: kasse(), sterne: s.stats.stars, closed: !!s.stats.closed, pleite: !!s.stats.bankrupt, tage: sv.day - tagNr };
+    };
+    const knopf = () => window.__game.scene.getScene('Shop').children.list
+      .find((o) => o.type === 'Container' && o.input && o.list.some((x) => x.type === 'Text' && x.text.startsWith('Stadtkasse gleicht aus')));
+    // Im echten Laden tippen: „Stadtkasse gleicht aus“.
+    const ausgleich = () => {
+      sv.stadt = 900000;
+      window.wechsel(true);
+      window.__game.scene.stop('Game');
+      window.__game.scene.start('Shop', s.stats);
+      window.bild(130);
+      const k = knopf();
+      k?.emit('pointerdown', window.__game.input.activePointer);
+      window.bild(30);
+      const r = { da: !!k, taler: sv.taler, kasse: kasse(), weg: !knopf() };
+      window.wechsel(false);
+      return r;
+    };
+    const out = { offen: tag('hof', false), zu: tag('hof', true) };
+    out.pleite = tag('markt', false, -90000);
+    out.danach = ausgleich();
+    out.zuPleite = tag('markt', true, -90000);
+    out.zuDanach = ausgleich();
+    return out;
+  });
+  const B = bau;
+  check(B.offen.sterne > 0 && B.offen.tage === 1 && B.offen.kasse[0] === 5000 + B.offen.sterne * 10000 + 100000 && B.offen.kasse[1] && B.offen.kasse[2], 'Bauzeit, geschaffter Tag: Sterne und besondere Schicht liegen in der Baukasse', B.offen);
+  check(B.zu.closed && B.zu.tage === 0 && B.zu.kasse.join() === '5000,false,false', 'Bauzeit, geschlossen: Die Baukasse bleibt gleich, die besondere Schicht bleibt offen', B.zu);
+  check(B.pleite.pleite && B.pleite.sterne > 0 && B.pleite.tage === 0 && B.pleite.kasse.join() === '5000,false,false', 'Bauzeit, Pleite: Am Abend kommt nichts in die Baukasse', B.pleite);
+  check(B.danach.da && B.danach.weg && B.danach.taler === 0 && B.danach.kasse[0] === 5000 + B.pleite.sterne * 15000 && B.danach.kasse[2], 'Gleicht die Stadtkasse aus, zahlt der Tag seine Sterne genau einmal ein', B.danach);
+  check(B.zuPleite.closed && B.zuPleite.pleite && B.zuPleite.kasse.join() === '5000,false,false' && B.zuDanach.da && B.zuDanach.taler === 0 && B.zuDanach.kasse.join() === '5000,false,false', 'Geschlossen und pleite: Auch nach dem Ausgleich nichts', [B.zuPleite, B.zuDanach]);
+
   check(fehler.length === 0, 'keine Fehler im Browser', fehler);
   const miss = await p.evaluate(() => [...(window.__i18n.missing || [])]);
   console.log('missing', JSON.stringify(miss));

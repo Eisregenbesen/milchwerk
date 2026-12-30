@@ -53,7 +53,16 @@ if (doppelt.length) console.log('Achtung, doppelte Namen in alle.sh:', [...new S
 const testdatei = (l) => l.cmd.join(' ').match(/tests\/[\w.-]+/)?.[0] || '';
 const regeln = (l) => l.cmd[0] === 'bash';
 const townTests = new Set(fs.readdirSync(path.join(SPIEL, 'tests')).filter((f) => f.endsWith('.mjs') && /dist-(town|bauhof)/.test(lies('tests/' + f))).map((f) => 'tests/' + f));
-const srcTests = new Set(fs.readdirSync(path.join(SPIEL, 'tests')).filter((f) => f.endsWith('.mjs') && lies('tests/' + f).includes('/src/')).map((f) => 'tests/' + f));
+// Braucht den Quelltext: liest src/, bündelt mit rolldown oder esbuild oder lädt eine Hilfsdatei, die das tut (auf GitHub gibt es nur den fertigen Bau).
+const tiefe = new Map();
+const brauchtQuelle = (f) => {
+  if (tiefe.has(f)) return tiefe.get(f);
+  tiefe.set(f, false);
+  const t = fs.existsSync(path.join(SPIEL, 'tests', f)) ? lies('tests/' + f) : '';
+  const ja = /\/src\/|['"]rolldown['"]|['"]esbuild['"]/.test(t) || [...t.matchAll(/(?:from|import)\s*\(?\s*['"]\.\/([\w.-]+\.mjs)['"]/g)].some((m) => brauchtQuelle(m[1]));
+  tiefe.set(f, ja); return ja;
+};
+const srcTests = new Set(fs.readdirSync(path.join(SPIEL, 'tests')).filter((f) => f.endsWith('.mjs') && brauchtQuelle(f)).map((f) => 'tests/' + f));
 const KERN = ['neu_de', 'lang_ru', 'safe', 'menue_port_de', 'menue_land_de', 'hof20_port_de', 'stadtneu_port_de', 'waren_land_de',
   'kampf_port_de', 'sichern_port_de', 'weg_port_de', 'laden_port_de', 'material_land_de', 'titel_port_de', 'sammlung_port_de'];
 const alt = fs.existsSync(MERK) ? JSON.parse(fs.readFileSync(MERK, 'utf8')) : {};

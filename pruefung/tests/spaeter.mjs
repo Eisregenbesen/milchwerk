@@ -1,4 +1,5 @@
 // Was erst später erscheint (seit 0.99.53): Knöpfe der Ziel-Tafel, Zeilen im Wachplan und bei den Investitionen. Gekauftes bleibt sichtbar.
+// Auf der Karte (seit 0.99.54): Chronik und „Schöne Stadt“ im Stadtblatt, der Reiter „Projekte“ am Auftragsbrett.
 // URL=http://127.0.0.1:5173/ [BILDER=...] node tests/spaeter.mjs [land|port|lang] [de|en|es|ru]   Ohne URL läuft das fertige Spiel aus dist-single.
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync } from 'node:fs';
@@ -140,6 +141,95 @@ try {
   const SATZ = { de: 'Ware bleibt', en: 'Goods stay', es: 'La mercancía', ru: 'Товар остаётся' }[lang];
   const tafelText = morgen.find(t => t.includes(SATZ));
   assert.ok(tafelText && /^[^\n]+\.\n[^\n]+\./.test(tafelText.slice(tafelText.indexOf(SATZ))), 'Schutz-Sätze nicht umbrochen: ' + tafelText);
+
+  // Karte: jede Lage einmal vor und einmal nach der Schwelle, mit frisch gestarteter Karte.
+  await p.evaluate(() => {
+    const sv = window.__save();
+    Object.assign(sv, { hubSeen: true, schoenSeen: true, heuteSeen: true, calm: true, taler: 5000 });
+    sv.story.handover = 99;
+    sv.story.moments.push('finale'); // das Fest zum Milchwerk ist gefeiert
+    sv.city.fest = true;
+    sv.zahl.startgeld = 1;
+    window.__town.storyOffer = null;
+    window.karte = window.__game.scene.getScene('Map');
+  });
+  const MAERKTE = ['hof', 'dorf', 'markt'];
+  const karte = async (name, lage) => {
+    await p.evaluate(({ lage, maerkte }) => {
+      const sv = window.__save(), c = sv.city;
+      // `offen` Märkte sind eröffnet, die davor geschafft.
+      c.goals = Array.from({ length: 7 }, (_, i) => i < lage.offen - 1);
+      c.shipped = maerkte.slice(0, lage.offen);
+      sv.miles = maerkte.slice(0, lage.offen - 1).map(m => m + '-sterne');
+      sv.plus.ausbau = [];
+      sv.mode = maerkte[lage.offen - 1];
+      sv.shops = {};
+      for (const m of maerkte.slice(0, lage.offen - 1)) sv.shops[m] = { ...sv, shops: undefined, city: undefined, plus: undefined };
+      Object.assign(c.built, { bauernhaus: 1, kuhweide: 1, milchwerk: lage.werk ? 1 : 0 });
+      c.lots.splice(0, 2, 'kuhweide', 'bauernhaus');
+      c.extra.glanz = c.extra.glanz.map((_, i) => (i === 0 ? lage.glanz ?? 0 : 0));
+      c.works = lage.projekt ? { pflaster: 3 } : {};
+      window.__game.scene.getScenes(true).find(s => s.scene.key !== 'Cursor').scene.start('Map', { quiet: true });
+      bild(4);
+    }, { lage, maerkte: MAERKTE });
+    await p.waitForFunction(() => { bild(6); return karte.sys.isActive() && karte.boden && karte.bereit(); }, null, { timeout: 150000, polling: 150 });
+    const r = await p.evaluate(() => {
+      bild(40);
+      // Was im Stadtblatt unten steht, von links nach rechts, und ob die Reihe das Blatt füllt.
+      const blatt = () => {
+        if (karte.festBox) karte.endFest();
+        karte.closeCard(false);
+        karte.openTown(false);
+        bild(12);
+        const reihe = karte.hubBtns.filter(b => b.kind === 'chronik' || b.kind === 'schoen' || (b.kind === 'stadt' && b.id === 'zurueck'));
+        // Quer liegt das Blatt rechts im Bild. Sein Kreuz sitzt 44 Punkte vor dem rechten Rand.
+        const links = karte.card.parts.find(o => o.list?.length > 5).x, rechts = karte.closeAt.x + 44;
+        return { reihe: reihe.map(b => b.kind), mitte: reihe.reduce((n, b) => n + b.x, 0) / reihe.length - (links + rechts) / 2 };
+      };
+      window.blatt = blatt;
+      return blatt();
+    });
+    await foto(name + '-blatt');
+    const brett = await p.evaluate(() => {
+      const tabs = tab => {
+        karte.closeCard(false);
+        karte.openHub(tab, false);
+        bild(12);
+        return karte.hubBtns.filter(b => b.kind === 'tab').map(b => b.id);
+      };
+      const alle = tabs('auftraege');
+      tabs('projekte');
+      return { alle, offen: karte.hubTab, projekte: karte.hubBtns.filter(b => b.kind === 'projekt').length };
+    });
+    await foto(name + '-brett');
+    // Jeder Knopf führt dorthin, wo er soll.
+    const ziele = await p.evaluate(() => {
+      const wege = {};
+      for (const kind of blatt().reihe) {
+        blatt();
+        const b = karte.hubBtns.find(b => b.kind === kind && (kind !== 'stadt' || b.id === 'zurueck'));
+        const sheet = karte.card.parts.find(o => o.list?.length > 5);
+        const knopf = sheet.list.find(o => o.type === 'Container' && Math.abs(o.x + sheet.x - b.x) < 1 && Math.abs(o.y + sheet.y - b.y) < 1);
+        knopf.emit('pointerdown', karte.input.activePointer);
+        bild(20);
+        wege[kind] = karte.card?.id ?? null;
+        karte.closeCard(false);
+        bild(4);
+      }
+      return wege;
+    });
+    assert.ok(Math.abs(r.mitte) < 1.5, name + ': Knopfreihe nicht mittig, ' + r.mitte);
+    return { reihe: r.reihe, tabs: brett.alle, projekte: brett.offen === 'projekte' && brett.projekte > 0, ziele };
+  };
+  const TABS = ['auftraege', 'liefern', 'wuensche', 'helfer'];
+  // Im Dorfladen: nur „Zurück“ und vier Reiter. Wer „Projekte“ trotzdem ansteuert, landet bei den Aufträgen.
+  assert.deepEqual(await karte('dorf', { offen: 2 }), { reihe: ['stadt'], tabs: TABS, projekte: false, ziele: { stadt: null } });
+  // Der Supermarkt ist offen: Chronik und Projekte.
+  assert.deepEqual(await karte('supermarkt', { offen: 3 }), { reihe: ['chronik', 'stadt'], tabs: [...TABS, 'projekte'], projekte: true, ziele: { chronik: 'chronik', stadt: null } });
+  // Mit dem Milchwerk kommt „Schöne Stadt“.
+  assert.deepEqual(await karte('milchwerk', { offen: 3, werk: true }), { reihe: ['chronik', 'schoen', 'stadt'], tabs: [...TABS, 'projekte'], projekte: true, ziele: { chronik: 'chronik', schoen: 'schoen', stadt: null } });
+  // Ein alter Stand hat dort schon etwas gekauft: Der Knopf bleibt, auch vor dem Milchwerk.
+  assert.deepEqual((await karte('gekauft', { offen: 3, glanz: 1 })).reihe, ['chronik', 'schoen', 'stadt']);
   assert.deepEqual(fehler, []);
   console.log('ALLES OK', format, lang);
 } finally {
