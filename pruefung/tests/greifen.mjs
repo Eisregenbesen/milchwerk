@@ -24,7 +24,7 @@ const check = (ok, what, info = '') => { console.log(ok ? 'ok    ' : 'FEHLER', w
 const S = `window.__game.scene.getScene('Game')`;
 const g = (code) => p.evaluate(`(() => { const s = ${S}; ${code} })()`);
 const KEY = 'milchwerk-save-v2';
-await p.goto(process.env.URL || 'http://127.0.0.1:5173/?titel&kh',{timeout:150000});
+await p.goto(process.env.URL || 'file:///home/user/milchwerk/dist-single/index.html?titel&kh', { timeout: 150000 });
 const shop = (o) => ({ day: 20, stars: 12, seen: 13, taler: 5000, upgrades: { regal: 1 }, stock: {}, eventDay: 20, eventId: '', regular: null, streak: 0, totalEarned: 0, xp: 2000, level: 6, newSorts: [], tillAt: 0, wishSeen: true, ...o });
 const M = ['tag1', 'kauf', 'helfer', 'sortierer', 'sortierer-greift', 'ordnung', 'eil', 'joghurt', 'gross', 'ereignis', 'khelfer', 'noergler', 'schnapper', 'stamm', 'pfand', 'kuehl', 'mittag', 'angebot', 'vor', 'kontrolle', 'doppel'];
 const stand = (o = {}) => ({ v: 3, mode: 'hof', shops: {}, stadt: 3000, know: 15, umgebung: 0,

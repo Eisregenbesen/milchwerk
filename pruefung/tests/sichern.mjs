@@ -183,10 +183,11 @@ await area.fill(old);
 await domBtn(await tr('Code prüfen')).click();
 await waitFor(() => p.evaluate(() => !!document.querySelector('.mw-gefunden')));
 const b1 = p.locator('.mw-sichern button[data-slot="1"]');
-await b1.click();
-await p.waitForTimeout(200);
+// Ein schneller Doppeltipp ist noch keine Antwort (`SCHNELL` in tippen.ts, 280 ms). Beide Tipps in einem Zug, sonst hinge es am Rechner, ob er schnell war.
+await b1.evaluate((el) => { el.click(); el.click(); });
+await p.waitForTimeout(500);
 check((await b1.innerText()).includes(await tr('Sicher? Spielstand {0} wird ersetzt', 1)), 'voller Spielstand: erst „Sicher?“', await b1.innerText());
-check(await p.evaluate(() => window.__save().stars) === 14, 'noch nicht ersetzt');
+check(await p.evaluate(() => window.__save().stars) === 14 && (await panelOpen()), 'noch nicht ersetzt, auch nicht mit einem schnellen Doppeltipp');
 await b1.click();
 await p.waitForTimeout(300);
 await domBtn(await tr('Fertig')).click();

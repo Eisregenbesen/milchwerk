@@ -1,12 +1,16 @@
-// Die Stadtkarte im schrägen Blick (seit 0.99.8): node tests/karte3d.mjs [port|land]
+// Die Stadtkarte im schrägen Blick (seit 0.99.8): node tests/karte3d.mjs [port|land] [canvas]
 // Prüft, was nur die gebackenen Bilder betrifft: vergessene Bilder (das Handy verliert die Grafik beim Wechsel der App), der Wechsel
 // zwischen halben und vollen Bögen, Ausbau, Tippen auf Dächer, der Blick neben einem Blatt, Verstecke und Kostüme der Feste.
+// Gezeichnet wird mit WebGL wie auf dem Handy: Ohne Grafikkarte nähme das Spiel seit 0.99.27 von selbst Canvas, und dort gibt es
+// keine Grafik, die verloren gehen könnte. Mit „canvas“ laufen alle übrigen Prüfungen auf diesem Weg.
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
-const fmt = process.argv[2] || 'port';
+import { grafikUrl } from './grafik.mjs';
+const [fmt = 'port', weg = 'webgl'] = process.argv.slice(2);
+const webgl = weg !== 'canvas';
 const vp = fmt === 'land' ? { width: 1280, height: 720 } : { width: 720, height: 1280 };
-const GAME = process.env.URL || 'file:///home/user/milchwerk/dist-single/index.html';
+const GAME = grafikUrl(process.env.URL || 'file:///home/user/milchwerk/dist-single/index.html', webgl);
 const KEY = 'milchwerk-save-v2';
-const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', ...(webgl ? ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] : ['--disable-webgl'])] });
 let bad = 0, good = 0;
 const errs = [];
 const ok = (c, m, info = '') => { if (c) good++; else { bad++; console.log('FEHLER', m, info === '' ? '' : JSON.stringify(info)); } };
@@ -39,20 +43,20 @@ async function spiel({ uhr = 0, warten = true } = {}) {
   const h = {
     p, zu: () => ctx.close(),
     g: (code) => p.evaluate(`(async () => { const game = window.__game, s = game.scene.getScene('Map'); ${code} })()`),
-    bis: (code, ms = 30000) => p.waitForFunction(`(() => { const game = window.__game, s = game?.scene?.getScene('Map'); ${code} })()`, null, { timeout: ms, polling: 50 }).then(() => true, () => false),
+    bis: (code, ms = 120000) => p.waitForFunction(`(() => { const game = window.__game, s = game?.scene?.getScene('Map'); ${code} })()`, null, { timeout: ms, polling: 50 }).then(() => true, () => false),
     /** Die Karte steht, das Startbild ist weg, alle Bilder im Blick sind geliefert. */
     steht: () => h.bis(`return s?.sys.settings.status === 5 && s.boden?.aufgebaut && s.bilder.aufgebaut && document.getElementById('start').hidden`),
     ruhe: (ms = 300) => p.waitForTimeout(ms),
     /** Das Handy vergisst alle Bilder und bekommt die Grafik nach `ms` zurück. */
     verlust: (ms = 300) => h.g(`const e = game.renderer.gl.getExtension('WEBGL_lose_context'); e.loseContext(); await new Promise((r) => setTimeout(r, ${ms})); e.restoreContext();`),
   };
-  if (warten) { ok(await h.steht(), 'Karte steht nach dem Start'); await h.g('s.closeCard(false)'); }
+  if (warten) { ok(await h.steht(), 'Karte steht nach dem Start'); ok(await h.g('return !!game.renderer.gl') === webgl, 'Gezeichnet wird mit ' + weg); await h.g('s.closeCard(false)'); }
   return h;
 }
 const haus = (id) => `const h = s.houses.find((x) => x.p.id === '${id}'), at = s.hits.find((x) => x.p === h.p).at;`;
 
 // ---------- Vergessene Bilder ----------
-{
+if (webgl) {
   const h = await spiel();
   for (const [was, code] of [['Hausblatt', `${haus('bauernhaus')} s.openHouse(h.p);`], ['Bau-Leiste', 's.closeCard(false); s.enterBuild();']]) {
     await h.g(code);
@@ -63,23 +67,29 @@ const haus = (id) => `const h = s.houses.find((x) => x.p.id === '${id}'), at = s
     ok(await h.bis(`return game.loop.frame > ${vor + 5}`, 8000), `${was} offen, Grafik verloren: Das Spiel läuft weiter`);
     ok(await h.bis(`return s.bilder.aufgebaut && s.boden.aufgebaut && [...s.bilder.vorschau.keys()].every((i) => i.texture.key !== '__DEFAULT')`), `${was}: Alle Bilder kommen zurück`);
   }
-  // Im Titelbild vergessen: Die Karte erscheint erst, wenn Boden und Häuser im Blick stehen.
-  await h.g(`game.scene.getScene('Map').scene.start('Menu')`);
-  await h.bis(`return game.scene.isActive('Menu')`);
-  await h.verlust(100);
-  await h.ruhe(500);
-  const erst = await h.g(`return await new Promise((fertig) => {
-    let zu = false;
-    const f = () => {
-      const st = document.getElementById('start');
-      if (!st.hidden && !st.classList.contains('weg')) zu = true;
-      else if (zu) { fertig({ boden: s.boden.aufgebaut, fehlt: [...s.bilder.dinge].filter((d) => d.imBlick && !d.bogen.halb.textur).length }); return; }
-      requestAnimationFrame(f);
-    };
-    game.scene.getScene('Menu').scene.start('Map');
-    f();
-    setTimeout(() => fertig(null), 40000);
-  });`);
+  // Im Titelbild vergessen: Die Karte erscheint erst, wenn Boden und Häuser im Blick stehen. Nach 25 Sekunden zeigt das Spiel sie
+  // auf jeden Fall (`nachErstemBild`). Braucht ein überlasteter Rechner so lange, sagt das nichts aus, dann folgt ein neuer Versuch.
+  let erst;
+  for (let k = 0; k < 3; k++) {
+    await h.g(`game.scene.getScene('Map').scene.start('Menu')`);
+    await h.bis(`return game.scene.isActive('Menu')`);
+    await h.verlust(100);
+    await h.ruhe(500);
+    erst = await h.g(`return await new Promise((fertig) => {
+      let zu = 0;
+      const f = () => {
+        const st = document.getElementById('start');
+        if (!st.hidden && !st.classList.contains('weg')) zu ||= performance.now();
+        else if (zu) { fertig({ boden: s.boden.aufgebaut, fehlt: [...s.bilder.dinge].filter((d) => d.imBlick && !d.bogen.halb.textur).length, ms: Math.round(performance.now() - zu) }); return; }
+        requestAnimationFrame(f);
+      };
+      game.scene.getScene('Menu').scene.start('Map');
+      f();
+      setTimeout(() => fertig(null), 120000);
+    });`);
+    if (!erst || erst.ms < 25000) break;
+    console.log('zu langsam, neuer Versuch', JSON.stringify(erst));
+  }
   ok(erst?.boden && erst.fehlt === 0, 'Erster Blick auf die Karte: Boden und Häuser stehen schon', erst);
   await h.zu();
   // Beim Laden vergessen: Der Start geht trotzdem zu Ende.

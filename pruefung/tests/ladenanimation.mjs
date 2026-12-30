@@ -1,5 +1,6 @@
 // Einzelverkauf und drei Sortierer, deterministische Schrittuhr in Chromium.
-// URL=http://127.0.0.1:5173/ [BILDER=...] node tests/ladenanimation.mjs [land|port|lang]
+// [URL=…] [BILDER=...] node tests/ladenanimation.mjs [land|port|lang]   (ohne URL die gebaute dist-single)
+// Jede verletzte Prüfung und jeder Fehler der Seite beendet den Lauf mit Fehlercode.
 import assert from 'node:assert/strict';
 import {existsSync, mkdirSync} from 'node:fs';
 import {chromium} from 'playwright-core';
@@ -23,7 +24,7 @@ const foto = async name => {
 };
 try {
   await p.routeWebSocket('**',()=>{});
-  await p.goto(process.env.URL || 'http://127.0.0.1:5173/',{timeout:150000});
+  await p.goto(process.env.URL || new URL('../dist-single/index.html', import.meta.url).href,{timeout:150000});
   await p.waitForFunction(()=>window.__game?.scene.isActive('Menu')
     && !document.getElementById('start')?.getClientRects().length,null,{timeout:150000});
   await p.evaluate(()=>{
@@ -169,7 +170,9 @@ try {
         if(JSON.stringify(stand)!==JSON.stringify(danach))throw Error('Grafikregler verändert die Schicht');
         stufen.push([k.stufe('Game'),l.fxPuff.visible,l.fxSteam.visible]);
       };
-      messung(60,24);messung(35,2);messung(36,4);messung(60,21);
+      // Der Regler wartet im Laden fünf schlechte Sekunden ab (seit 0.99.45) und lässt nach
+      // jedem Umschalten zwei aus. Eine Messung weniger ändert noch nichts.
+      messung(60,24);messung(35,4);messung(35,1);messung(36,6);messung(36,1);messung(60,9);messung(60,11);
       const alt=AudioContext.prototype.createOscillator;
       const klang=[];
       AudioContext.prototype.createOscillator=function(){
@@ -193,7 +196,8 @@ try {
       } finally { AudioContext.prototype.createOscillator=alt; }
     });
     console.log('Effekte und Ton',JSON.stringify(reihe));
-    assert.deepEqual(reihe.stufen,[[0,true,true],[1,false,true],[2,false,false],[0,true,true]]);
+    const voll=[0,true,true],halb=[1,false,true],karg=[2,false,false];
+    assert.deepEqual(reihe.stufen,[voll,voll,halb,halb,karg,karg,voll]);
     assert.equal(reihe.sortierer,3);
     assert.equal(reihe.maschinen,3);
     assert.deepEqual(reihe.korrekt,['sine','triangle','sine']);

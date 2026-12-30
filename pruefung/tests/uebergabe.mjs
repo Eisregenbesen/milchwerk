@@ -4,7 +4,8 @@
 //    Kuhweide bauen und aufstellen, Rohmilch einsammeln, ersten Auftrag liefern, Ratzenkönig, Wachhaus bauen und aufstellen,
 //    Einführung der Milchwache, Abschied. Danach steht die Kuhweide, der Auftrag ist erfüllt, die Wache ist gesehen.
 //    Fehlen unterwegs Taler, wartet Jacki, und der Wegweiser sagt, dass es im Hofladen weitergeht (der Test legt dann Taler nach).
-// 2. „Überspringen“ beendet die ganze Übergabe. Der Wegweiser spricht danach mit Jackis Stimme.
+// 2. „Überspringen“ beendet die ganze Übergabe. Danach schaut Jackis Kopf aus dem Wegweiser, und er nennt das gemeinsame Ziel mit Prozent
+//    (seit 0.99.22, vorher stand dort „Jacki meint:“). Ein Tipp öffnet die Übersicht des Ziels.
 // 3. Alte Stände: Wer schon gebaut hat, bekommt keine Übergabe, nur den Wegweiser mit Jacki. Mit `?titel` gibt es keine.
 // Mit „geschenk“ als drittem Wort wartet dabei schon ein Weihnachtsbaum aus dem Advent im Bauhof (die Übergabe kommt trotzdem).
 //   node tests/uebergabe.mjs <port|land> <de|en|es|ru> [geschenk]     Bilder nach /tmp/t (U<p|l>_<sprache>_*.png). Endet mit „ALLES OK“.
@@ -83,6 +84,19 @@ const jacki = () => p.evaluate(() => {
     chip: map ? sc.chipAt : null,
   };
 });
+/** Der Wegweiser unten links: seine beiden Zeilen, und ob Jackis Kopf links aus dem Schild schaut. */
+const wegweiser = () => p.evaluate(() => {
+  const c = window.__game.scene.getScene('Map').children.getByName('wegschild');
+  return c?.visible ? { zeilen: c.list.filter((o) => o.type === 'Text' && o.visible).map((o) => o.text), jacki: c.list.some((o) => o.who === 'jacki' && o.visible) } : null;
+});
+/** Nach dem Hofladen ist das gemeinsame Ziel der Dorfladen: „Dorfladen eröffnen · 12 %“, darunter der nächste Schritt. */
+const zielKopf = async () => ({ de: '{0} eröffnen', en: 'Open {0}', es: 'Abrir {0}', ru: 'Открыть {0}' }[L]).replace('{0}', await p.evaluate(() => window.__einrichtung.tr('Dorfladen')));
+const nenntZiel = async (w) => {
+  const [kopf, schritt] = w?.zeilen ?? [];
+  const name = await zielKopf();
+  const prozent = kopf?.startsWith(`${name} · `) ? kopf.slice(name.length + 3) : '';
+  return !!w && w.jacki && /^\d{1,2} %$/.test(prozent) && !!schritt && schritt === (await jacki()).chip?.text ? prozent : '';
+};
 const missing = () => p.evaluate(() => [...(window.__i18n?.missing || [])]);
 const base = { music: 0, sound: 0, lang: L };
 const MOMENTS = ['tag1', 'kauf', 'helfer', 'sortierer', 'sortierer-greift', 'ordnung', 'eil', 'joghurt', 'gross', 'ereignis', 'khelfer', 'noergler', 'schnapper', 'stamm', 'pfand', 'kuehl', 'mittag', 'angebot', 'vor', 'kontrolle', 'doppel'];
@@ -203,12 +217,17 @@ check(s.city.tally.orders >= 1, 'Der erste Auftrag ist erfüllt', s.city.tally);
 check(s.city.kampf.seen === true, 'Die Einführung der Milchwache kam', s.city.kampf.seen);
 check(chapterSeen, 'Davor kam der Kapitel-Moment der Wache (seit 0.59)');
 check(!overlap.length, 'Jackis Blase verdeckt nie, worauf ihr Finger zeigt', [...new Set(overlap)]);
-// Jacki spricht ab jetzt den Wegweiser.
+// Jacki schaut ab jetzt aus dem Wegweiser. Er nennt das gemeinsame Ziel, ein Tipp öffnet die Übersicht dazu.
 await waitFor(async () => !!(await jacki()).chip, 3000);
 const chip = await jacki();
-const mt = await texts('Map');
-check(!!chip.chip && mt.includes(T.jacki), 'Der Wegweiser unten links spricht mit Jackis Stimme („Jacki meint:“)', { chip: chip.chip, jacki: mt.includes(T.jacki) });
+const weg = await wegweiser();
+const prozent = await nenntZiel(weg);
+check(!!prozent, 'Der Wegweiser unten links: Jacki schaut heraus und nennt das gemeinsame Ziel mit Prozent und nächstem Schritt', { weg, chip: chip.chip });
 await shot('19_wegweiser');
+if (chip.chip) await tap(chip.chip, 700);
+const blatt = await texts('Map', 7200);
+check((await jacki()).card === 'jacki' && blatt.includes(await zielKopf()) && blatt.includes(prozent), 'Ein Tipp darauf öffnet die Übersicht des Ziels mit demselben Stand', blatt.slice(0, 12));
+await shot('19b_ziel');
 // Nichts wurde geschenkt: Die Kisten kamen von der Rampe, die Taler aus der Stadtkasse.
 check(JSON.stringify(paid) === JSON.stringify([['kuhweide', 200], ['wachhaus', 250]]) && !!chipWait, 'Bauen kostet Taler aus der Stadtkasse (200 und 250), und als sie fehlten, hat Jacki gewartet', { paid, chipWait });
 await p.reload();
@@ -222,6 +241,7 @@ await seed(v3({ stars: 21, know: 10, news: 10, seen: 10, day: 12, taler: 2000, l
 await waitFor(() => p.evaluate(() => window.__game.scene.isActive('Map') || window.__game.scene.isActive('Menu')), 20000);
 if ((await active()).includes('Menu')) await p.evaluate(() => window.__game.scene.getScene('Menu').scene.start('Map'));
 await mapReady();
+let w = null;
 j = await waitFor(async () => { const x = await jacki(); return x.key ? x : null; }, 15000) || await jacki();
 check(j.key === 'blick' && !!j.skip, 'Neuer Stand nach dem Hofladen: Die Übergabe beginnt mit „Überspringen“', j);
 if (j.skip) await tap(j.skip, 700);
@@ -231,7 +251,8 @@ check(s.story.handover === 99 && !j.key, '„Überspringen“ beendet die ganze 
 await p.waitForTimeout(1500);
 j = await jacki();
 check(!j.key, 'Danach meldet sich Jacki nicht mehr von selbst', j);
-check((await texts('Map')).includes(T.jacki), 'Der Wegweiser spricht trotzdem mit Jackis Stimme', '');
+w = await wegweiser();
+check(!!(await nenntZiel(w)), 'Jacki schaut trotzdem aus dem Wegweiser und nennt das gemeinsame Ziel', w);
 check(!(await texts('Map')).some((t) => /Willkommen in deiner Stadt|Welcome to your town|Bienvenido a tu ciudad|Добро пожаловать/.test(t)), 'Keine alte Begrüßungstafel', '');
 await shot('20_uebersprungen');
 
@@ -263,7 +284,8 @@ await p.waitForTimeout(1500);
 s = await sv();
 j = await jacki();
 check(s.story.handover === 99 && !j.key, 'Alter Stand mit gebauter Stadt: keine Übergabe', { hand: s.story.handover, key: j.key });
-check((await texts('Map')).includes(T.jacki), 'Nur der Wegweiser spricht mit Jackis Stimme', '');
+w = await wegweiser();
+check(!!(await nenntZiel(w)), 'Nur der Wegweiser ist da, mit Jackis Kopf und dem gemeinsamen Ziel', w);
 // Ein Stand aus 0.53 bis 0.55 (mit Geschichte, Übergabe 0), der schon gebaut hat: ebenfalls keine.
 await seed(v3({ stars: 25, know: 12, news: 12, seen: 12, day: 15, miles: ['hof-sterne'], sahne: 5, hubSeen: true, city: oldCity, story: story(0) }));
 await waitFor(() => p.evaluate(() => window.__game.scene.isActive('Map') || window.__game.scene.isActive('Menu')), 20000);
@@ -281,7 +303,8 @@ await mapReady();
 await p.waitForTimeout(1500);
 s = await sv();
 j = await jacki();
-check(s.story.handover === 0 && !j.key && !(await texts('Map')).includes(T.jacki), 'Mit ?titel: keine Übergabe, Wegweiser wie früher', { hand: s.story.handover, key: j.key });
+w = await wegweiser();
+check(s.story.handover === 0 && !j.key && !(await texts('Map')).includes(T.jacki) && !!w && !w.jacki && !w.zeilen[0].startsWith(await zielKopf()), 'Mit ?titel: keine Übergabe, Wegweiser wie früher (ohne Jacki, ohne gemeinsames Ziel)', { hand: s.story.handover, key: j.key, w });
 
 const miss = await missing();
 check(!miss.length, 'Keine fehlenden Übersetzungen', miss);

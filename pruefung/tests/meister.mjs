@@ -83,7 +83,19 @@ const layout = (scene, depth = 0, over = true) => p.evaluate(([sc, depth, over])
 }, [scene, depth, over]);
 /** Text auf dem Knopf zu den Meisterprüfungen im Laden (quer neben „Zur Karte“ nur „1/3“). */
 const examBtn = () => p.evaluate(() => { const c = window.__game.scene.getScene('Shop').children.list.find((o) => o.name === 'meister' && o.active); return c ? c.list.find((t) => t.type === 'Text').text : null; });
-const stopAll = () => p.evaluate(() => { for (const s of window.__game.scene.getScenes(true)) if (s.scene.key !== 'Cursor') s.scene.stop(); });
+/** Beendet alle Szenen und wartet, bis sie es sind: Phaser stoppt erst im nächsten Takt und träfe sonst noch die Szene, die gleich danach startet. */
+const stopAll = async () => {
+  await p.evaluate(() => { for (const s of window.__game.scene.getScenes(true)) if (s.scene.key !== 'Cursor') s.scene.stop(); });
+  await p.waitForFunction(() => window.__game.scene.getScenes(true).every((s) => s.scene.key === 'Cursor'), null, { timeout: 20000, polling: 50 });
+};
+/** Wartet, bis die Schilder für geschaffte Erfolge vorbei sind: Sie kommen kurz dazu, sind antippbar und gehören nicht zum Laden selbst. */
+const ohneSchilder = () => p.waitForFunction(() => !window.__feier.laeuft(window.__game.scene.getScene('Shop')), null, { timeout: 60000, polling: 200 });
+/** Dreht das Bild und wartet, bis der Spieltag im neuen Format läuft und sein Schild wieder hängt. */
+const drehen = async (vp) => {
+  await p.setViewportSize(vp);
+  await waitFor(() => p.evaluate((quer) => { const g = window.__game, s = g.scene.getScene('Game'); return g.scale.width > g.scale.height === quer && g.scene.isActive('Game') && s.running && s.children.list.some((o) => o.name === 'sondertag' && o.active); }, vp.width > vp.height), 20000);
+  await p.waitForTimeout(1200);
+};
 /** Tafel vor der Schicht wegtippen: erst alle „Weiter“, dann „Schicht starten“. */
 const startShift = async (ms = 700) => {
   const tr0 = (de) => p.evaluate((de) => window.__sichern.tr(de), de);
@@ -120,7 +132,7 @@ const startExam = async (id) => {
   const mb = await btn('Shop', esc(await mt('Meisterprüfung')));
   check(!!mb, `Knopf „Meisterprüfung“ im Laden (${id})`);
   if (mb) await tap(mb, 700);
-  const hit = await p.evaluate((id) => window.__meister.state.hits.find((h) => h.id === id), id);
+  const hit = await waitFor(() => p.evaluate((id) => window.__meister.state.hits.find((h) => h.id === id), id), 10000);
   check(!!hit, `Tafel mit Knopf für ${id}`);
   if (hit) await tap(hit, 300);
   await gameReady();
@@ -135,10 +147,11 @@ check(JSON.stringify(s.meister) === JSON.stringify({ done: {}, tries: 0, peek: 0
 await toShop();
 const label0 = await btn('Shop', `^${esc(await mt('Meisterprüfung'))}\\s+0/3$`);
 check(!!label0, 'Knopf „Meisterprüfung 0/3“ unter der Kasse');
+await ohneSchilder();
 check(!(await layout('Shop')).length, 'Laden mit Knopf: alles im Bild', await layout('Shop'));
 await shot('1_laden');
 await tap(label0, 700);
-check(await p.evaluate(() => window.__meister.state.open && window.__meister.state.hits.length === 3), 'Tafel mit drei Prüfungen offen');
+check(await waitFor(() => p.evaluate(() => window.__meister.state.open && window.__meister.state.hits.length === 3), 10000), 'Tafel mit drei Prüfungen offen');
 const tt = await texts('Shop', 5200);
 for (const k of ['Frische-Prüfung', 'Handarbeit', 'Ordnungsprüfung']) check(tt.includes(await mt(k)), `Tafel nennt ${k}`, tt);
 check(!(await layout('Shop', 5200)).length, 'Tafel: alles im Bild, keine Schrift unter einem Knopf', await layout('Shop', 5200));
@@ -162,15 +175,11 @@ check((await chip()) === (await mt('Frische-Prüfung')), 'Schild im Fenster: Fri
 check(!(await layout('Game', 0, false)).length, 'Spieltag: alles im Bild', await layout('Game', 0, false));
 await shot('4_schild');
 // Drehen: die Prüfung bleibt
-await p.setViewportSize(VR);
-await waitFor(() => p.evaluate(() => window.__game.scene.isActive('Game') && window.__game.scene.getScene('Game').running), 6000);
-await p.waitForTimeout(1200);
+await drehen(VR);
 check((await p.evaluate(`${G}.exam`)) === 'frisch' && (await chip()) === (await mt('Frische-Prüfung')), 'nach dem Drehen: Prüfung und Schild bleiben');
 check(!(await layout('Game', 0, false)).length, 'gedreht: alles im Bild', await layout('Game', 0, false));
 await shot('5_gedreht');
-await p.setViewportSize(VP);
-await waitFor(() => p.evaluate(() => window.__game.scene.isActive('Game') && window.__game.scene.getScene('Game').running), 6000);
-await p.waitForTimeout(1200);
+await drehen(VP);
 // Saure Ware: Schild wird rot, der Tag läuft weiter
 await p.evaluate(() => window.__game.scene.getScene('Game').examFail());
 await p.waitForTimeout(300);
@@ -186,6 +195,7 @@ check(bon.includes(await mt('Frische-Prüfung')) && bon.includes(await mt('Besta
 check(await p.evaluate(() => window.__meister.state.celebrated === 'bestanden'), 'Schild „Meisterprüfung bestanden!“');
 check(await p.evaluate(() => window.__game.scene.getScene('Shop').children.list.some((o) => o.name === 'meister_band')), 'das Schild ist nach der Feier zu sehen');
 check(new RegExp(`^(${esc(await mt('Meisterprüfung'))}\\s+)?1/3$`).test(await examBtn()), 'Knopf zeigt jetzt 1/3', await examBtn());
+await ohneSchilder();
 check(!(await layout('Shop')).length, 'Bon mit Prüfung: alles im Bild', await layout('Shop'));
 await shot('7_bon');
 check(await p.evaluate(() => window.__meister.sondertag.sondertag() === null), 'nach dem Prüfungstag ist wieder ein normaler Tag');

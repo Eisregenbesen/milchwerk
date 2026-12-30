@@ -53,11 +53,11 @@ const G = `window.__game.scene.getScene('Game')`;
 const probe = () => p.evaluate(`${M}.lebenProbe()`);
 const hits = () => p.evaluate(() => window.__story.notebookHits.map((h) => ({ ...h })));
 const hit = async (id) => (await hits()).find((h) => h.id === id);
-const toMap = async () => {
+const toMap = async (zu = true) => {
   await p.evaluate(() => window.__game.scene.getScenes(true).find((s) => s.scene.key !== 'Cursor').scene.start('Map'));
   await waitFor(() => p.evaluate(() => window.__game.scene.isActive('Map') && window.__game.scene.getScene('Map').sys.settings.status === 5), 15000);
   await p.waitForTimeout(900);
-  await p.evaluate(`${M}.closeCard?.(false)`);
+  if (zu) await p.evaluate(`${M}.closeCard?.(false)`);
 };
 /** Texte (fest am Bildschirm, nicht die mitwandernden der Karte), die aus dem Bild ragen. */
 const outside = (scene, minDepth = 0) => p.evaluate(([sc, md]) => {
@@ -161,7 +161,7 @@ if (L === 'de') {
 }
 await shot('1_wunsch');
 // Am Auftragsbrett: die eigene Figur
-await p.evaluate(`(() => { const m = ${M}; m.leben.sayBox.until = 0; m.openHub('wuensche', false); })()`);
+await p.evaluate(`(() => { const m = ${M}; if (m.leben.sayBox) m.leben.sayBox.until = 0; m.openHub('wuensche', false); })()`);
 await p.waitForTimeout(500);
 const rows = await p.evaluate(`${M}.children.list.flatMap((o) => o.list ? o.list : [o]).flatMap((o) => o.list ? o.list : [o]).filter((o) => o.type === 'Image' && /^(kunde|ped|gast)\\d+_/.test(o.frame.name)).map((o) => o.frame.name.split('_')[0])`);
 check(named.every((k) => rows.includes(`kunde${k.face}`)), 'Auftragsbrett „Wünsche“: Wünsche mit Namen zeigen die eigene Figur', rows);
@@ -185,7 +185,9 @@ if (one !== undefined) {
 // ---------- 2. Tiere ziehen ein ----------
 let f = await place('gartenzaun');
 check(!!f, 'Gartenzaun aufgestellt', f);
-await waitFor(async () => (await probe()).news);
+// Seit 0.99.43 kommt die Ansage erst, wenn die Karte Ruhe hat: nach den Schildern für Erfolge (bis zu drei, und jedes wartet neun Sekunden
+// auf das Schild „wartet auf einen Platz“ an derselben Stelle).
+await waitFor(async () => (await probe()).news, 75000);
 let lb = await leben();
 check(lb.da.igel === 1, 'der Igel zieht ein', lb.da);
 pr = await probe();
@@ -245,6 +247,8 @@ await shot('6_bienen');
 const mem = await p.evaluate(() => { let sum = 0; const list = window.__game.textures.list; for (const k in list) { if (!/^(tier_|sill_|tierbuch_|town_kunde)/.test(k)) continue; const src = list[k].source[0]; if (src && src.width) sum += src.width * src.height * 4; } return +(sum / 1048576).toFixed(2); });
 check(mem < 3, `Bildspeicher für Tiere und Kundschaft: ${mem} MB`, mem);
 // Blasen und Ansagen (Tiefe ab 55) passen ins Bild; Schilder der Karte wandern mit ihr und dürfen am Rand stehen.
+// Die Blase des Igels ist oben schon geprüft. Sie hängt an ihm und ist mit ihm aus dem Bild geschwenkt: erst weiter, wenn er ausgeredet hat.
+await waitFor(async () => !(await probe()).say, 20000);
 check(!(await outside('Map', 55)).length, 'auf der Karte: Blasen passen ins Bild', await outside('Map', 55));
 
 // ---------- 3. Tierbuch ----------
@@ -359,12 +363,14 @@ delete old.leben;
 old.mode = 'markt';
 old.post = { got: [], tag: -1, sill: [], seen: 0, picked: false };
 await seed(old);
-await toMap();
+// Jacki kommt gleich nach dem Öffnen: Ihre Blase gilt als offenes Blatt, hier darf also niemand das Blatt schließen.
+await toMap(false);
 // Wartet Post, meldet sich Jacki zuerst; die Ansage der Tiere wartet, bis die Blase weg ist („Später“).
 const mail = await waitFor(() => p.evaluate(() => { const bb = window.__story.bubbles()[0]; return bb ? bb.buttonAt(1) : null; }), 10000);
 check(!!mail, 'wartet Post, meldet Jacki sie zuerst (die Ansage der Tiere wartet)', mail);
+check((await probe()).news === null, 'solange sie fragt, kommt keine Ansage der Tiere', (await probe()).news);
 if (mail) await tap(mail, 600);
-await waitFor(async () => (await probe()).news, 12000);
+await waitFor(async () => (await probe()).news, 75000);
 lb = await leben();
 check(lb.da.igel && lb.da.hund && lb.da.eule && lb.da.bienen && lb.da.fuchs && Object.keys(lb.da).length === 5, 'alter Stand: die fünf Tiere, deren Deko steht, ziehen gleich ein', lb.da);
 pr = await probe();

@@ -184,9 +184,10 @@ await run('voll', async () => {
   await seed(town({ city: city({ stock: { rohmilch: 30 } }) }));
   await g(`const c = window.__city; const src = c.src; window.__save().stadt = 1e6; const u = s.houses.find((h) => h.p.id === 'kuhweide').p; c.upgradeUnit(src, u.uid); s.layoutChanged();`);
   await p.evaluate((ms) => { window.__plus += ms; }, 6 * HOUR);
-  const got = await until(`const t = s.tags.find((x) => x.kind === 'ware' && x.id === 'kuhweide'); const m = window.__save().city.made.kuhweide; return t && m > 28 ? { made: m, level: s.houses.find((h) => h.p.id === 'kuhweide').p.level, blase: +t.box.list[0].scale.toFixed(2), hub: s.bobs.find((b) => b.o === t.box.list[0])?.dy } : null;`);
+  const got = await until(`const t = s.tags.find((x) => x.kind === 'ware' && x.id === 'kuhweide'); const m = window.__save().city.made.kuhweide; return t && m > 28 ? { made: m, level: s.houses.find((h) => h.p.id === 'kuhweide').p.level, bild: t.box.list[0].texture.key, blase: +(t.box.list[0].displayWidth / 84).toFixed(2), hub: s.bobs.find((b) => b.o === t.box.list[0])?.dy } : null;`);
   check(got?.level === 2 && Math.abs(got.made - 28.8) < 1e-6, 'Kuhweide auf Stufe 2: Der Speicher ist voll mit 28,8', got);
-  check(got?.blase === 0.98 && got?.hub === 8, 'Ihre Blase ist die große, schnelle', got);
+  // Die Marke ist 84 Punkte breit gemalt (`art/sammelMarke.ts`), je nach Grafikweg feiner gebacken: Es zählt die Größe auf dem Bild.
+  check(got?.blase === 0.98 && got?.hub === 8 && got.bild.startsWith('stadt_marke_voll_'), 'Ihre Blase ist die große, schnelle für den vollen Speicher', got);
 });
 
 await run('wunsch', async () => {

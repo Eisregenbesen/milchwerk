@@ -134,12 +134,16 @@ const balken = (rest) => p.evaluate((rest) => {
   s.deliveryIn = war;
   return breit;
 }, rest);
-/** Lieferverzug: Der Balken wächst vom ersten Augenblick an gleichmäßig, bis der Wagen nach 15 Sekunden da ist, auch nach dem Drehen. */
+/**
+ * Lieferverzug: Der Balken wächst vom ersten Augenblick an gleichmäßig, bis der Wagen nach 15 Sekunden da ist, auch nach dem Drehen.
+ * Er rückt in halben Punkten, damit er nicht für unsichtbare Änderungen neu gemalt wird (wie die Geduldsbalken): Von der geraden Linie zwischen
+ * leer und voll weicht er deshalb nie mehr als einen viertel Punkt ab.
+ */
 const balkenLaeuft = async () => {
   const weg = [];
   for (const rest of [15, 12, 9, 6, 3, 0]) weg.push(await balken(rest));
-  const schritt = weg.slice(1).map((x, i) => x - weg[i]);
-  check(schritt.every((x) => x > 20 && Math.abs(x - schritt[0]) < 0.5), 'Lieferverzug: Der Lieferbalken läuft gleichmäßig über alle 15 Sekunden', weg);
+  const [leer, ganz] = [weg[0], weg[5]];
+  check(ganz - leer > 100 && weg.every((x, i) => x !== null && Math.abs(x - (leer + ((ganz - leer) * i) / 5)) <= 0.251), 'Lieferverzug: Der Lieferbalken läuft gleichmäßig über alle 15 Sekunden', weg);
   await p.evaluate(() => { window.__game.scene.getScene('Game').deliveryIn = 7; });
   await drehen(true);
   const da = await waitFor(async () => { const x = await G(); return x.event ? x : null; }, 6000) ?? await G();

@@ -190,14 +190,19 @@ const kaufOrt = await G(() => ({ ...window.__game.scene.getScene('Shop').spots.k
 await statsNeu(); await wait(`${S}.scene.isActive() && ${S}.feier?.laeuft`);
 await wait(`${S}.feier.decke?.listenerCount('pointerdown') > 0`, null, 5000);
 check(await G(() => window.__frueh === 0), 'ein Tipp im ersten Moment überspringt die Feier nicht');
+// Ein Stand von vor 0.99.25 hat seine Küchengeräte schon als Ausbau (Gutschrift beim Laden): Verglichen wird mit dem Stand vor dem Tipp.
+const ausbauten = () => G(() => ({ ...window.__save().upgrades }));
 const talerVor = await G(() => window.__save().taler);
+const ausbauVor = await ausbauten();
 await tap(kaufOrt.x, kaufOrt.y); await p.waitForTimeout(120);
 const nach = await st();
 check(!nach.laeuft && nach.sterne.every(Boolean) && nach.kasse === nach.taler && nach.verdienst === nach.netto, 'ein Tipp springt ans Ende', nach);
-check(nach.taler === talerVor && (await G(() => Object.keys(window.__save().upgrades).length)) === 0, 'der Tipp hat nichts gekauft');
+check(nach.taler === talerVor && JSON.stringify(await ausbauten()) === JSON.stringify(ausbauVor), 'der Tipp hat nichts gekauft', { taler: [talerVor, nach.taler], vor: ausbauVor, nach: await ausbauten() });
 check(await G(`${S}.feier.sterne.every((x) => Math.abs(x.bild.scale - x.k) < 0.001 && Math.abs(x.bild.angle - x.winkel) < 0.1 && x.bild.alpha === 1)`), 'die Sterne sitzen richtig');
 await tap(kaufOrt.x, kaufOrt.y); await p.waitForTimeout(700);
-check((await G(() => Object.keys(window.__save().upgrades).length)) === 1, 'danach kauft der Tipp', await G(() => window.__save().upgrades));
+const ausbauNach = await ausbauten();
+const neuDa = [...new Set([...Object.keys(ausbauVor), ...Object.keys(ausbauNach)])].map((id) => [id, (ausbauNach[id] ?? 0) - (ausbauVor[id] ?? 0)]).filter(([, n]) => n);
+check(neuDa.length === 1 && neuDa[0][1] === 1 && (await G(() => window.__save().taler)) < talerVor, 'danach kauft der Tipp genau eine Stufe', { neuDa, vor: ausbauVor, nach: ausbauNach });
 check(!(await st()).laeuft && (await st()).kasse === (await st()).taler, 'nach dem Kauf keine zweite Feier');
 if (fmt !== 'lang') {
   await statsNeu(); await wait(`${S}.scene.isActive() && ${S}.feier?.laeuft`); await p.waitForTimeout(400);
@@ -285,8 +290,14 @@ const missing = await G(() => [...window.__i18n.missing]);
 await seed({ ...base, story: undefined }, URL0 + '?titel');
 await go('Game'); await p.waitForTimeout(1200);
 await G(() => { const g = window.__game.scene.getScene('Game'); g.children.list.filter((o) => o.type === 'Container' && o.depth === 4002 && o.input).forEach((o) => o.emit('pointerdown')); }); await p.waitForTimeout(700);
-await G(() => { const g = window.__game.scene.getScene('Game'); g.running = true; g.stats.served = 5; g.endDay(); });
-check(await wait(() => window.__game.scene.isActive('Shop'), null, 700), '`?titel`: der Tag endet sofort');
+// Gezählt werden Bilder statt Millisekunden: Ohne das Schild „Feierabend!“ ist die Schicht gleich im nächsten Bild vorbei, auch auf langsamen Rechnern.
+const bilder = await G(() => new Promise((fertig) => {
+  const g = window.__game.scene.getScene('Game'); let ab = 0;
+  g.events.once('shutdown', () => fertig(g.game.loop.frame - ab));
+  setTimeout(() => fertig(-1), 10000);
+  g.running = true; g.stats.served = 5; ab = g.game.loop.frame; g.endDay();
+}));
+check(bilder >= 0 && bilder <= 2 && await wait(() => window.__game.scene.isActive('Shop'), null, 10000), '`?titel`: der Tag endet sofort', { bilder });
 await p.waitForTimeout(500);
 check(!(await G(`${S}.feier`)) && (await rufe()).length === 0 && (await texte('Shop')).some((t) => t.t === '14' || t.t === '5'), '`?titel`: alter Kassenbon, keine Rufe', await rufe());
 

@@ -22,16 +22,20 @@ p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
 // Der Titel ist nur zu sehen, während die Karte sich aufbaut.
 await p.addInitScript(() => {
   window.__seen = []; window.__splash = null;
+  const merke = (k) => {
+    if (k !== 'Cursor' && window.__seen[window.__seen.length - 1] !== k) window.__seen.push(k);
+    // Seit 0.98 steht der Titel im Startbild der Seite (`#start`), nicht mehr in der Boot-Szene.
+    const bild = document.getElementById('start');
+    if (k === 'Boot' && bild && !bild.hidden && !bild.classList.contains('weg')) window.__splash = [bild.getAttribute('aria-label')];
+  };
+  let hoert = null;
   setInterval(() => {
     const g = window.__game;
     if (!g || !g.scene) return;
-    for (const s of g.scene.getScenes(true)) {
-      const k = s.scene.key;
-      if (k !== 'Cursor' && window.__seen[window.__seen.length - 1] !== k) window.__seen.push(k);
-      // Seit 0.98 steht der Titel im Startbild der Seite (`#start`), nicht mehr in der Boot-Szene.
-      const bild = document.getElementById('start');
-      if (k === 'Boot' && bild && !bild.hidden && !bild.classList.contains('weg')) window.__splash = [bild.getAttribute('aria-label')];
-    }
+    for (const s of g.scene.getScenes(true)) merke(s.scene.key);
+    // Beim Malen in Stücken (`inStuecken()`) kommt oft kein Zeitgeber dran, und ein Neustart dauert nur noch einen Wimpernschlag:
+    // Deshalb meldet auch jede Szene selbst, dass sie läuft. Sonst fehlte „Boot“ nach dem Sprachwechsel je nach Rechner.
+    if (hoert !== g && g.scene.scenes.length > 3) { hoert = g; for (const s of g.scene.scenes) s.sys.events.on('create', () => merke(s.scene.key)); }
   }, 15);
 });
 await p.goto(URL0);
@@ -49,6 +53,8 @@ const v3 = (o) => ({ v: 3, mode: 'hof', shops: {}, stadt: 0, know: 15, news: 15,
 const active = () => p.evaluate(() => window.__game.scene.getScenes(true).map(s => s.scene.key).filter(k => k !== 'Cursor').join(','));
 const seen = () => p.evaluate(() => (window.__seen || []).join(','));
 const forget = () => p.evaluate(() => { window.__seen = []; window.__splash = null; });
+// Die Sprache gilt schon mit dem Tipp, da läuft noch die alte Karte: fertig ist es erst, wenn danach eine neue da ist.
+const neuInSprache = (l) => p.waitForFunction((l) => window.__save().lang === l && window.__game.scene.isActive('Map') && window.__game.scene.getScene('Map').sys.settings.status === 5 && /Boot,Map$/.test(window.__seen.join()), l, { timeout: 30000 }).catch(() => console.log('SPRACHE NOT FOUND'));
 // Der Tag beginnt mit Ansagen: Erst wenn sie weggetippt sind, läuft die Schicht.
 const beginDay = async () => {
   for (let k = 0; k < 8; k++) { const st = await p.evaluate(() => { const s = window.__game.scene.getScene('Game'); const c = s.children.list.find(o => o.type === 'Container' && o.depth === 4002 && o.input); return c ? { x: c.x, y: c.y } : null; }); if (!st) break; await tap(st); }
@@ -191,14 +197,15 @@ check(['Deutsch', 'English', 'Español', 'Русский'].every(n => sb.some(x 
 await shot('5_einstellungen');
 await forget();
 await press('Map', `^${T.other[0]}$`, 5000);
-await p.waitForFunction((l) => window.__save().lang === l && window.__game.scene.isActive('Map') && window.__game.scene.getScene('Map').sys.settings.status === 5, T.other[1], { timeout: 30000 }).catch(() => console.log('SPRACHE NOT FOUND'));
+await neuInSprache(T.other[1]);
 await p.waitForTimeout(600);
 check((await active()) === 'Map' && (await seen()).includes('Boot') && !(await seen()).includes('Menu') && !!(await p.evaluate(() => window.__splash)), 'nach dem Sprachwechsel steht man wieder auf der Karte, dazwischen der Titel', `${await active()} | ${await seen()}`);
 // zurück in die Sprache des Tests
 await p.evaluate(`${M}.openMenu(false)`); await p.waitForTimeout(300);
 await tap(await hub('menu', 'settings'));
+await forget();
 await press('Map', `^${{ de: 'Deutsch', en: 'English', es: 'Español', ru: 'Русский' }[L]}$`, 5000);
-await p.waitForFunction((l) => window.__save().lang === l && window.__game.scene.isActive('Map') && window.__game.scene.getScene('Map').sys.settings.status === 5, L, { timeout: 30000 }).catch(() => console.log('SPRACHE NOT FOUND'));
+await neuInSprache(L);
 await p.waitForTimeout(600);
 // Sahne-Laden und zurück
 await p.evaluate(`${M}.openMenu(false)`); await p.waitForTimeout(300);
