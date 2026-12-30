@@ -262,8 +262,8 @@ check(await warte(`return !f.dank.laeuft && !m.children.getByName('dank')`), 'Da
 // Hängt gerade eine Nachricht aus der Stadt im Bild (`lebenNews`, seit dem Leben in den Vierteln öfter), wartet alles andere, auch der nächste Dank.
 // Gekauft wird deshalb erst, wenn die Karte Ruhe hat. Dann ist der Kauf bald erledigt, ohne dass jemand herauskommt.
 await ruhe(30000);
-await lies(`window.__erster = f.dank; window.__seit = Date.now(); f.h.src().addTaler(-10)`);
-check(await lies(`return !!f.test.dank.wartet`), 'Der nächste Kauf ist vorgemerkt');
+// Im selben Aufruf nachsehen: Die Karte räumt die Vormerkung bald weg.
+check(await lies(`window.__erster = f.dank; window.__seit = Date.now(); f.h.src().addTaler(-10); return !!f.test.dank.wartet`), 'Der nächste Kauf ist vorgemerkt');
 const zweites = await warte(`return !f.test.dank.wartet || f.dank !== window.__erster`, 20000);
 const danach = await lies(`return { neu: f.dank !== window.__erster, laeuft: f.dank.laeuft, wartet: f.test.dank.wartet, nachKauf: Date.now() - window.__seit, nachDank: Date.now() - f.test.dank.zuletzt }`);
 check(zweites && !danach.neu && !danach.laeuft && !danach.wartet, 'In derselben Minute kommt kein zweites', danach);

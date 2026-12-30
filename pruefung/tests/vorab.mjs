@@ -11,9 +11,11 @@
 // Endet mit „ALLES OK“.
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
 import { readFileSync } from 'fs';
+import { grafikUrl } from './grafik.mjs';
 const [fmt = 'port'] = process.argv.slice(2);
 const [VW, VH] = fmt === 'port' ? [412, 892] : [892, 412];
-const URL0 = process.env.URL || 'file:///home/user/milchwerk/dist-single/index.html';
+// Mit WebGL wie auf dem Handy: Ohne echte Grafikkarte zeichnet das Spiel seit 0.99.27 mit Canvas, dort gibt es keinen Schärferegler.
+const adresse = (frage = '') => grafikUrl((process.env.URL || 'file:///home/user/milchwerk/dist-single/index.html') + frage);
 const UA = 'Mozilla/5.0 (Linux; Android 16; SM-A546B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36';
 const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
 const fails = [];
@@ -41,7 +43,7 @@ const auf = async (o = {}) => {
 const { ctx, p } = await auf();
 const status = (key) => p.waitForFunction((k) => { const s = window.__game?.scene?.getScene(k); return s?.sys.settings.status === 5 && window.__game.scene.isActive(k) && !document.getElementById('fahrt'); }, key, { timeout: 90000 });
 const karte = async (frage = '') => {
-  await p.goto(URL0 + frage); await status('Map');
+  await p.goto(adresse(frage)); await status('Map');
   await p.evaluate(() => { const m = window.__game.scene.getScene('Map'); if (m.festBox) m.endFest(); m.closeCard?.(false); });
 };
 /** Alles Geplante ist fertig (und es wurde etwas geplant). */
@@ -190,7 +192,7 @@ await ctx.close();
 if (fmt === 'port') {
   // Ein breites Handy mit den Leisten des Browsers: Der Laden ist 1280 Punkte hoch, der Spieltag 1340.
   const o = await auf({ viewport: { width: 390, height: 664 }, deviceScaleFactor: 3 });
-  await o.p.goto(URL0);
+  await o.p.goto(adresse());
   const st = (k) => o.p.waitForFunction((k) => window.__game?.scene?.isActive(k) && !document.getElementById('fahrt'), k, { timeout: 90000 });
   await st('Map');
   await o.p.evaluate(() => window.__game.scene.getScene('Map').scene.start('Shop', { visit: true })); await st('Shop');
@@ -207,7 +209,7 @@ if (fmt === 'port') {
   const miss = async (scale) => {
     const o = await auf({ viewport: { width: 895, height: 1629 }, deviceScaleFactor: 2.86 });
     await o.p.addInitScript((k) => { if (k) Object.defineProperty(VisualViewport.prototype, 'scale', { get: () => window.__zoom ?? k, configurable: true }); }, scale);
-    await o.p.goto(URL0 + '?titel');
+    await o.p.goto(adresse('?titel'));
     await o.p.waitForFunction(() => window.__game?.scene?.isActive('Menu') && window.__hidpi, null, { timeout: 90000 });
     await o.p.waitForTimeout(400);
     const f = await o.p.evaluate(() => window.__hidpi.factor());
