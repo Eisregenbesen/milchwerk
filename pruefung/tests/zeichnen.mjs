@@ -10,7 +10,7 @@ import { grafikUrl } from './grafik.mjs';
 import { chromium } from 'playwright-core';
 import { existsSync } from 'node:fs';
 const handy = (process.argv[2] ?? 'handy') === 'handy';
-const b = await chromium.launch({ executablePath: process.env.CHROME || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : '/usr/bin/google-chrome'), args: [ '--enable-unsafe-swiftshader'] });
+const b = await chromium.launch({ executablePath: process.env.CHROME || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : '/usr/bin/google-chrome'), args: ['--no-sandbox', '--enable-unsafe-swiftshader'] });
 const UA = 'Mozilla/5.0 (Linux; Android 16; SM-A546B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36';
 const ctx = await b.newContext({ viewport: { width: 360, height: 780 }, deviceScaleFactor: 2, ...(handy ? { userAgent: UA, hasTouch: true, isMobile: true } : {}) });
 const p = await ctx.newPage();
@@ -18,7 +18,7 @@ const fails = [];
 const check = (ok, what, info = '') => { console.log(ok ? 'ok    ' : 'FEHLER', what, typeof info === 'string' ? info : JSON.stringify(info)); if (!ok) fails.push(what); };
 const errs = []; p.on('pageerror', (e) => { errs.push(String(e)); console.log('PAGEERROR', (e.stack || '').slice(0, 500)); });
 await (await ctx.newCDPSession(p)).send('Emulation.setFocusEmulationEnabled', { enabled: true });
-await p.goto(grafikUrl(process.env.URL || 'http://127.0.0.1:5173/'));
+await p.goto(grafikUrl(process.env.URL || 'file:///home/user/milchwerk/dist-single/index.html'));
 await p.waitForFunction(() => window.__game?.scene?.getScenes(true).some((s) => s.scene.key !== 'Cursor' && s.sys.settings.status === 5) && window.__takt, null, { timeout: 180000 });
 await p.waitForTimeout(2000);
 

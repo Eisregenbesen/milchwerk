@@ -36,6 +36,7 @@ const T = {
   kasse: { de: '^Stadtkasse$', en: '^Town funds$', es: '^Caja de la ciudad$', ru: 'касса' }[L],
   shift: { de: '^Schicht starten$', en: '^Start shift$', es: '^Empezar turno$', ru: '^Начать смену$' }[L],
   weiter: { de: '^Weiter$', en: '^Continue$', es: '^Continuar$', ru: '^Дальше$' }[L],
+  gabe: { de: 'Zum ersten Bon schenke ich dir ein Ladenschild!', en: 'Your first receipt! Pick a shop sign, my treat.', es: '¡Por tu primer recibo te regalo un letrero!', ru: 'В честь первого чека я дарю тебе вывеску!' }[L],
   next: { de: '^Nächster Tag$', en: '^Next day$', es: '^Día siguiente$', ru: '^Следующий день$' }[L],
 };
 const shot = (n) => p.screenshot({ path: `/tmp/t/${tag}_${n}.png` });
@@ -213,6 +214,11 @@ if (teil.includes('b')) {
   c = await coach();
   check(!c.id && !c.blasen && !(await sv()).story.moments.includes('sortierer'), 'Danach ist sie still, obwohl die Kasse für einen Sortierer reicht', { c, taler: (await sv()).taler });
   await tap(await btn('Shop', T.next), 600);
+  // Seit 0.99.35 schenkt Oma Hanne nach dem allerersten Abend ein Schild für den Laden. „Später“ führt trotzdem in den nächsten Tag.
+  const gabe = await waitFor(() => p.evaluate(() => { const o = window.__game.scene.getScene('Shop').children.getByName('stil-zurueck'); return o ? { x: o.x, y: o.y } : null; }));
+  check(!!gabe && (await texts('Shop', 5000)).includes(T.gabe), 'Nach dem ersten Abend schenkt Oma Hanne ein Schild für den Laden', gabe);
+  await shot('6b_schild');
+  await tap(gabe, 600);
   await waitFor(() => p.evaluate(() => window.__game.scene.isActive('Game') && !!window.__game.scene.getScene('Game').startOpen), 20000);
   await p.waitForTimeout(500);
   await los();

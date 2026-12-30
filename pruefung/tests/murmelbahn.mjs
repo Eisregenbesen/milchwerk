@@ -1,5 +1,5 @@
 // Schöne Fassade und Milchmurmelbahn im Laden (seit 0.99.13): kaufen, ansehen, spielen, merken.
-// 1. Reiter „Extras“: drei Sachen oben. Die Fassade ist zu, solange etwas im Markt fehlt, danach vier Stufen, eine nach der anderen. Geld geht genau einmal ab,
+// 1. Reiter „Extras“: drei Sachen oben. Die Fassade ist zu, solange etwas im Markt fehlt (auch ein Gerät der Küche), danach vier Stufen, eine nach der anderen. Geld geht genau einmal ab,
 //    sonst ändert sich im Spielstand nichts (kein Kauf bringt mehr Einnahmen). Das Haus im Überblick zeigt jede Stufe.
 // 2. Murmelbahn: drei Stufen, „Spielen“ steht ab der ersten da. Die Murmel rollt nach der Uhr und kommt an, höchstens sechs zugleich, jede Schiene klingt anders,
 //    ab Stufe 2 Wippe und Glocken, in Stufe 3 drei auf einmal und das Rad. Drehen mitten im Lauf, Schließen (nichts bleibt liegen), Neuöffnen, „Weniger Bewegung“.
@@ -76,14 +76,17 @@ const bild = (ab = 0) => p.evaluate((ab) => {
 }, ab);
 const passt = async (was, ab = 0) => { const v = await bild(ab); check(!v.stoss.length && !v.raus.length && !v.klein.length, `${was}: alles lesbar, nichts stößt an`, { stoss: v.stoss, raus: v.raus, klein: v.klein }); return v; };
 const am = (v, k) => v.spots[k] && v.knoepfe.find((q) => Math.abs(q.x - v.spots[k].x) < 3 && Math.abs(q.y - v.spots[k].y) < 3);
+/** Die drei Geräte der Küche je Markt. Seit 0.99.25 gehören sie zu „alles gekauft“. */
+const KUECHE = { hof: ['joghurt', 'butter', 'kaese'], dorf: ['sahne', 'kuchen', 'quark'] };
 /** Alles in diesem Markt gekauft. */
-const VOLL = await p.evaluate(() => {
-  const c = window.__costs; const up = {};
+const voll = (id) => p.evaluate((kueche) => {
+  const c = window.__costs; const up = Object.fromEntries(kueche.map((g) => [`m_${g}`, 1]));
   for (const u of c.UPGRADES) up[u.id] = u.max;
   for (const g of c.GROUPS) { up[`s_${g.id}`] = 1; for (const q of c.SORTER_PARTS) if (!q.only || q.only === g.id) up[`s_${g.id}_${q.id}`] = q.max; }
   for (const h of c.HELPERS) up[`h_${h.id}`] = h.max;
   return { ...up, h_leitung: 1 };
-});
+}, KUECHE[id]);
+const VOLL = { hof: await voll('hof'), dorf: await voll('dorf') };
 /** Welche Stellen im Spielstand anders sind. Uhrzeiten zählen nicht. */
 const anders = (a, b2, wo = '') => [...new Set([...Object.keys(a ?? {}), ...Object.keys(b2 ?? {})])].flatMap((k) => {
   const [x, y] = [a?.[k], b2?.[k]];
@@ -128,9 +131,16 @@ await auf('kauf');
 check((await sv()).taler === vorher.taler, 'Ein Tipp kauft nichts');
 await shot('1_gesperrt');
 
+// Auch die Küche zählt: Fehlt nur noch ein Gerät, bleibt die Fassade zu. (`geraetekauf`: Das Spiel schreibt es sonst einem alten Stand gut.)
+await hinein(stand({ mode: 'dorf', taler: 9000000, geraetekauf: true, upgrades: { ...VOLL.dorf, [`m_${KUECHE.dorf[2]}`]: 0 } }));
+await auf('tab:extras');
+await auf('e:fassade');
+v = await passt('Fassade ohne das letzte Küchengerät');
+check(v.wahl === 'f:0' && !am(v, 'kauf').an && v.texte.some((t) => t.startsWith(TXT.zuerst)), 'Es fehlt nur noch ein Gerät der Küche: Die Fassade ist noch zu', am(v, 'kauf'));
+
 // ---------- 2. Fassade kaufen ----------
 console.log('== Fassade kaufen ==');
-await hinein(stand({ mode: 'dorf', taler: 9000000, upgrades: VOLL }));
+await hinein(stand({ mode: 'dorf', taler: 9000000, upgrades: VOLL.dorf }));
 await auf('tab:extras');
 await auf('e:fassade');
 for (let n = 0; n < 4; n++) {
@@ -263,7 +273,7 @@ check(!(await M()).da && !(await M()).offen, 'Verlässt man den Laden, ist auch 
 console.log('== Wunschzettel ==');
 const G = (code) => p.evaluate((code) => new Function('s', code)(window.__game.scene.getScene('Game')), code);
 for (const [key, ding, extra, preis] of [['m:1', 'murmel', { murmel: { dorf: 1 } }, 32000], ['f:1', 'fassade', { fassade: { dorf: 1 } }, 50000]]) {
-  await hinein(stand({ mode: 'dorf', taler: preis - 200, upgrades: VOLL, extra }));
+  await hinein(stand({ mode: 'dorf', taler: preis - 200, upgrades: VOLL.dorf, extra }));
   await auf('tab:extras');
   await auf(`e:${ding}`);
   v = await passt(`${key} zu teuer`);
@@ -313,7 +323,7 @@ console.log('== Alter Stand ==');
   v = await passt('Alter Spielstand');
   check(v.wahl === 'm:0' && !v.spots.spielen && am(v, 'kauf')?.an, 'Ein alter Spielstand beginnt ohne alles und kann kaufen', v.wahl);
 }
-await hinein(stand({ mode: 'hof', taler: 9000, upgrades: VOLL, extra: { murmel: { hof: 3 }, fassade: { hof: 4 } } }), '?look=alt');
+await hinein(stand({ mode: 'hof', taler: 9000, upgrades: VOLL.hof, extra: { murmel: { hof: 3 }, fassade: { hof: 4 } } }), '?look=alt');
 await auf('tab:extras');
 await auf('e:murmel');
 check(await spielen(), 'Alter Look: Die Tafel geht auf');

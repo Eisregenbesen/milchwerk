@@ -1,13 +1,16 @@
-// Mehr Musik (Idee 4): gemütliche Lieder als Voreinstellung, Techno wählbar, kurze Melodien, sanfte Übergänge.
+// Musik (seit 0.99.53 fertige Aufnahmen aus Suno): gemütlich als Voreinstellung, Techno wählbar, kurze Melodien, sanfte Übergänge.
 // node tests/musik.mjs <port|land> <de|en|es|ru>     Bilder nach /tmp/t (Mu<p|l>_<sprache>_*.png). Endet mit „ALLES OK“.
-// 1. Alter Spielstand ohne Musik-Art: gemütlich. Welches Lied wo: Karte, Laden und Spieltag eines Markts, Milchwache,
-//    zurück zur Karte, Titelbild. Drehen mitten im Spieltag wechselt das Lied nicht.
+// 1. Alter Spielstand ohne Musik-Art: gemütlich. Karte und Titelbild, Läden und Milchwache haben ihr eigenes Lied. Innerhalb eines Orts
+//    (Laden, Spieltag, Drehen) läuft es einfach weiter, beim Zurückkommen geht es dort weiter, wo es war. Im Laden wechseln sich zwei
+//    Lieder ab: Ist eins zu Ende, kommt das andere. Geladen wird jedes erst, wenn es spielen soll. Lässt sich eins nicht laden,
+//    spielt ein anderes derselben Art. Neue Ware im Laden hat ihren eigenen Klang.
 // 2. Einstellungen (Karte und Pause): das Feld unter „Musik“ zeigt die Art, ein Tipp wechselt (gespeichert, für alle
-//    Spielstände), alle Texte bleiben in der Tafel. Die Karte spielt ihr eigenes Techno-Set.
+//    Spielstände), alle Texte bleiben in der Tafel. Zurückgewechselt geht jedes Stück dort weiter, wo es war.
 // 3. Kurze Melodien an den richtigen Stellen: drei Sterne (nicht bei zwei), Viertelfest, Finale.
-// 4. Nur mit Sprache de (der Klang hängt nicht an der Sprache): jedes Lied offline gerechnet: nicht stumm, kein Übersteuern,
-//    so laut wie Techno, nicht mehr Klangquellen als Techno; Übergang zwischen zwei Liedern ohne Loch und ohne Knall;
-//    kurze Melodie über einem Lied ohne Übersteuern.
+// 4. Nur mit Sprache de (der Klang hängt nicht an der Sprache), offline gerechnet: alle Lieder ganz und über die Schleife hinaus: nicht
+//    stumm, kein Übersteuern, gleich laut, kaum Rechenarbeit; Wechsel zwischen zweien ohne Loch und ohne Knall; kurze Melodie
+//    darüber ohne Übersteuern.
+// Nähte, Aussetzer und das Abspielen selbst prüft `aufnahme.mjs`.
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
 const [fmt = 'port', L = 'de'] = process.argv.slice(2);
 const VW = fmt === 'port' ? 720 : 1280, VH = fmt === 'port' ? 1280 : 720;
@@ -47,59 +50,136 @@ const load = async (s, url = URL0) => {
 const on = async (key) => { await p.waitForFunction((key) => { const g = window.__game; return g.scene.isActive(key) && g.scene.getScene(key).sys.settings.status === 5; }, key, { timeout: 30000 }).catch(() => console.log('BILD NOT FOUND', key)); await p.waitForTimeout(500); };
 const now = () => p.evaluate(() => window.__music.music.now());
 const want = async () => (await now()).want;
-// Der Spieler übernimmt das gewünschte Lied beim nächsten Planen (alle 90 ms), wenn Ton läuft.
-const playing = async (id) => { await p.waitForFunction((id) => window.__music.music.now().song === id, id, { timeout: 4000 }).catch(() => 0); return (await now()).song; };
+// Der Spieler übernimmt die gewünschte Musik, sobald sie geladen und der erste Teil entpackt ist.
+const playing = async (id) => { await p.waitForFunction((id) => window.__music.music.now().song === id, id, { timeout: 15000 }).catch(() => 0); return (await now()).song; };
+/** Welche Lieder an einem Ort spielen dürfen (Regel in `config/musikstuecke.ts`). */
+const lieder = (art, ort) => p.evaluate(([a, o]) => window.__music.stueckeFuer(a, o), [art, ort]);
+/** Im Laden wechseln sich zwei Lieder ab, welches beginnt, ist Zufall: Für die Prüfung kommt eins fest an die Reihe. */
+const zuerst = (nr) => p.evaluate((nr) => window.__music.music.dran(nr), nr);
 const tr = (de) => p.evaluate((de) => window.__sichern.tr(de), de);
 
 // Kurze Melodien mitschreiben: `music` ist dasselbe Objekt, das die Bilder benutzen.
 const spy = () => p.evaluate(() => { window.__tusch = []; const m = window.__music.music; if (!m.__orig) m.__orig = m.tusch; m.tusch = (id) => { window.__tusch.push(id); m.__orig(id); }; });
 const tusches = () => p.evaluate(() => window.__tusch.slice());
 
-// ---------- 1. Welches Lied wo ----------
+// Läuft das Stück einfach weiter? Die Stelle rückt höchstens so weit vor, wie Zeit vergangen ist, und fällt nie zurück.
+let zuletzt = null;
+const weiter = async (wo) => {
+  const n = await now(), um = Date.now();
+  if (zuletzt) {
+    const vor = n.stelle - zuletzt.stelle, zeit = (um - zuletzt.um) / 1000;
+    check(n.song === zuletzt.song && vor > 0 && vor < zeit + 0.5, `${wo}: dasselbe Stück läuft weiter`, { vor: +vor.toFixed(1), zeit: +zeit.toFixed(1), voraus: +n.voraus.toFixed(1) });
+  }
+  zuletzt = { song: n.song, stelle: n.stelle, um };
+};
+
+// ---------- 1. Welche Musik wo ----------
 await load(done);
 await on('Map');
 check((await p.evaluate(() => window.__save().musicStyle)) === 'gemuetlich', 'alter Spielstand ohne Musik-Art: gemütlich');
-check((await want()) === 'karte', 'auf der Karte: das Lied der Karte', await now());
+const [KARTE] = await lieder('gemuetlich', 'karte'), [WACHE] = await lieder('gemuetlich', 'wache'), [LADEN, LADEN2] = await lieder('gemuetlich', 'dorf');
+check((await want()) === KARTE, `auf der Karte: ${KARTE}`, await now());
 // Ton gibt es erst nach einer Taste oder einem Tipp.
 await p.keyboard.press('q');
 await p.waitForTimeout(500);
 const running = (await now()).running;
 check(running, 'nach einer Taste läuft der Ton');
-check((await playing('karte')) === 'karte', 'und das Lied der Karte spielt', await now());
+check((await playing(KARTE)) === KARTE, 'und die Musik spielt', await now());
+check((await now()).geladen.join() === KARTE, 'geladen ist nur das Lied, das spielt', (await now()).geladen);
+await weiter('Karte');
 await shot('1_karte');
-// In den Dorfladen: schon im Laden das Lied des Markts, im Spieltag dasselbe ohne neuen Anfang.
+await zuerst(0);
+/** Wechselt der Ort das Lied, beginnt das Mitschreiben neu. */
+const neu = async (id, wo) => { check((await playing(id)) === id, `${wo}: ${id} spielt`, await now()); if (zuletzt?.song !== id) zuletzt = null; };
+// Weg vom Anfang, sonst fiele beim Zurückkommen nicht auf, wenn das Lied von vorn begänne.
+await p.evaluate(() => window.__music.music.spule(100));
+await playing(KARTE);
+const stelleKarte = (await now()).stelle;
 await p.evaluate(() => window.__town.play(window.__game.scene.getScene('Map')));
 await on('Shop');
-check((await want()) === 'dorf' && (await playing('dorf')) === 'dorf', 'im Laden des Dorfladens: das Lied des Dorfladens', await now());
+await neu(LADEN, 'im Laden');
+await weiter('im Laden');
+// Neue Ware: seit 0.99.53 ein Karton mit zwei Marimba-Tönen (von Eisi ausgesucht) statt der Hupe.
+await p.evaluate(() => { const s = window.__music.sfx; window.__ware = []; for (const k of ['lieferung', 'truck']) { const f = s[k]; s[k] = () => { window.__ware.push(k); f(); }; } });
 await p.evaluate(() => window.__game.scene.getScene('Shop').scene.start('Game'));
 await on('Game');
-check((await want()) === 'dorf' && (await now()).song === 'dorf', 'im Spieltag läuft dasselbe Lied weiter', await now());
-// Drehen baut den Spieltag neu auf, das Lied bleibt.
+await weiter('im Spieltag');
+const kam = await p.evaluate(() => { window.__ware.length = 0; return window.__game.scene.getScene('Game').deliver(); });
+const ware = await p.evaluate(() => window.__ware);
+check(kam && ware.length > 0 && ware.every((k) => k === 'lieferung'), 'kommt neue Ware, klingt der Karton', ware);
+// Drehen baut den Spieltag neu auf.
 await p.setViewportSize({ width: VH, height: VW });
 await p.waitForTimeout(1500);
 await on('Game');
-check((await now()).song === 'dorf' && (await want()) === 'dorf', 'nach dem Drehen: dasselbe Lied', await now());
+await weiter('nach dem Drehen');
 await p.setViewportSize({ width: VW, height: VH });
 await p.waitForTimeout(1500);
 await on('Game');
-// Milchwache: eigener Marsch, zurück auf der Karte wieder das Lied der Karte.
 await p.evaluate(() => window.__game.scene.getScene('Game').scene.start('Map'));
 await on('Map');
-check((await want()) === 'karte', 'zurück auf der Karte: das Lied der Karte', await now());
+await neu(KARTE, 'zurück auf der Karte');
+const wieder = (await now()).stelle;
+check(stelleKarte > 20 && wieder >= stelleKarte && wieder < stelleKarte + 25, 'und es geht dort weiter, wo es aufgehört hat', { vorher: +stelleKarte.toFixed(1), jetzt: +wieder.toFixed(1) });
+await weiter('zurück auf der Karte');
 await p.evaluate(() => window.__town.doors.wachhaus.go(window.__game.scene.getScene('Map')));
 await on('Battle');
-check((await want()) === 'wache' && (await playing('wache')) === 'wache', 'in der Milchwache: der Marsch', await now());
+await neu(WACHE, 'in der Milchwache');
+await weiter('in der Milchwache');
 await shot('2_wache');
 await p.evaluate(() => window.__game.scene.getScene('Battle').scene.start('Map'));
 await on('Map');
-check((await want()) === 'karte' && (await playing('karte')) === 'karte', 'aus der Wache zurück: das Lied der Karte', await now());
-// Das Titelbild (Hofladen noch nicht geschafft) spielt das Lied der Karte, der Hofladen sein eigenes.
+await neu(KARTE, 'aus der Wache zurück');
+const nachWache = (await now()).stelle;
+check(nachWache >= wieder && nachWache < wieder + 25, 'auch danach geht es dort weiter', { vorher: +wieder.toFixed(1), jetzt: +nachWache.toFixed(1) });
+await weiter('aus der Wache zurück');
+check((await now()).geladen.every((s) => !s.startsWith('techno')), 'die Techno-Musik lädt erst, wenn jemand sie wählt', (await now()).geladen);
+// Im Wechsel: Ist im Laden ein Lied zu Ende, kommt das andere, danach wieder das erste, beide von vorn.
+if (LADEN2) {
+  await p.evaluate(() => window.__town.play(window.__game.scene.getScene('Map')));
+  await on('Shop');
+  await neu(LADEN, 'wieder im Laden');
+  const n = await now();
+  check(!n.geladen.includes(LADEN2), 'das zweite Ladenlied ist noch nicht geladen', n.geladen);
+  for (const [erst, dann] of [[LADEN, LADEN2], [LADEN2, LADEN]]) {
+    await p.evaluate(() => window.__music.music.spule(9));
+    await p.waitForFunction((id) => window.__music.music.now().geladen.includes(id), dann, { timeout: 6000 }).catch(() => 0);
+    const kurz = await now();
+    check(kurz.geladen.includes(dann) && kurz.want === erst, `kurz vor dem Ende von ${erst}: ${dann} ist geladen, spielt aber noch nicht`, { want: kurz.want, geladen: kurz.geladen });
+    const spielt = await playing(dann), m = await now();
+    check(spielt === dann && m.want === dann && m.stelle < 3, `nach dem Ende von ${erst} beginnt ${dann} von vorn`, { spielt, stelle: +m.stelle.toFixed(1) });
+  }
+}
+// Zwei Lieder lassen sich nicht laden: Auf der Karte springt ein anderes derselben Art ein, im Laden das andere Ladenlied.
+if (KARTE !== LADEN) {
+  // Kaputt gemacht wird es, bevor das Spiel startet: Es lädt die erste Musik sofort.
+  await p.addInitScript((ids) => document.addEventListener('readystatechange', () => {
+    if (location.hash !== '#kaputt' || document.readyState !== 'interactive') return;
+    for (const id of ids) { const el = document.getElementById(`musik-${id}-paket`); if (el) el.textContent = 'AAAA'; }
+  }), [KARTE, LADEN2]);
+  await load(done, URL0 + '#kaputt');
+  await on('Map');
+  await p.keyboard.press('q');
+  await p.waitForFunction(() => window.__music.music.now().song, null, { timeout: 15000 }).catch(() => 0);
+  const n = await now();
+  check(n.song?.startsWith('gemuetlich') && n.song !== KARTE && n.want === KARTE, 'das Kartenlied ist kaputt: ein anderes gemütliches Lied spielt', { song: n.song, want: n.want });
+  await zuerst(1);
+  await p.evaluate(() => window.__town.play(window.__game.scene.getScene('Map')));
+  await on('Shop');
+  check((await playing(LADEN)) === LADEN && (await want()) === LADEN, 'das zweite Ladenlied ist kaputt: das erste ist an der Reihe', await now());
+}
+// Das Titelbild (Hofladen noch nicht geschafft) und der Hofladen.
 await load(v3({ stars: 12, seen: 6 }));
 await on('Menu');
-check((await want()) === 'karte', 'Titelbild: das Lied der Karte', await now());
+check((await want()) === KARTE, `Titelbild: ${KARTE}`, await now());
+await p.keyboard.press('q');
+await playing(KARTE);
+zuletzt = null;
+await weiter('Titelbild');
+await zuerst(0);
 await p.evaluate(() => window.__game.scene.getScene('Menu').scene.start('Game'));
 await on('Game');
-check((await want()) === 'hof', 'Spieltag im Hofladen: das Lied des Hofladens', await now());
+await neu(LADEN, 'Spieltag im Hofladen');
+await weiter('Spieltag im Hofladen');
 
 // ---------- 2. Einstellungen ----------
 const panel = (key) => p.evaluate((key) => {
@@ -131,24 +211,38 @@ const checkPanel = async (key, where) => {
 await load(done);
 await on('Map');
 await p.keyboard.press('q');
+await playing(KARTE);
 await p.waitForTimeout(300);
+const [TKARTE] = await lieder('techno', 'karte');
 await p.evaluate(() => { const s = window.__game.scene.getScene('Map'); window.__town.menu().items.find((i) => i.id === 'settings').go(s); });
 await p.waitForTimeout(600);
 let pn = await checkPanel('Map', 'Einstellungen auf der Karte');
 await shot('3_einstellungen_gemuetlich');
+const vorTechno = (await now()).stelle;
 await tap({ x: pn.zone.x, y: pn.zone.y });
 check((await p.evaluate(() => window.__save().musicStyle)) === 'techno', 'ein Tipp: Techno');
 check((await p.evaluate((k) => JSON.parse(localStorage.getItem(k)).musicStyle, KEY)) === 'techno', 'und gespeichert');
-// Die Karte hat ein eigenes Techno-Set.
-check((await want()) === 'techno:karte' && (await playing('techno:karte')) === 'techno:karte', 'Techno auf der Karte: eigenes Set', await now());
+check((await want()) === TKARTE && (await playing(TKARTE)) === TKARTE, 'und die Techno-Musik spielt', await now());
 pn = await checkPanel('Map', 'Einstellungen mit Techno');
 await shot('4_einstellungen_techno');
-// Die Art gilt für alle Spielstände, wie Lautstärke und Sprache.
-await p.evaluate(() => window.__sichern.slotSave && 0);
+// Hin und her: Jedes Stück geht dort weiter, wo es war.
+const art = async (a) => { await p.evaluate((a) => { window.__save().musicStyle = a; window.__music.music.restyle(); }, a); await playing(a === 'techno' ? TKARTE : KARTE); return (await now()).stelle; };
+await p.waitForTimeout(1500);
+const vorher = (await now()).stelle;
+const gem = await art('gemuetlich');
+check(gem >= vorTechno - 0.05 && gem < vorTechno + 4, 'zurück auf gemütlich: weiter an derselben Stelle', { vorher: +vorTechno.toFixed(1), jetzt: +gem.toFixed(1) });
+const tec = await art('techno');
+check(tec >= vorher - 0.05 && tec < vorher + 4, 'wieder Techno: auch dort weiter', { vorher: +vorher.toFixed(1), jetzt: +tec.toFixed(1) });
+// Regler ganz unten: Die Musik hält an. Aufgedreht geht sie weiter.
+await p.evaluate(() => { window.__save().music = 0; });
+await p.waitForFunction(() => !window.__music.music.now().song, null, { timeout: 4000 }).catch(() => 0);
+check((await now()).song === null, 'Lautstärke 0: die Musik hält an');
+await p.evaluate(() => { window.__save().music = 0.5; });
+check((await playing(TKARTE)) === TKARTE && (await now()).stelle >= tec - 0.05, 'wieder aufgedreht: sie geht weiter', { vorher: +tec.toFixed(1), jetzt: +(await now()).stelle.toFixed(1) });
 // Neu laden: bleibt Techno.
 await p.goto('about:blank'); await p.goto(URL0);
 await on('Map');
-check((await p.evaluate(() => window.__save().musicStyle)) === 'techno' && (await want()) === 'techno:karte', 'nach dem Neuladen: weiter Techno');
+check((await p.evaluate(() => window.__save().musicStyle)) === 'techno' && (await want()) === TKARTE, 'nach dem Neuladen: weiter Techno');
 // Im Spieltag (Pause) gibt es dasselbe Feld; zurück auf gemütlich.
 await p.evaluate(() => window.__town.play(window.__game.scene.getScene('Map')));
 await on('Shop');
@@ -168,7 +262,8 @@ pn = await checkPanel('Game', 'Pause im Spieltag');
 await shot('5_pause');
 if (pn) await tap({ x: pn.zone.x, y: pn.zone.y });
 check((await p.evaluate(() => window.__save().musicStyle)) === 'gemuetlich', 'in der Pause zurück auf gemütlich');
-check((await want()) === 'dorf' && (await playing('dorf')) === 'dorf', 'und der Dorfladen spielt wieder sein Lied', await now());
+const imLaden = await want();
+check([LADEN, LADEN2].includes(imLaden) && (await playing(imLaden)) === imLaden, 'und die gemütliche Musik spielt wieder', await now());
 pn = await panel('Game');
 check(pn && pn.pill && pn.pill.t === styleTexts.gemuetlich, 'das Feld zeigt sofort die neue Art', pn && pn.pill);
 const missing = await p.evaluate(() => [...window.__i18n.missing]);
@@ -211,26 +306,28 @@ await shot('8_finale');
 
 // ---------- 4. Klang (offline gerechnet) ----------
 if (L === 'de') {
-  const SECS = 16;
-  const r = (id, o = {}) => p.evaluate(([id, s, o]) => window.__renderMusic(id, s, o), [id, o.secs ?? SECS, o]);
-  const techno = [await r('techno:hof'), await r('techno:markt')];
-  const tRms = (techno[0].rms.slice(1).reduce((a, x) => a + x, 0) / (techno[0].rms.length - 1));
-  const tSrc = Math.max(techno[0].sources, techno[1].sources);
-  console.log('info  Techno: Spitze', techno.map((x) => x.peak).join('/'), 'Lautheit', tRms.toFixed(4), 'Klangquellen je Sekunde', tSrc);
-  const ids = await p.evaluate(() => Object.keys(window.__music.LIEDER));
-  for (const id of ids) {
-    const x = await r(id);
-    const body = x.rms.slice(1);
-    const avg = body.reduce((a, v) => a + v, 0) / body.length;
-    const len = await p.evaluate((id) => window.__music.lengthOf(window.__music.LIEDER[id]), id);
-    check(Math.min(...x.rms) > 0.012, `${id}: nie stumm`, x.rms.join(' '));
-    check(x.peak < 0.9, `${id}: kein Übersteuern (Spitze ${x.peak} bei voller Lautstärke)`);
-    check(avg > tRms * 0.6 && avg < tRms * 1.5, `${id}: etwa so laut wie Techno (${avg.toFixed(4)} zu ${tRms.toFixed(4)})`);
-    check(x.sources <= tSrc * 1.05, `${id}: höchstens so viele Klangquellen wie Techno (${x.sources} je Sekunde)`);
-    check(len >= 45 && len <= 120, `${id}: ${len.toFixed(0)} Sekunden, dann von vorn`);
+  await p.evaluate(() => { window.__game.loop.sleep(); window.__save().music = 0; });
+  const r = (id, secs, o = {}) => p.evaluate(([id, s, o]) => window.__renderMusic(id, s, o), [id, secs, o]);
+  const mittel = (x) => Math.sqrt(x.rms.reduce((a, v) => a + v * v, 0) / x.rms.length);
+  const laut = {};
+  const alle = await p.evaluate(() => [...window.__music.STUECKE]);
+  for (const id of alle) {
+    const lang = await p.evaluate(async (id) => (await window.__music.ladeMusik(id)).laenge, id);
+    check(lang >= 100, `${id}: ${(lang / 60).toFixed(1)} Minuten, dann von vorn`);
+    // Einmal ganz und noch 20 Sekunden über die Schleife hinaus, in halben Sekunden.
+    const x = await r(id, Math.ceil(lang) + 20, { win: 0.5 });
+    laut[id] = mittel(x);
+    // Ein Lied mit eigenem Schluss darf dort kurz ausklingen, bevor es von vorn beginnt.
+    const still = x.rms.slice(1, -1).map((v, i) => [(i + 1) / 2, v]).filter(([, v]) => v < 0.004);
+    check(still.length <= 2 && still.every(([t]) => t > lang - 2 && t < lang + 1), `${id}: nie stumm, höchstens eine Sekunde zwischen Schluss und Anfang`, still.slice(0, 5));
+    check(x.peak > 0.08 && x.peak < 0.9, `${id}: kein Übersteuern (Spitze ${x.peak} bei voller Lautstärke)`);
+    check(x.sources <= 0.2, `${id}: kaum Klangquellen (${x.sources} je Sekunde, die berechneten Lieder brauchten 7 bis 31)`);
   }
+  const db = Object.entries(laut).map(([id, v]) => [id, +(20 * Math.log10(v / laut.gemuetlich)).toFixed(1)]);
+  check(db.every(([, v]) => Math.abs(v) < 3), 'alle Lieder sind etwa gleich laut (dB gegenüber dem gemütlichen Hauptlied)', db);
+  const tRms = laut.techno;
   for (const id of ['sterne', 'fest', 'finale']) {
-    const x = await r(`tusch:${id}`, { secs: 9 });
+    const x = await r(`tusch:${id}`, 9);
     const len = await p.evaluate((id) => window.__music.lengthOf(window.__music.TUSCH[id]), id);
     check(x.peak > 0.05 && x.peak < 0.9 && x.rms[0] > 0.01, `Melodie ${id}: hörbar, kein Übersteuern (${x.peak}), ${len.toFixed(1)} Sekunden`);
     // Seit 0.77 (Eisi: „übersteuert teilweise“): Die kurzen Melodien ragen nicht mehr weit über die Lieder hinaus.
@@ -255,16 +352,37 @@ if (L === 'de') {
   });
   check(guard.slice(0, 3).every(([a, v]) => Math.abs(v / a - 1) < 0.05), 'Schutz: leise und normale Pegel bleiben gleich', JSON.stringify(guard));
   check(guard.slice(3).every(([, v]) => v < 0.75), 'Schutz: sehr laute Pegel bleiben unter 0,75', JSON.stringify(guard));
-  // Übergang: nach 4 Sekunden vom Lied der Karte zum Hofladen. Kein Loch (halbe Sekunden nie fast still) und kein Knall.
-  const sw = await r('karte', { secs: 10, then: 'hof', at: 4, win: 0.5 });
-  const around = sw.rms.slice(6, 14);
-  check(Math.min(...around) > 0.01 && sw.peak < 0.9, 'Übergang Karte → Hofladen ohne Loch und ohne Knall', around.join(' '));
-  const jump = Math.max(...around.slice(1).map((v, i) => v / Math.max(around[i], 0.001)));
-  check(jump < 2.5, 'beim Übergang springt die Lautstärke nicht', jump.toFixed(2));
-  // Eine kurze Melodie über einem Lied: Das Lied duckt sich, nichts übersteuert.
-  for (const id of ['sterne', 'fest', 'finale']) {
-    const mix = await r('markt', { secs: 12, tusch: id, tuschAt: 3, win: 0.5 });
-    check(mix.peak < 0.9, `Melodie ${id} über dem Supermarkt-Lied: kein Übersteuern (${mix.peak})`);
+  // Übergang: nach 4 Sekunden von einem Stück zum anderen. Kein Loch (halbe Sekunden nie fast still) und kein Knall.
+  for (const [von, zu] of [['gemuetlich', 'techno'], ['techno', 'gemuetlich']]) {
+    const sw = await r(von, 10, { ab: 30, then: zu, at: 4, win: 0.5 });
+    const around = sw.rms.slice(6, 14);
+    check(Math.min(...around) > 0.008 && sw.peak < 0.9, `Übergang ${von} → ${zu} ohne Loch und ohne Knall`, around.join(' '));
+    const jump = Math.max(...around.slice(1).map((v, i) => v / Math.max(around[i], 0.001)));
+    check(jump < 2.5, 'beim Übergang springt die Lautstärke nicht', jump.toFixed(2));
+  }
+  // Im Laden: Das erste Lied klingt aus, das zweite beginnt gleich danach und sofort in voller Lautstärke.
+  for (const art of ['gemuetlich', 'techno']) {
+    const zwei = await lieder(art, 'dorf');
+    for (const [von, zu] of [zwei, [...zwei].reverse()]) {
+      const lang = await p.evaluate(async (id) => (await window.__music.ladeMusik(id)).laenge, von);
+      const x = await r(von, 16, { ab: lang - 8, then: zu, folgt: 1.1, win: 0.25 });
+      const allein = await r(zu, 6, { ab: 0, win: 0.25 });
+      const still = x.rms.slice(6).filter((v) => v < 0.004).length / 4;
+      check(still <= 1 && x.peak < 0.9, `Wechsel im Laden ${von} → ${zu}: höchstens eine Sekunde Pause`, { still, spitze: x.peak });
+      // Ab 1,5 Sekunden ist `allein` fertig eingeblendet.
+      const kraft = (l) => Math.sqrt(l.reduce((a, v) => a + v * v, 0) / l.length);
+      const v = kraft(x.rms.slice(8 * 4 + 7, 8 * 4 + 19)) / kraft(allein.rms.slice(7, 19));
+      check(v > 0.8 && v < 1.25, `${zu} spielt danach so laut wie sonst`, +v.toFixed(2));
+      // Stockt das Spiel gerade und der Wechsel kommt zu spät, darf der Anfang des alten Lieds nicht dazwischenklingen.
+      const spaet = await r(von, 16, { ab: lang - 8, then: zu, folgt: 0.4, win: 0.25 });
+      const anders = Math.max(...x.rms.slice(33, 40).map((v, i) => Math.abs(spaet.rms[33 + i] - v)));
+      check(anders < 0.002, `${von} → ${zu}, spät gewechselt: vom alten Lied ist nichts mehr zu hören`, +anders.toFixed(4));
+    }
+  }
+  // Eine kurze Melodie über der Musik: Die Musik duckt sich, nichts übersteuert.
+  for (const art of ['gemuetlich', 'techno']) for (const id of ['sterne', 'fest', 'finale']) {
+    const mix = await r(art, 12, { ab: 60, tusch: id, tuschAt: 3, win: 0.5 });
+    check(mix.peak < 0.9, `Melodie ${id} über ${art}: kein Übersteuern (${mix.peak})`);
   }
 }
 

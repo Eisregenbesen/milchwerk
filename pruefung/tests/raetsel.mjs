@@ -231,13 +231,11 @@ const hinten = s.brett.h.filter(Boolean).length;
 let verkauft = false;
 for (let i = 0; i < 40 && !verkauft; i++) { const x = await plan(); if (!x?.n) break; await zug(x.z); const t = await pruef(); verkauft = t.brett.h.filter(Boolean).length < hinten; if (t.ende) break; }
 // Erst nach Ende der Fluganimation alle Positionen prüfen, auch bei gedrosseltem Browser.
-await waitFor(async () => {
-  const b = await pruef();
-  return b.bild.every(x => { const [c, i] = x.k.split('.').map(Number); const o = ort(b, {c, s:i}); return Math.hypot(o.x-x.x,o.y-x.y)<3; });
-}, 6000);
+const gleich = (b) => b.bild.every((x) => { const [c, i] = x.k.split('.').map(Number); const o = ort(b, { c, s: i }); return x.sorte === (b.brett.f[c] ?? b.brett.a)[i] && Math.hypot(o.x - x.x, o.y - x.y) < 3; });
+await waitFor(async () => gleich(await pruef()), 20000);
 s = await pruef();
 check(verkauft && s.bild.length === s.brett.f.flat().concat(s.brett.a).filter((x) => x !== -1).length, 'Drei Gleiche vorn: verkauft, die hintere Reihe steht vorn', s.bild.length);
-check(s.bild.every((x) => { const [c, i] = x.k.split('.').map(Number); const o = ort(s, { c, s: i }); return x.sorte === (s.brett.f[c] ?? s.brett.a)[i] && Math.hypot(o.x - x.x, o.y - x.y) < 3; }), 'Bild und Brett sind gleich');
+check(gleich(s), 'Bild und Brett sind gleich');
 await loesen();
 check((await stored()).raetsel.st.length === 28, 'Rätsel mit zweiter Reihe gelöst');
 

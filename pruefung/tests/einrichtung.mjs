@@ -1,7 +1,8 @@
 // Mehr Deko und Läden einrichten (seit 0.68).
 // 1. Stadt mit allen Vierteln: Hinten in der Bau-Leiste stehen die sieben neuen Stücke mit Bild, Namen und Preis.
 //    Die Jacki-Statue wird gekauft und aufgestellt: Stadtkasse, Einwohner und Stadtchronik zählen sie.
-// 2. Erster Hofladen mit 3 Sternen: noch kein Reiter „Einrichten“, das Tutorial bleibt wie gewohnt.
+// 2. Erster Hofladen mit 3 Sternen: Der Reiter „Einrichten“ ist da, weil dort „Schild & Ausstattung“ liegt (seit 0.99.35, Omas Schild zum ersten Bon).
+//    Er lädt aber noch nicht ein: kein Punkt, beide Looks und „Selbst einrichten“ sind gesperrt und sagen, ab wann es sie gibt.
 // 3. Hofladen mit 12 Sternen: Der Reiter „Einrichten“ trägt einen goldenen Punkt. Gewohnt ist eingerichtet, die Bauernstube zu haben,
 //    die Blumenwiese gesperrt (ab ★ 20). Ein Tipp auf ein Bild wählt es aus, der zweite zeigt die große Vorschau. Die Bauernstube wählen kostet nichts
 //    (Looks kosten nur Sterne). Am nächsten Tag: Karo-Wand und drei Pflanzen am Fenster. Zurück zu „Gewohnt“: keine Pflanzen mehr.
@@ -115,7 +116,7 @@ const ALL = ['hof', 'dorf', 'markt', 'bio', 'gross', 'feinkost', 'bahnhof'];
   check((await stored()).city.built.jackistatue === 1, 'gespeichert');
 }
 
-// ---------- 2. Erster Hofladen: noch kein Reiter „Einrichten“ ----------
+// ---------- 2. Erster Hofladen: nur „Schild & Ausstattung“ ist offen ----------
 /** Ein Spieltag im Laden: Spiel starten, Tag gleich enden lassen, warten auf den Laden. */
 const playToShop = async () => {
   await waitFor(() => p.evaluate(() => window.__game.scene.isActive('Menu') || window.__game.scene.isActive('Map')), 15000);
@@ -132,16 +133,41 @@ const hofSave = (o) => ({
   v: 3, mode: 'hof', shops: {}, stadt: 0, know: 15, news: 15, miles: [], started: true, sahne: 0, sahneSpent: 0, perks: {}, erfolge: ['erster'], tutDone: true, won: false,
   marktOpen: false, hubSeen: false, ...base, ...shop({ day: 9, stars: 3, taler: 3000 }), story, ...o,
 });
-const T = { einr: await tr('Einrichten'), gewohnt: await tr('Gewohnt'), on: `✓ ${await tr('Eingerichtet')}`, waehlen: await tr('Wählen') };
+const wort = (...z) => z[['de', 'en', 'es', 'ru'].indexOf(L)];
+const T = { einr: await tr('Einrichten'), gewohnt: await tr('Gewohnt'), on: `✓ ${await tr('Eingerichtet')}`, waehlen: await tr('Wählen'),
+  selbst: wort('Selbst einrichten', 'Design your shop', 'Diseña tu tienda', 'Обустрой магазин'), schild: wort('Schild & Ausstattung', 'Sign & decor', 'Letrero y adornos', 'Вывеска и декор') };
+/** Ein Bild im Regal antippen, danach steht unten sein Knopf. */
+const zeig = async (id) => { if ((await p.evaluate(`${S}.wahl`)) !== `ev:${id}`) await tap(await p.evaluate(`${S}.spots['ev:${id}']`), 300); };
 await seed(hofSave({}));
 await playToShop();
-check(!(await btn('Shop', T.einr)), 'erster Hofladen mit wenigen Sternen: kein Reiter „Einrichten“');
-check(!!(await btn('Shop', await tr('Helfer'))), 'die drei gewohnten Reiter sind da');
+let tb = await btn('Shop', T.einr);
+check(!!tb && tb.on && !tb.pulse, 'erster Hofladen mit wenigen Sternen: Reiter „Einrichten“ ist da, macht aber nicht auf sich aufmerksam', tb);
+check(!!(await btn('Shop', await tr('Sortierer'))) && !!(await btn('Shop', await tr('Helfer'))), 'die gewohnten Reiter sind da');
+await tap(tb, 900);
+check((await p.evaluate(`${S}.tab`)) === 'einrichten' && (await p.evaluate(`${S}.wahl`)) === 'ev:gewohnt' && (await allTexts('Shop')).includes(T.on), 'gewählt ist das Gewohnte, es ist eingerichtet');
+for (const [id, ab] of [['hof_stube', 10], ['hof_wiese', 20]]) {
+  await zeig(id);
+  const zu = await btn('Shop', await tr('ab ★ {0}', ab));
+  check((await p.evaluate(`${S}.wahl`)) === `ev:${id}` && !!zu && !zu.on && !(await btn('Shop', T.waehlen)), `${id}: „ab ★ ${ab}“, nicht zu drücken`, zu);
+}
+const eigen = await btn('Shop', `${T.selbst} · ${await tr('ab ★ {0}', 10)}`);
+check(!!eigen && !eigen.on, '„Selbst einrichten“ sagt, dass es ab 10 Sternen geht', eigen);
+check(!(await outside('Shop')).length, 'Einrichten am Anfang: Text passt ins Bild', await outside('Shop'));
+const anfang = (await sv()).laden;
+check(!anfang.seen.length && !anfang.owned.length && !Object.keys(anfang.on).length, 'nichts gilt als gesehen oder gewählt: Der Punkt kommt später noch', anfang);
+await shot('2b_anfang');
+const st = await btn('Shop', T.schild);
+check(!!st && st.on, '„Schild & Ausstattung“ ist offen', st);
+if (st) await tap(st, 700);
+check(await p.evaluate(`!!${S}.probe && !${S}.probe.morgen`) && (await p.evaluate(`${S}.children.list.filter((o) => /^stil-schild-\\d$/.test(o.name)).length`)) === 4, 'ein Tipp öffnet die Auswahl der Schilder');
+check((await allTexts('Shop')).filter((x) => x === wort('Geschenk', 'Gift', 'Regalo', 'Подарок')).length === 3, 'Omas Schild ist noch zu haben: drei Schilder als Geschenk');
+check(!(await outside('Shop')).length, 'Schild & Ausstattung: Text passt ins Bild', await outside('Shop'));
+await shot('2c_schild');
 
 // ---------- 3. Hofladen mit 12 Sternen: einrichten ----------
 await seed(hofSave({ stars: 12 }));
 await playToShop();
-let tb = await btn('Shop', T.einr);
+tb = await btn('Shop', T.einr);
 check(!!tb && tb.pulse, 'Reiter „Einrichten“ ist da und macht auf sich aufmerksam', tb);
 await shot('3_laden');
 await tap(tb, 900);
@@ -151,8 +177,6 @@ check(s.laden.seen.includes('hof_stube') && !s.laden.seen.includes('hof_wiese'),
 const tx = await allTexts('Shop');
 const nm = { stube: await tr('Bauernstube'), wiese: await tr('Blumenwiese') };
 check(tx.includes(T.gewohnt) && tx.includes(nm.stube) && tx.includes(nm.wiese), 'Gewohnt, Bauernstube, Blumenwiese', tx.slice(-14));
-/** Ein Bild im Regal antippen, danach steht unten sein Knopf. */
-const zeig = async (id) => { if ((await p.evaluate(`${S}.wahl`)) !== `ev:${id}`) await tap(await p.evaluate(`${S}.spots['ev:${id}']`), 300); };
 const buyB = await btn('Shop', T.waehlen);
 check((await p.evaluate(`${S}.wahl`)) === 'ev:hof_stube' && !!buyB && buyB.on, 'Bauernstube ist vorausgewählt: Knopf „Wählen“ (kein Preis)', buyB);
 await zeig('gewohnt');

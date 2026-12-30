@@ -1,14 +1,13 @@
-// Mehr Klang (Idee 8 nach 0.77): Umgebungsgeräusche auf der Karte, Regler „Umgebung“, zweites Lied je Ort.
+// Mehr Klang (Idee 8 nach 0.77): Umgebungsgeräusche auf der Karte, Regler „Umgebung“.
 // node tests/klang.mjs <port|land> <de|en|es|ru>     Bilder nach /tmp/t (Kl<p|l>_<sprache>_*.png). Endet mit „ALLES OK“.
 // 1. Alter Spielstand ohne Umgebung: Stufe mittel. Auf der Karte läuft die Umgebung nach Uhr und Jahreszeit (feste Uhr:
 //    Sommerabend mit Grillen, Wintermittag mit Wind, Nacht mit Eule), Kühe nur bei den Weiden, Drehen unterbricht nichts.
 // 2. Nur auf der Karte: Laden, Spieltag, Milchwache und Titelbild sind still, zurück auf der Karte geht es weiter.
 // 3. Regler unter „Töne“ in den Einstellungen der Karte und in der Pause: zeigt die Stufe, ein Tipp eine Stufe weiter
 //    (gespeichert, für alle Spielstände), mit Meise zum Reinhören, „aus“ macht die Karte still, Texte bleiben in der Tafel.
-// 4. Musik: beim Betreten reihum, Laden und Spieltag spielen dasselbe weiter.
-// 5. Mit `?titel`: nichts Neues (kein Regler, keine Umgebung, nur das erste Lied).
-// 6. Nur mit Sprache de (der Klang hängt nicht an der Sprache): offline gerechnet. Umgebung nie stumm, sehr leise gegen die Musik,
-//    kein Übersteuern (auch mit Musik), wenig Klangquellen; zweite Lieder wie die ersten; Wechsel nach einem Durchlauf ohne Loch.
+// 4. Mit `?titel`: nichts Neues (kein Regler, keine Umgebung).
+// 5. Nur mit Sprache de (der Klang hängt nicht an der Sprache): offline gerechnet. Umgebung nie stumm, sehr leise gegen die Musik,
+//    kein Übersteuern (auch mit Musik), wenig Klangquellen.
 //    KLANG_FPS=1 misst zusätzlich die Bildrate der Karte mit und ohne Umgebung.
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
 const [fmt = 'port', L = 'de'] = process.argv.slice(2);
@@ -48,8 +47,6 @@ const load = async (s, url = URL0) => {
 const on = async (key) => { await p.waitForFunction((key) => { const g = window.__game; return g.scene.isActive(key) && g.scene.getScene(key).sys.settings.status === 5; }, key, { timeout: 30000 }).catch(() => console.log('BILD NOT FOUND', key)); await p.waitForTimeout(500); };
 const amb = () => p.evaluate(() => { const n = window.__klang.ambient.now(); delete n.heard; return n; });
 const ambOn = async (want, ms = 6000) => { await p.waitForFunction((w) => window.__klang.ambient.now().on === w, want, { timeout: ms }).catch(() => 0); return (await amb()).on; };
-const mus = () => p.evaluate(() => window.__music.music.now());
-const playing = async (id) => { await p.waitForFunction((id) => window.__music.music.now().song === id, id, { timeout: 4000 }).catch(() => 0); return (await mus()).song; };
 // Ein Tag, an dem die Karte diese Jahreszeit hat (sie wechselt alle drei Tage), um diese Uhrzeit.
 const setClock = (se, h) => p.evaluate(([se, h]) => {
   let d = null;
@@ -145,26 +142,19 @@ await on('Map');
 await p.evaluate(() => { window.__town.clock = () => new Date(); });
 
 // ---------- 2. Nur auf der Karte ----------
-const music1 = await mus();
 await p.evaluate(() => window.__town.play(window.__game.scene.getScene('Map')));
 await on('Shop');
 check(!(await ambOn(false, 3000)), 'im Laden: keine Umgebung', await amb());
-const shopSong = await mus();
 await p.evaluate(() => window.__game.scene.getScene('Shop').scene.start('Game'));
 await on('Game');
 await p.waitForTimeout(1200);
 check(!(await amb()).on, 'im Spieltag: keine Umgebung');
-const gameSong = await mus();
-check(gameSong.song === shopSong.song && gameSong.nr === shopSong.nr, 'Laden und Spieltag spielen dasselbe Lied weiter', { shopSong, gameSong });
 await p.evaluate(() => window.__game.scene.getScene('Game').scene.start('Map'));
 await on('Map');
 check(await ambOn(true), 'zurück auf der Karte: die Umgebung kommt wieder');
-const music2 = await mus();
-check(music2.song === 'karte' && music1.song === 'karte' && music2.nr !== music1.nr, 'Karte: beim nächsten Betreten das nächste Lied', { vorher: music1.nr, jetzt: music2.nr });
 await p.evaluate(() => window.__town.doors.wachhaus.go(window.__game.scene.getScene('Map')));
 await on('Battle');
 check(!(await ambOn(false, 3000)), 'in der Milchwache: keine Umgebung');
-check((await playing('wache')) === 'wache', 'in der Milchwache spielt ihr Marsch');
 await p.evaluate(() => window.__game.scene.getScene('Battle').scene.start('Map'));
 await on('Map');
 check(await ambOn(true), 'aus der Wache zurück: die Umgebung kommt wieder');
@@ -253,17 +243,17 @@ check(!(await amb()).on, 'im Spieltag bleibt es trotzdem ohne Umgebung');
 const missing = await p.evaluate(() => [...window.__i18n.missing]);
 check(missing.length === 0, 'keine fehlenden Übersetzungen', missing);
 
-// ---------- 5. Mit ?titel nichts Neues ----------
+// ---------- 4. Mit ?titel nichts Neues ----------
 const T = URL0 + (URL0.includes('?') ? '&' : '?') + 'titel';
 await load(v3({ mode: 'dorf', stars: 12, seen: 6, shops: { hof: shop({}) }, city: cityA, miles: ['hof-sterne'] }), T);
 await p.waitForTimeout(1500);
-check(await p.evaluate(() => !window.__town.hear && !window.__klang.klangConfig.on && !window.__klang.liedConfig.wechsel), '?titel: keine Umgebung, keine zweiten Lieder');
+check(await p.evaluate(() => !window.__town.hear && !window.__klang.klangConfig.on), '?titel: keine Umgebung');
 const key0 = await p.evaluate(() => window.__game.scene.getScenes(true)[0]?.scene.key);
 await p.evaluate((k) => { const s = window.__game.scene.getScene(k); window.__sehen.settings(s, {}); }, key0);
 await p.waitForTimeout(600);
 check((await panel(key0)) === null, `?titel: kein Feld „Umgebung“ in den Einstellungen (${key0})`);
 
-// ---------- 6. Klang, offline gerechnet ----------
+// ---------- 5. Klang, offline gerechnet ----------
 if (L === 'de') {
   await load(done);
   await on('Map');
@@ -278,10 +268,9 @@ if (L === 'de') {
   }, [se, h, where, z, zug]);
   const render = (sz, o = {}) => p.evaluate(([sz, o]) => window.__klang.renderAmbient(sz.map((s) => ({ from: s.from, h: { ...s.h, at: new Date(s.h.at) } })), o.secs ?? 24, o), [sz, o]);
   const PEGEL = await p.evaluate(() => window.__klang.rules.UMGEBUNG_PEGEL);
-  const music = await p.evaluate(() => window.__renderMusic('karte', 16));
+  const music = await p.evaluate(() => window.__renderMusic('gemuetlich', 16, { ab: 30 }));
   const mRms = music.rms.slice(1).reduce((s, x) => s + x, 0) / (music.rms.length - 1);
-  const techno = await p.evaluate(() => window.__renderMusic('techno:hof', 16));
-  console.log('info  Musik der Karte: Effektivwert', mRms.toFixed(4), 'Spitze', music.peak, 'Klangquellen je Sekunde', music.sources);
+  console.log('info  Gemütliche Musik: Effektivwert', mRms.toFixed(4), 'Spitze', music.peak, 'Klangquellen je Sekunde', music.sources);
   const scenes = {
     'Sommermorgen am Hofladen': [await scene('sommer', 7, 'hof')],
     'Sommerabend am Teich': [await scene('sommer', 20, 'teich')],
@@ -299,7 +288,7 @@ if (L === 'de') {
     check(lo.peak < 0.25 && mid.peak < 0.2, `${name}: kein Übersteuern (Spitze ${mid.peak}, laut ${lo.peak})`);
     check(avg(mid) < mRms * 0.3, `${name}: sehr leise gegen die Musik (mittel ${(20 * Math.log10(avg(mid) / mRms)).toFixed(1)} dB)`);
     check(avg(lo) < mRms * 0.45, `${name}: auch laut deutlich unter der Musik (${(20 * Math.log10(avg(lo) / mRms)).toFixed(1)} dB)`);
-    check(lo.sources <= 2.5, `${name}: wenig Klangquellen (${lo.sources} je Sekunde, Musik ${music.sources})`);
+    check(lo.sources <= 2.5, `${name}: wenig Klangquellen (${lo.sources} je Sekunde)`);
   }
   // Stufe aus: still.
   const off = await render(scenes['Sommermorgen am Hofladen'].map((h) => ({ from: 0, h })), { level: 0, secs: 8 });
@@ -314,30 +303,8 @@ if (L === 'de') {
   const zr = await render(zugSz, { level: 3, secs: 20, seed: 5 });
   check(zr.count.pfiff === 1 && zr.count.dampf === 1 && zr.peak < 0.25, 'Zug: zischt beim Halten, pfeift bei der Abfahrt, kein Übersteuern', { count: zr.count, peak: zr.peak });
   // Mit Musik zusammen (Musik ganz laut, Umgebung laut): kein Übersteuern.
-  const both = await p.evaluate(async ([sz]) => window.__klang.renderAmbient(sz.map((s) => ({ from: 0, h: { ...s, at: new Date(s.at) } })), 16, { level: 3, music: 'bio', seed: 9 }), [scenes['Frühlingsmorgen bei den Kühen']]);
+  const both = await p.evaluate(async ([sz]) => window.__klang.renderAmbient(sz.map((s) => ({ from: 0, h: { ...s, at: new Date(s.at) } })), 16, { level: 3, music: 'gemuetlich', seed: 9 }), [scenes['Frühlingsmorgen bei den Kühen']]);
   check(both.peak < 0.9, `Musik und Umgebung zusammen: kein Übersteuern (${both.peak})`);
-
-  // Zweite Lieder: wie die ersten nie stumm, kein Übersteuern, so laut wie Techno, nicht mehr Klangquellen.
-  const tRms = techno.rms.slice(1).reduce((s, x) => s + x, 0) / (techno.rms.length - 1);
-  for (const id of await p.evaluate(() => Object.keys(window.__klang.LIEDER2))) {
-    const x = await p.evaluate((id) => window.__renderMusic(`${id}2`, 16), id);
-    const body = x.rms.slice(1);
-    const avg = body.reduce((s, v) => s + v, 0) / body.length;
-    check(Math.min(...x.rms) > 0.012 && x.peak < 0.9, `${id} (zweites Lied): nie stumm, kein Übersteuern (Spitze ${x.peak})`, x.rms.join(' '));
-    check(avg > tRms * 0.6 && avg < tRms * 1.5, `${id} (zweites Lied): etwa so laut wie Techno (${avg.toFixed(4)} zu ${tRms.toFixed(4)})`);
-    check(x.sources <= Math.max(techno.sources, 20) * 1.05, `${id} (zweites Lied): ${x.sources} Klangquellen je Sekunde`);
-    check(x.log[0][1] === id && x.log[0][2] === 1, `${id}: es spielt wirklich das zweite Lied`, x.log);
-  }
-  // Nach einem ganzen Durchlauf folgt das andere Lied, ohne Loch.
-  const len = await p.evaluate(() => window.__music.lengthOf(window.__music.LIEDER.hof));
-  const ch = await p.evaluate((s) => window.__renderMusic('hof', s, { chain: true, win: 0.5 }), Math.ceil(len) + 8);
-  const sw = ch.log.find((x) => x[2] === 1);
-  check(!!sw && Math.abs(sw[0] - len) < 0.5, `nach einem Durchlauf (${len.toFixed(1)} s) beginnt das zweite Lied`, ch.log);
-  if (sw) {
-    const i = Math.floor(sw[0] / 0.5);
-    const around = ch.rms.slice(i - 3, i + 4);
-    check(Math.min(...around) > 0.008 && ch.peak < 0.9, 'Wechsel ohne Loch und ohne Knall', around.join(' '));
-  }
   if (process.env.KLANG_FPS) {
     // Bildrate der Karte mit Umgebung (mittel) und ohne, am selben Rechner nacheinander.
     const fps = async () => { await p.waitForTimeout(2500); const a = []; for (let k = 0; k < 6; k++) { await p.waitForTimeout(1000); a.push(await p.evaluate(() => window.__game.loop.actualFps)); } return +(a.reduce((s, x) => s + x, 0) / a.length).toFixed(1); };

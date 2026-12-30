@@ -1,5 +1,5 @@
 // Schilder, Knöpfe und Schrift aus Material (0.87): die Handschrift Pangolin (Latein und Kyrillisch), die selbst gezeichneten
-// Symbole ★ ♥ ✓ in einer eigenen kleinen Schrift, Knöpfe aus Holz, Blätter aus Pappe mit Klebestreifen, runde Messingknöpfe.
+// Symbole ★ ♥ ✓ in einer eigenen kleinen Schrift, Knöpfe aus Holz, Blätter aus Pappe mit Klebestreifen, runde Knöpfe aus Messing und blauem Lack.
 //   node tests/material.mjs <port|land> <de|en|es|ru>     Bilder nach /tmp/t (Mt<p|l>_<sprache>_*.png). Endet mit „ALLES OK“.
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
 import { laden } from './_laden.mjs';
@@ -52,12 +52,12 @@ check(sym.heart > 40 && sym.tick > 30, '♥ und ✓ haben Breite', `${sym.heart}
 
 // 3. Namen und Überschriften stehen in Handschrift.
 const scan = () => p.evaluate(`(() => {
-  const s = ${M}; const out = { hand: 0, handTexts: [], knopf: 0, knopfBad: 0, tafel: 0, streifen: 0, knoepfe: 0, schild: 0, rund: 0, text: 0, star: 0, starOk: 0 };
+  const s = ${M}; const out = { hand: 0, handTexts: [], knopf: 0, knopfBad: 0, tafel: 0, streifen: 0, knoepfe: 0, schild: 0, rund: 0, lack: [], text: 0, star: 0, starOk: 0 };
   const walk = (o) => {
     if (!o) return;
     if (o.type === 'Text') { out.text++; const f = o.style && o.style.fontFamily || ''; if (/^Pangolin/.test(f)) { out.hand++; if (out.handTexts.length < 8) out.handTexts.push(o.text); } if (/[★♥✓]/.test(o.text)) { out.star++; if (/Milchwerk Symbole/.test(f)) out.starOk++; } }
     if (o.type === 'NineSlice' && o.texture) { const k = o.texture.key; if (/^knopf_/.test(k)) out.knopf++; if (/^tafel_/.test(k)) out.tafel++; }
-    if (o.type === 'Image' && o.texture) { const k = o.texture.key; if (/^streifen_/.test(k)) out.streifen++; if (/^schild_/.test(k)) out.schild++; if (/^rund_/.test(k)) out.rund++; }
+    if (o.type === 'Image' && o.texture) { const k = o.texture.key; if (/^streifen_/.test(k)) out.streifen++; if (/^schild_/.test(k)) out.schild++; if (/^rund_/.test(k)) out.rund++; const m = /^stadt_feld_(\\d+)_(\\d+)_([a-z]+)_(\\d+)$/.exec(k); if (m && m[1] === m[2] && +m[4] === m[1] / 2) out.lack.push(m[3] + m[1]); }
     if (o.type === 'Container' && o.list && o.list[0] && o.list[0].type === 'NineSlice' && o.list[1] && o.list[1].type === 'Text') out.knoepfe++;
     if (o.list) o.list.forEach(walk);
   };
@@ -67,7 +67,9 @@ const scan = () => p.evaluate(`(() => {
 let sc = await scan();
 check(sc.hand >= 3, 'auf der Karte stehen Namen in Handschrift', JSON.stringify(sc.handTexts));
 check(sc.schild >= 2, 'die Namensschilder sind gebackene Bilder (Holz, Papier, Etikett)', `${sc.schild}`);
-check(sc.rund >= 3, 'die runden Knöpfe der Karte sind Messing mit Holz', `${sc.rund}`);
+// Seit 0.99.43 sind Bauen, Auftragsbrett, Zoom und Übersicht blau lackiert (`stadtKapsel` in `art/stadtBedienung.ts`), der Zettel „Heute“ bleibt Messing mit Holz.
+check(sc.rund === 1, 'der runde Knopf „Heute“ auf der Karte ist Messing mit Holz', `${sc.rund}`);
+check(sc.lack.length >= 5 && sc.lack.every((x) => /^blau/.test(x)), 'die übrigen runden Knöpfe der Karte sind blau lackiert', JSON.stringify(sc.lack));
 await shot('1_karte');
 
 // 4. Ein Markt-Blatt: Papier auf Pappe, zwei Klebestreifen, Knöpfe aus Holz mit Schrift.

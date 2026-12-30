@@ -10,6 +10,8 @@ const errs = [];
 p.on('pageerror', e => { errs.push(String(e)); console.log('PAGEERROR', (e.stack || '').split('\n').slice(0, 6).join(' | ').slice(0, 700)); });
 p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
 await p.goto('file:///home/user/milchwerk/dist-single/index.html?titel');
+// Auf schnellen Rechnern ist die Seite geladen, bevor es das Spiel gibt.
+await bereit(p, 300);
 const shot = (n) => p.screenshot({ path: `/tmp/t/${tag}_${L}_${n}.png` });
 const seed = (s) => laden(p, 'milchwerk-save-v2', { music: 0, sound: 0, lang: L, ...s });
 const S = `window.__game.scene.getScene('Game')`;

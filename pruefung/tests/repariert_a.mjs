@@ -288,7 +288,11 @@ await run('holen', async () => {
   check(await platz().count() === 0, 'Ein neuer Code verwirft den alten Fund');
   await p.locator('.mw-sichern button', { hasText: pruef }).click();
   await platz().waitFor();
-  await platz().click(); await platz().click(); await p.waitForTimeout(300);
+  // Der Platz ist belegt: Er fragt erst nach. Ein schneller Doppeltipp ist noch keine Antwort, erst ein ruhiger zweiter Tipp.
+  await platz().evaluate((k) => { k.click(); k.click(); });
+  await p.waitForTimeout(400);
+  check((await s.live()).taler === 500 && await platz().innerText() === await s.tr('Sicher? Spielstand {0} wird ersetzt', 1), 'Ein schneller Doppeltipp ersetzt noch nichts', { taler: (await s.live()).taler, knopf: await platz().innerText() });
+  await platz().click(); await p.waitForTimeout(300);
   check((await s.live()).taler === 22, 'Eingespielt wird der neue Code', (await s.live()).taler);
   // Das Fenster ändert seine Größe (wie beim Drehen setzt die Tafel alle Stile neu), das Titelbild baut sich dabei nicht neu auf.
   await p.setViewportSize({ width: VW - 80, height: VH - 20 });

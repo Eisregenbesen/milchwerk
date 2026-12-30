@@ -48,8 +48,11 @@ const T = {
 };
 
 // Eine Stadt mit Kuhweide und Wache, ein Hofladen mit Filialleitung, gespielt wird im Dorfladen.
+// Zwölf besiegte Milchdiebe füllen ihr Blatt im Album: Der Lohn dafür ist schon abgeholt. Sonst liegt kurz nach dem Aufbau
+// „Blatt voll!“ auf der Karte: Auf schnellen Rechnern sah der Lauf diese Tafel, auf langsamen noch nicht.
 const town = (ago, o = {}, kampf = {}) => v3({
   stadt: 500, mode: 'dorf', lastAt: Date.now() - ago,
+  sammeln: { blatt: ['gegner-dieb'] },
   shops: { hof: shop({ tillAt: Date.now() - ago }) }, miles: ['hof-sterne', 'dorf-sterne'],
   city: {
     goals: [true, true, false, false, false, false, false], rampAt: Date.now() - ago,
@@ -77,6 +80,11 @@ async function session(opts = {}) {
       await p.waitForFunction(() => !!window.__game && window.__game.scene.getScenes(true).some((s) => ['Map', 'Menu', 'Prolog'].includes(s.scene.key)), null, { timeout: 60000 });
     },
     mapReady: async () => { await p.waitForFunction(() => window.__game.scene.isActive('Map') && window.__game.scene.getScene('Map').sys.settings.status === 5, null, { timeout: 30000 }).catch(() => console.log('KARTE NOT FOUND')); await p.waitForTimeout(400); },
+    // Was von selbst kommt, legt die Karte 0,6 bis 0,8 Sekunden nach dem Aufbau hin. Gewartet wird auf derselben Uhr, sie geht bei Last nach.
+    ruhig: async (ms = 2500) => {
+      await p.evaluate(`(() => { window.__ruhig = false; ${M}.time.delayedCall(${ms}, () => { window.__ruhig = true; }); })()`);
+      await p.waitForFunction(() => window.__ruhig, null, { timeout: 60000 }).catch(() => console.log('UHR NOT FOUND'));
+    },
     cardId: () => p.evaluate(`${M}.card ? ${M}.card.id : null`),
     waitCard: async (id) => { await p.waitForFunction((id) => { const m = window.__game.scene.getScene('Map'); return !!m.card && m.card.id === id; }, id, { timeout: 8000 }).catch(() => console.log('TAFEL NOT FOUND', id)); await p.waitForTimeout(450); },
     texts: (what) => p.evaluate(`(() => { const out = []; const walk = (o) => { if (o.type === 'Text') out.push(o.text); if (o.list) o.list.forEach(walk); }; (${what} || []).forEach(walk); return out; })()`),
@@ -144,10 +152,10 @@ check(typeof st.lastAt === 'number' && Date.now() - st.lastAt < 60000, 'Der Spie
 console.log('== Gleich wieder da, alter Stand ==');
 await p.goto('about:blank'); await p.goto(URL0);
 await p.waitForFunction(() => !!window.__game && window.__game.scene.getScenes(true).some((s) => ['Map', 'Menu', 'Prolog'].includes(s.scene.key)), null, { timeout: 60000 });
-await s.mapReady(); await p.waitForTimeout(1200);
-check(await s.cardId() === null, 'Wer gleich wieder da ist, sieht keine Tafel');
+await s.mapReady(); await s.ruhig();
+check(await s.cardId() === null, 'Wer gleich wieder da ist, sieht keine Tafel', JSON.stringify([await s.cardId(), await s.cardTexts()]));
 const old = town(5 * HOUR); delete old.lastAt;
-await s.load(old); await s.mapReady(); await p.waitForTimeout(1200);
+await s.load(old); await s.mapReady(); await s.ruhig();
 st = await s.live();
 check(await s.cardId() === null && st.city.kampf.dienst.wins === 0, 'Ein Stand von vor 0.49 zeigt beim ersten Start keine Tafel und rechnet keinen Wachdienst ab');
 

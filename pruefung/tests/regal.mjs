@@ -1,5 +1,6 @@
 // Der Laden als Regal (seit 0.99.11): Überblick links, rechts die Ausbauten als große Sachen mit Preisschild und genau einem Kaufknopf.
-// 1. Neu im Hofladen: nur die Überschrift „Ausbauen“, keine Reiter, keine Zahlen zur Automatisierung.
+// 1. Neu im Hofladen: am ersten Tag nur die Überschrift „Ausbauen“, keine Reiter, keine Zahlen zur Automatisierung. Ab dem zweiten Tag steht daneben genau
+//    ein Reiter: „Einrichten“, denn dort liegt seit 0.99.35 das geschenkte Ladenschild („Schild & Ausstattung“). Ohne Punkt, solange kein Look frei ist.
 // 2. Später: Reiter mit goldenem Punkt. Ein Tipp wählt aus, ohne die Szene neu zu bauen, unten steht alles zur Sache. Kaufen geht nur mit dem Knopf,
 //    die Sache bleibt gewählt. Ein gekaufter Sortierer zeigt gleich seine Teile. Gesperrte Helfer sagen, ab wann es sie gibt. Filialleitung am Ende des Balkens.
 // 3. Alle sieben Märkte, dazu Pleite und Meisterprüfung: Kein Text stößt an einen anderen oder ragt aus dem Bild. 4. Dasselbe im alten Look.
@@ -63,11 +64,17 @@ const zaehle = () => p.evaluate(() => { const s = window.__game.scene.getScene('
 for (const look of ['', '?look=alt']) {
   const wo = look ? 'alter Look, ' : '';
   // ---------- 1. Ganz am Anfang ----------
-  await hinein(stand({ day: 2, stars: 2, taler: 130, know: 1, news: 1, stadt: 0, seen: 1 }), look);
+  // Der erste Tag ist noch nicht geschafft (zum Beispiel „Laden geschlossen“): Es gibt nur die Ausbauten.
+  await hinein(stand({ day: 1, stars: 0, taler: 130, know: 1, news: 1, stadt: 0, seen: 1 }), look);
   // Erst mit dem Spielstand steht die Sprache fest.
   T = { ausbauen: await tr('Ausbauen'), sortierer: await tr('Sortierer'), helfer: await tr('Helfer'), einrichten: await tr('Einrichten'), max: await tr('Maximum') };
-  let v = await passt(`${wo}Anfang`);
-  check(v.texte.includes(T.ausbauen) && ![T.ausbauen, T.sortierer, T.helfer, T.einrichten].some((t) => v.knoepfe.some((k) => k.t === t)), `${wo}Anfang: nur die Überschrift „Ausbauen“, keine Reiter`, v.knoepfe.map((k) => k.t));
+  let v = await passt(`${wo}Erster Tag`);
+  check(v.texte.includes(T.ausbauen) && ![T.ausbauen, T.sortierer, T.helfer, T.einrichten].some((t) => v.knoepfe.some((k) => k.t === t)), `${wo}Erster Tag: nur die Überschrift „Ausbauen“, keine Reiter`, v.knoepfe.map((k) => k.t));
+  // Der erste Bon ist da: Jetzt kommt „Einrichten“ dazu, sonst nichts.
+  await hinein(stand({ day: 2, stars: 2, taler: 130, know: 1, news: 1, stadt: 0, seen: 1 }), look);
+  v = await passt(`${wo}Anfang`);
+  const reiter = v.knoepfe.filter((k) => Math.abs(k.y - v.spots['tab:laden'].y) < 3);
+  check(reiter.map((k) => k.t).join() === [T.ausbauen, T.einrichten].join() && !reiter.some((k) => k.punkt) && !v.knoepfe.some((k) => [T.sortierer, T.helfer].includes(k.t)), `${wo}Anfang: neben „Ausbauen“ nur der Reiter „Einrichten“, ohne Punkt, noch keine Sortierer und Helfer`, v.knoepfe.map((k) => k.t));
   check(!v.texte.some((t) => t.includes('/ 49')) && !v.texte.includes(await tr('Filialleitung')), `${wo}Anfang: keine Automatisierung, keine Filialleitung`);
   check(Object.keys(v.spots).filter((k) => k.startsWith('u:')).length === 5 && kauf(v).length === 1 && v.wahl === 'u:kombo' && kauf(v)[0].an, `${wo}Fünf Sachen im Regal, ein Kaufknopf, das Günstigste ist gewählt`, { wahl: v.wahl, kauf: kauf(v) });
   await shot(`1_anfang${look ? '_alt' : ''}`);

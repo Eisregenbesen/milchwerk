@@ -84,6 +84,11 @@ const glanz = () => g(`const nr = (p) => s.products.indexOf(p); const alle = [..
     bild: s.zeig && s.zeig.schild.active ? s.zeig.schild.list.filter((c) => c.type === 'Image' && c.texture.key.startsWith('item_')).map((c) => nr(s.products.find((q) => 'item_' + q.id === c.texture.key))).join() : '', rahmen: s.zeig ? s.zeig.rahmen.length : 0, da: !!s.zeig };`);
 /** Tippt mit der Maus auf die Karte. dx, dy von -1 bis 1: vom linken bis zum rechten Rand, von oben bis unten. */
 const tipp = async (slot, dx = 0, dy = 0) => {
+  // Ein neuer Zettel blendet sich ein. Solange er ganz durchsichtig ist, nimmt Phaser keinen Tipp darauf an. So schnell tippt niemand,
+  // auf schnellen Rechnern aber dieser Prüflauf: Darum erst warten, bis der Zettel zu sehen ist und einmal gemalt wurde.
+  await bis(`return s.orders[${slot}] && s.orders[${slot}].box.alpha > 0;`, 'der Zettel ist zu sehen');
+  const n = await g('return s.game.loop.frame;');
+  await bis(`return s.game.loop.frame > ${n + 1};`, 'ein Bild vor dem Tipp');
   const at = await g(`const o = s.orders[${slot}]; return { x: s.kartenX(${slot}) + ${dx} * (o.box.width / 2 - 7), y: o.box.y + ${dy} * (o.box.height / 2 - 7) };`);
   const q = await seite(at);
   await p.mouse.click(q.x, q.y);

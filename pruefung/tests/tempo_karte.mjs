@@ -7,6 +7,7 @@
 // 4. Ein zweiter Aufbau der Marken ohne Änderung malt keinen Text neu, und die Bänder im Weitblick sehen danach gleich aus.
 // 5. Schneeflocken und Blätter haben wenige Ecken und liegen höchstens 0,02 Punkte neben dem runden Rand. Endet mit „ALLES OK“.
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
+import { grafikUrl } from './grafik.mjs';
 import { readFileSync } from 'fs';
 const [fmt = 'port'] = process.argv.slice(2);
 const [VW, VH] = fmt === 'port' ? [360, 780] : [780, 360];
@@ -32,7 +33,8 @@ const stock = Object.fromEntries((ids.gross || []).map((id, i) => [id, [[2, 4, 6
 const shops = {}; for (const id of ['hof', 'dorf', 'markt', 'bio']) shops[id] = shop({ taler: 3000 });
 const save = { v: 3, mode: 'gross', shops, stadt: 40000, know: 15, news: 15, miles: ['hof-sterne', 'dorf-sterne', 'markt-sterne', 'bio-sterne'], started: true, sahne: 3, sahneSpent: 0, perks: {}, erfolge: [], tutDone: true, won: false, marktOpen: true, wishSeen: true, hubSeen: true, heuteSeen: true, schoenSeen: true, music: 0, sound: 0, lang: 'de', lastAt: Date.now(), story: STORY,
   ...shop({ stars: 12, seen: 13, day: 20, taler: 5000, level: 6, xp: 2000, upgrades: { regal: 1, h_leitung: 1, s_milch: 1, s_getraenke: 1, s_kuehl: 1 }, stock }), city };
-const URL0 = process.env.URL || 'file:///home/user/milchwerk/dist-single/index.html';
+// Gemessen und verglichen wird der Weg über WebGL. Ohne echte Grafikkarte nähme das Spiel seit 0.99.27 sonst Canvas.
+const URL0 = grafikUrl(process.env.URL || 'file:///home/user/milchwerk/dist-single/index.html');
 // Ein Tag ohne Fest, damit zur Jahreszeit etwas vom Himmel fällt und kein Festbild die Karte verdeckt.
 await p.addInitScript(([s, t]) => {
   const D = Date, off = new D(t).getTime() - D.now();
@@ -72,7 +74,7 @@ await p.evaluate(() => {
       m.schritt(); const neu = T.male(), aus = T.grobAus();
       m.boden.grobImmer = true; m.schritt(); const alt = T.male(), immer = T.grobAus();
       m.boden.grobImmer = false; m.schritt();
-      return { aus, immer, abweichend: T.diff(alt, neu), ebene: +m.boden.blick.split(',')[0] };
+      return { aus, immer, abweichend: T.diff(alt, neu), ebene: m.boden.stufe };
     } finally { g.loop.wake(); }
   };
   /** Alles da und keine Überblendung mehr unterwegs. */
@@ -120,7 +122,8 @@ await blick(30, 30, 1.0);
 const vorrat = await p.evaluate(async () => {
   const T = window.__T, m = window.__game.scene.getScene('Map'), bo = m.boden;
   const da = [...bo.fein].filter((q) => q.zuletzt === bo.takt && q.bild);
-  const bilder = new Map(da.map((q) => [q, q.bild]));
+  // Knapp neben dem Bild liegt eine Reserve, die geladen, aber nicht gezeichnet ist. Danach muss jede Kachel wieder so stehen wie vorher.
+  const bilder = new Map(da.map((q) => [q, q.bild])), an = new Map(da.map((q) => [q, q.bild.visible]));
   const x = m.view.x, y = m.view.y, z = m.view.z, breit = window.__game.scale.width / z;
   let bestellt = 0; const lade = bo.lade; bo.lade = function (q) { const vor = !!q.stopp; lade.call(this, q); if (!vor && q.stopp && bilder.has(q)) bestellt++; };
   // Am Kartenrand federt der Blick zurück und nimmt dabei auch die Höhe mit: Darum beide Achsen zurückstellen.
@@ -131,10 +134,10 @@ const vorrat = await p.evaluate(async () => {
   await hin(0);
   delete bo.lade;
   const sichtbar = [...bo.fein].filter((q) => q.zuletzt === bo.takt).length;
-  return { vorher: da.length, ausDemBlick: weg.length, unsichtbar, nochDa: weg.filter((q) => q.bild === bilder.get(q) && q.bild.visible && q.bild.alpha === 1).length, bestellt, sichtbar, geladen: bo.fein.size };
+  return { vorher: da.length, ausDemBlick: weg.length, unsichtbar, nochDa: weg.filter((q) => q.bild === bilder.get(q) && q.bild.visible === an.get(q) && q.bild.alpha === 1).length, gezeigt: weg.filter((q) => an.get(q)).length, bestellt, sichtbar, geladen: bo.fein.size };
 });
 check(vorrat.ausDemBlick >= 3 && vorrat.unsichtbar, 'Kacheln, die aus dem Blick rutschen, bleiben unsichtbar geladen', vorrat);
-check(vorrat.nochDa === vorrat.ausDemBlick && vorrat.bestellt === 0, 'Zurückgeschoben sind dieselben Bilder sofort wieder da, nichts wird neu bestellt', vorrat);
+check(vorrat.nochDa === vorrat.ausDemBlick && vorrat.gezeigt >= 3 && vorrat.bestellt === 0, 'Zurückgeschoben sind dieselben Bilder sofort wieder da, nichts wird neu bestellt', vorrat);
 check(vorrat.sichtbar <= 17 && vorrat.geladen <= 17 + 14, 'Sichtbar sind höchstens 17 feine Kacheln, geladen höchstens 14 mehr', vorrat);
 // Weit schieben füllt den Vorrat, er wächst aber nie über die Grenze.
 const voll = await p.evaluate(async () => { const T = window.__T, m = window.__game.scene.getScene('Map'), bo = m.boden; let max = 0; for (let i = 0; i < 40; i++) { m.view.x += (i < 20 ? 60 : -60) / m.view.z; m.view.y += (i % 10 < 5 ? 50 : -50) / m.view.z; m.apply(); await T.bilder(1); max = Math.max(max, bo.fein.size); } return max; });

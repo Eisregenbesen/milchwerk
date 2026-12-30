@@ -50,7 +50,8 @@ const hubTap = async (kind, id, wait = 450) => { const k = await btn(kind, id); 
 const pay = () => p.evaluate(`${M}.payBtn ? { ...${M}.payBtn } : null`);
 // Die Kennung des Bodens endet außerhalb des Sommers auf die Jahreszeit (~f, ~h, ~w). Die wechselt alle drei Tage und zählt hier nicht.
 const ground = () => p.evaluate(`(() => { const z = ${M}.boden.stand; return z.look + (z.stein ? 's' : '') + (z.steg ? 'g' : ''); })()`);
-const objKeys = () => p.evaluate(`[...${M}.bilder.dinge].map(d => d.key)`);
+// Auf den Vorplätzen der Märkte stehen seit 0.99.43 kleine Schmuckstücke, am Bahnhof auch eine Laterne. Sie zählen nicht zur Straße.
+const objKeys = (vorplatz = false) => p.evaluate(`[...${M}.bilder.dinge].filter(d => /^vorplatz_/.test(d.name) === ${vorplatz}).map(d => d.key)`);
 const carKeys = () => p.evaluate(`${M}.cars.map(c => c.o.texture.key)`);
 const workBox = () => texts(`${M}.workBox ? [${M}.workBox] : []`);
 const T = {
@@ -251,6 +252,7 @@ let cars = await carKeys();
 const town = await p.evaluate(`(() => { const t = ${M}.t; return { lamps: t.lamps.length, sites: t.sites.map(x => x.id) }; })()`);
 check(s.city.works.steinbruecke === 9 && s.taler.hof === 3000000 && s.taler.dorf === 10000000 && s.stadt === 5000000, 'Stand mit sieben Märkten: acht Projekte stehen bei neun Raten', JSON.stringify(s.city.works));
 check((await ground()) === '1' && keys.filter((k) => k.startsWith('baustelle_')).length === 4 && !keys.includes('deko_laterne') && !cars.some((k) => k.startsWith('bus_')) && cars.length >= 8, 'Vier Baustellen, keine Laterne, kein Bus: Fertig ist erst das Pflaster', JSON.stringify([await ground(), keys.filter((k) => /baustelle/.test(k)), cars]));
+check((await objKeys(true)).filter((k) => k === 'deko_laterne').length === 1, 'Die einzige Laterne steht auf dem Vorplatz des Bahnhofs', JSON.stringify(await objKeys(true)));
 // Stadtschreiber, Stufe 3: führt die Gewinne ab, nur nicht dort, wo gerade gespielt wird, und nicht ohne Filialleitung.
 await hub('helfer');
 ct = await cardTexts();

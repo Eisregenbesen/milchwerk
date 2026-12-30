@@ -5,7 +5,8 @@
 //  wirklich     Rätsel: Nach „Neu mischen“ und „Zug zurück“ steht auf dem Knopf wieder „Neu mischen“.
 //  mitternacht  Tages-Challenge: Steht die Vorschau über Mitternacht offen, zeigt „Los geht’s“ erst den neuen Tag und startet dann ihn.
 //  prolog       Der Prolog aus der Pause dreht sich mit, danach steht der Spieltag im neuen Format und ist noch pausiert.
-//  zeiger       Einstieg: Der Zeigefinger auf der ersten Bestellung ist voll zu sehen, auch wenn er beim Ablegen gerade ausblendete.
+//  zeiger       Einstieg: Der Zeigefinger auf der ersten Bestellung ist voll zu sehen, auch wenn er beim Zugreifen gerade ausblendete.
+//               Seit 0.99.43 verschwindet er, solange man die Milch selbst zieht.
 //  finale       Im Finale blättert auch ein Tipp neben die Blase weiter, wie in den anderen Szenen. Die Karte darunter bleibt gesperrt.
 //  wagen        Der Lieferwagen mit der Postkarte fährt aus dem Bild, statt unterwegs zu verschwinden, und ist danach weg.
 //  ton          Umgebungsgeräusche: Nach mehreren App-Wechseln laufen auf der Karte nicht mehr Schleifen als vorher, im Laden keine.
@@ -266,17 +267,18 @@ await run('zeiger', async () => {
   await seed(v3({ tutDone: false, know: 0, news: 0, seen: 0, story: { ...STORY, moments: [], notes: [], handover: 0 } }));
   await start('Game', {});
   const J = `const s = window.__game.scene.getScene('Game'), j = s.jacki;`;
-  // Milch einräumen, bis der Finger auf eine Bestellung zeigt. Losgelassen wird immer, während er gerade ausblendet.
-  let blass = 0;
+  // Milch einräumen, bis der Finger auf eine Bestellung zeigt. Zugegriffen wird immer, während er gerade ausblendet.
+  let blass = 0, gezogen = 0;
   for (let k = 0; k < 5; k++) {
     await until(`${J} return !!j?.target;`, 'Der Finger zeigt etwas');
     const at = await p.evaluate(`(() => { ${J} return { von: j.source, nach: j.target }; })()`);
     if (!at.von) break;
     const a = await page(at.von), c = await page(at.nach);
-    await p.mouse.move(a.x, a.y); await p.mouse.down(); await p.mouse.move((a.x + c.x) / 2, (a.y + c.y) / 2, { steps: 4 }); await p.mouse.move(c.x, c.y, { steps: 4 });
     // Den Finger kurz vor das Ausblenden stellen und warten, bis er blass ist.
     await p.evaluate(`(() => { ${J} j.clock = 2100; })()`);
     await until(`${J} return j.hand.alpha < 0.9;`, 'Der Finger blendet aus', 9000);
+    await p.mouse.move(a.x, a.y); await p.mouse.down(); await p.mouse.move((a.x + c.x) / 2, (a.y + c.y) / 2, { steps: 4 }); await p.mouse.move(c.x, c.y, { steps: 4 });
+    if (await until(`${J} return !j.hand.visible;`, 'Beim eigenen Griff verschwindet der Finger', 9000)) gezogen++;
     blass = await p.evaluate(`(() => { ${J} return j.hand.alpha; })()`);
     const tut = await p.evaluate(`(() => { ${J} return s.tut; })()`);
     await p.mouse.up();
@@ -284,7 +286,7 @@ await run('zeiger', async () => {
     await p.waitForTimeout(700);
   }
   const e = await p.evaluate(`(() => { ${J} return { tut: s.tut, von: j.source, nach: !!j.target, alpha: j.hand.alpha, da: j.hand.visible }; })()`);
-  check(!e.von && e.nach && e.da && blass < 0.9, 'Die Milch lag, während der Finger ausblendete, jetzt zeigt er auf die Bestellung', { ...e, blass });
+  check(!e.von && e.nach && e.da && gezogen >= 2 && blass < 0.9, 'Zugegriffen, während der Finger ausblendete: Jetzt zeigt er auf die Bestellung', { ...e, blass, gezogen });
   check(e.alpha === 1, 'Der Finger auf der Bestellung ist voll zu sehen', e);
   await shot('zeiger');
 });
