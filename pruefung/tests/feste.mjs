@@ -188,7 +188,10 @@ await p.evaluate(() => { window.__fest.FEST_WARE.share = 1; });
 await d.start();
 check((await s.count('Game', 'fest_bulb')) >= 8 && (await s.count('Game', 'fest_flake')) >= 6, 'Im Fenster des Ladens: Lichterkette und Schnee', `${await s.count('Game', 'fest_bulb')} Lichter`);
 await d.stock();
-let ware = await d.g(`const all = s.items.concat(s.shelves.flatMap(sh => sh.items)); const f = all.filter(i => i.fest); return { alle: all.length, fest: f.length, sorten: [...new Set(f.map(i => i.product.id))], aufkleber: f.every(i => i.list.some(c => c.texture && c.texture.key === 'fest_sticker_advent')) };`);
+const zaehl = () => d.g(`const all = s.items.concat(s.shelves.flatMap(sh => sh.items)); const f = all.filter(i => i.fest); return { alle: all.length, fest: f.length, sorten: [...new Set(f.map(i => i.product.id))], aufkleber: f.every(i => i.list.some(c => c.texture && c.texture.key === 'fest_sticker_advent')) };`);
+let ware = await zaehl();
+// Was der Wagen bringt, ist Zufall. Selten ist keine Milch dabei, dann kommt er noch einmal.
+for (let k = 0; k < 6 && !ware.fest; k++) { await d.stock(); ware = await zaehl(); }
 const mainId = await p.evaluate(() => { const s = window.__save(); return s.mode === 'hof' ? 'vollmilch' : null; });
 check(ware.fest > 0 && ware.sorten.length === 1 && ware.sorten[0] === mainId && ware.aufkleber, 'Festware kommt mit der Lieferung: nur die Milch des Ladens, mit Lebkuchen-Aufkleber', JSON.stringify(ware));
 await s.shot('3_festware');

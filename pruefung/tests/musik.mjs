@@ -1,4 +1,4 @@
-// Musik (seit 0.XX fertige Aufnahmen aus Suno): gemütlich als Voreinstellung, Techno wählbar, kurze Melodien, sanfte Übergänge.
+// Musik (seit 0.99.53 fertige Aufnahmen aus Suno): gemütlich als Voreinstellung, Techno wählbar, kurze Melodien, sanfte Übergänge.
 // node tests/musik.mjs <port|land> <de|en|es|ru>     Bilder nach /tmp/t (Mu<p|l>_<sprache>_*.png). Endet mit „ALLES OK“.
 // 1. Alter Spielstand ohne Musik-Art: gemütlich. Karte und Titelbild, Läden und Milchwache haben ihr eigenes Lied. Innerhalb eines Orts
 //    (Laden, Spieltag, Drehen) läuft es einfach weiter, beim Zurückkommen geht es dort weiter, wo es war. Im Laden wechseln sich zwei
@@ -91,12 +91,15 @@ await shot('1_karte');
 await zuerst(0);
 /** Wechselt der Ort das Lied, beginnt das Mitschreiben neu. */
 const neu = async (id, wo) => { check((await playing(id)) === id, `${wo}: ${id} spielt`, await now()); if (zuletzt?.song !== id) zuletzt = null; };
+// Weg vom Anfang, sonst fiele beim Zurückkommen nicht auf, wenn das Lied von vorn begänne.
+await p.evaluate(() => window.__music.music.spule(100));
+await playing(KARTE);
+const stelleKarte = (await now()).stelle;
 await p.evaluate(() => window.__town.play(window.__game.scene.getScene('Map')));
 await on('Shop');
-const stelleKarte = (await now()).stelle;
 await neu(LADEN, 'im Laden');
 await weiter('im Laden');
-// Neue Ware: seit 0.XX ein Karton mit zwei Marimba-Tönen (von Eisi ausgesucht) statt der Hupe.
+// Neue Ware: seit 0.99.53 ein Karton mit zwei Marimba-Tönen (von Eisi ausgesucht) statt der Hupe.
 await p.evaluate(() => { const s = window.__music.sfx; window.__ware = []; for (const k of ['lieferung', 'truck']) { const f = s[k]; s[k] = () => { window.__ware.push(k); f(); }; } });
 await p.evaluate(() => window.__game.scene.getScene('Shop').scene.start('Game'));
 await on('Game');
@@ -116,7 +119,7 @@ await p.evaluate(() => window.__game.scene.getScene('Game').scene.start('Map'));
 await on('Map');
 await neu(KARTE, 'zurück auf der Karte');
 const wieder = (await now()).stelle;
-check(KARTE === LADEN || (wieder > 0.5 && wieder < stelleKarte + 25), 'und es geht dort weiter, wo es aufgehört hat', { vorher: +stelleKarte.toFixed(1), jetzt: +wieder.toFixed(1) });
+check(stelleKarte > 20 && wieder >= stelleKarte && wieder < stelleKarte + 25, 'und es geht dort weiter, wo es aufgehört hat', { vorher: +stelleKarte.toFixed(1), jetzt: +wieder.toFixed(1) });
 await weiter('zurück auf der Karte');
 await p.evaluate(() => window.__town.doors.wachhaus.go(window.__game.scene.getScene('Map')));
 await on('Battle');
@@ -126,6 +129,8 @@ await shot('2_wache');
 await p.evaluate(() => window.__game.scene.getScene('Battle').scene.start('Map'));
 await on('Map');
 await neu(KARTE, 'aus der Wache zurück');
+const nachWache = (await now()).stelle;
+check(nachWache >= wieder && nachWache < wieder + 25, 'auch danach geht es dort weiter', { vorher: +wieder.toFixed(1), jetzt: +nachWache.toFixed(1) });
 await weiter('aus der Wache zurück');
 check((await now()).geladen.every((s) => !s.startsWith('techno')), 'die Techno-Musik lädt erst, wenn jemand sie wählt', (await now()).geladen);
 // Im Wechsel: Ist im Laden ein Lied zu Ende, kommt das andere, danach wieder das erste, beide von vorn.
@@ -144,19 +149,23 @@ if (LADEN2) {
     check(spielt === dann && m.want === dann && m.stelle < 3, `nach dem Ende von ${erst} beginnt ${dann} von vorn`, { spielt, stelle: +m.stelle.toFixed(1) });
   }
 }
-// Ein Lied lässt sich nicht laden: Ein anderes derselben Art springt ein.
+// Zwei Lieder lassen sich nicht laden: Auf der Karte springt ein anderes derselben Art ein, im Laden das andere Ladenlied.
 if (KARTE !== LADEN) {
   // Kaputt gemacht wird es, bevor das Spiel startet: Es lädt die erste Musik sofort.
-  await p.addInitScript((id) => document.addEventListener('readystatechange', () => {
-    const el = location.hash === '#kaputt' && document.readyState === 'interactive' && document.getElementById(`musik-${id}-paket`);
-    if (el) el.textContent = 'AAAA';
-  }), KARTE);
+  await p.addInitScript((ids) => document.addEventListener('readystatechange', () => {
+    if (location.hash !== '#kaputt' || document.readyState !== 'interactive') return;
+    for (const id of ids) { const el = document.getElementById(`musik-${id}-paket`); if (el) el.textContent = 'AAAA'; }
+  }), [KARTE, LADEN2]);
   await load(done, URL0 + '#kaputt');
   await on('Map');
   await p.keyboard.press('q');
   await p.waitForFunction(() => window.__music.music.now().song, null, { timeout: 15000 }).catch(() => 0);
   const n = await now();
   check(n.song?.startsWith('gemuetlich') && n.song !== KARTE && n.want === KARTE, 'das Kartenlied ist kaputt: ein anderes gemütliches Lied spielt', { song: n.song, want: n.want });
+  await zuerst(1);
+  await p.evaluate(() => window.__town.play(window.__game.scene.getScene('Map')));
+  await on('Shop');
+  check((await playing(LADEN)) === LADEN && (await want()) === LADEN, 'das zweite Ladenlied ist kaputt: das erste ist an der Reihe', await now());
 }
 // Das Titelbild (Hofladen noch nicht geschafft) und der Hofladen.
 await load(v3({ stars: 12, seen: 6 }));
@@ -356,7 +365,7 @@ if (L === 'de') {
     const zwei = await lieder(art, 'dorf');
     for (const [von, zu] of [zwei, [...zwei].reverse()]) {
       const lang = await p.evaluate(async (id) => (await window.__music.ladeMusik(id)).laenge, von);
-      const x = await r(von, 16, { ab: lang - 8, then: zu, folgt: true, win: 0.25 });
+      const x = await r(von, 16, { ab: lang - 8, then: zu, folgt: 1.1, win: 0.25 });
       const allein = await r(zu, 6, { ab: 0, win: 0.25 });
       const still = x.rms.slice(6).filter((v) => v < 0.004).length / 4;
       check(still <= 1 && x.peak < 0.9, `Wechsel im Laden ${von} → ${zu}: höchstens eine Sekunde Pause`, { still, spitze: x.peak });
@@ -364,6 +373,10 @@ if (L === 'de') {
       const kraft = (l) => Math.sqrt(l.reduce((a, v) => a + v * v, 0) / l.length);
       const v = kraft(x.rms.slice(8 * 4 + 7, 8 * 4 + 19)) / kraft(allein.rms.slice(7, 19));
       check(v > 0.8 && v < 1.25, `${zu} spielt danach so laut wie sonst`, +v.toFixed(2));
+      // Stockt das Spiel gerade und der Wechsel kommt zu spät, darf der Anfang des alten Lieds nicht dazwischenklingen.
+      const spaet = await r(von, 16, { ab: lang - 8, then: zu, folgt: 0.4, win: 0.25 });
+      const anders = Math.max(...x.rms.slice(33, 40).map((v, i) => Math.abs(spaet.rms[33 + i] - v)));
+      check(anders < 0.002, `${von} → ${zu}, spät gewechselt: vom alten Lied ist nichts mehr zu hören`, +anders.toFixed(4));
     }
   }
   // Eine kurze Melodie über der Musik: Die Musik duckt sich, nichts übersteuert.

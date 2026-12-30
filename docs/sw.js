@@ -1,14 +1,22 @@
 // Milchwerk ohne Netz: Diese Datei hält das Spiel im Speicher des Geräts.
 // STAND ändert sich mit jeder neuen Fassung (tools/github.mjs setzt ihn), dann holt der Browser alles neu.
-const STAND = '0.99.52-a1409281d1';
+const STAND = '0.99.53-d6f41f4a9a';
 const CACHE = 'milchwerk-' + STAND;
 // Bilder und Musik sind groß und ändern sich selten: Sie haben ihren eigenen Speicher und bleiben über neue Fassungen hinweg liegen.
 const PAKETE = ["karte3d.pack?v=7469d825b4","stil3d.pack?v=cc1bb3ed3c"];
 // Die ersten zwei Lieder (Karte und Laden in der voreingestellten Art) kommen gleich nach den Bildern, die übrigen, wenn das Spiel sie lädt.
+// Hat eine neue Fassung ein Lied geändert, das schon da war, kommt es auch gleich mit.
 const MUSIK = ["musik-gemuetlich_karte.pack?v=0e5634450f","musik-gemuetlich.pack?v=c546c0080c","musik-gemuetlich_laden.pack?v=8ded8fda62","musik-gemuetlich_wache.pack?v=b706ea5117","musik-techno.pack?v=63929692eb","musik-techno_karte.pack?v=4942038ae4","musik-techno_laden.pack?v=694e37f980","musik-techno_wache.pack?v=43c8d2cf5d"];
 const BILDER = 'milchwerk-karte';
+/** So lange (ms) wartet der Offline-Speicher höchstens auf die Musik, bevor er loslegt. */
+const GEDULD = 60000;
 const FILES = ['./', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
   'icons/maskable-192.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png'];
+
+async function lied(c, adresse, immer) {
+  if (await c.match(adresse)) return;
+  if (immer || await c.match(adresse, { ignoreSearch: true })) await c.add(adresse).catch(() => {});
+}
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE)
@@ -18,7 +26,7 @@ self.addEventListener('install', (e) => {
     // Wer eine ältere Fassung hat, behält sie, bis die neuen ganz da sind.
     .then((c) => Promise.all(PAKETE.map((p) => c.match(p).then((da) => da || c.add(p).catch((e) => { if (self.registration.active) throw e; }))))
       // Ohne Musik geht es zur Not auch: Sie kommt dann in den Speicher, sobald das Spiel sie lädt.
-      .then(() => Promise.all(MUSIK.slice(0, 2).map((m) => c.match(m).then((da) => da || c.add(m).catch(() => {}))))))
+      .then(() => Promise.race([Promise.all(MUSIK.map((m, i) => lied(c, m, i < 2))), new Promise((ok) => setTimeout(ok, GEDULD))])))
     .then(() => self.skipWaiting()));
 });
 

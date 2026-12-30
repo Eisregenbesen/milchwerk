@@ -30,14 +30,15 @@ await p.keyboard.press('q');
 await p.waitForFunction(() => window.__music.music.now().song, null, { timeout: 20000 });
 const plan = await p.evaluate(async () => {
   const m = window.__music.music, warte = (ms) => new Promise((ok) => setTimeout(ok, ms));
-  // Der ungünstigste Augenblick: kurz bevor der nächste Teil geplant wird.
+  // Der ungünstigste Augenblick: kurz bevor der nächste Teil geplant wird. Einmal bis hinter die Planung zusehen, dann auf den nächsten warten.
   let kleinste = Infinity;
-  for (const bis = performance.now() + 25000; performance.now() < bis;) {
+  for (let vor = m.now().voraus, bis = performance.now() + 25000; performance.now() < bis;) {
+    await warte(20);
     const v = m.now().voraus;
-    kleinste = Math.min(kleinste, v);
-    if (v < 6.3) break;
-    await warte(40);
+    if (v > vor + 1) break;
+    kleinste = Math.min(kleinste, vor = v);
   }
+  for (const bis = performance.now() + 25000; performance.now() < bis && m.now().voraus > kleinste + 0.15;) await warte(20);
   const vorher = m.now();
   for (const t = performance.now(); performance.now() - t < 4000;) { /* nichts geht mehr */ }
   const direkt = m.now();
