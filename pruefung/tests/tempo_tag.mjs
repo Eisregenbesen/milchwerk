@@ -32,7 +32,10 @@ const stock = Object.fromEntries((ids.gross || []).map((id, i) => [id, [[2, 4, 6
 const shops = {}; for (const id of ['hof', 'dorf', 'markt', 'bio']) shops[id] = shop({ taler: 3000 });
 const save = { v: 3, mode: 'gross', shops, stadt: 40000, know: 15, news: 15, miles: ['hof-sterne', 'dorf-sterne', 'markt-sterne', 'bio-sterne'], started: true, sahne: 3, sahneSpent: 0, perks: {}, erfolge: [], tutDone: true, won: false, marktOpen: true, wishSeen: true, hubSeen: true, music: 0, sound: 0, lang: 'de', story: STORY,
   ...shop({ stars: 12, seen: 13, day: 20, taler: 5000, level: 6, xp: 2000, upgrades: { regal: 1, h_leitung: 1, s_milch: 1, s_getraenke: 1, s_kuehl: 1 }, stock }), city };
-await p.goto(process.env.URL || 'file:///home/user/milchwerk/dist-single/index.html');
+// Diese Prüfung liest WebGL-Pixel und zählt die vom WebGL-Renderer wiederholten Pfade.
+const url = new URL(process.env.URL || 'file:///home/user/milchwerk/dist-single/index.html');
+url.searchParams.set('grafik', 'webgl');
+await p.goto(url.href);
 await p.evaluate((s) => { localStorage.clear(); localStorage.setItem('milchwerk-save-v2', JSON.stringify(s)); Storage.prototype.setItem = () => {}; }, save);
 await p.reload();
 await p.waitForFunction(() => window.__game && window.__game.scene.isActive('Map') && window.__game.scene.getScene('Map').sys.settings.status === 5, null, { timeout: 60000 });
@@ -54,7 +57,9 @@ const r = await p.evaluate(() => {
   const g = window.__game;
   const s = g.scene.getScene('Game');
   const S = window.__hidpi.factor();
-  const out = { S };
+  // plastik.fuellung besteht beim aktuellen Stil aus Schatten und Farbfläche.
+  // Im einfachen Stil gibt es nur die Farbfläche.
+  const out = { S, sollPfade: window.__stil.da() ? 2 : 1 };
   g.loop.sleep();
   // Wie oft jedes Bild geleert wird.
   const zaehle = (bilder) => { const n = bilder.map(() => 0); bilder.forEach((b, i) => { b.clear = function () { n[i]++; return Object.getPrototypeOf(this).clear.call(this); }; }); return { n, ende: () => bilder.forEach((b) => { delete b.clear; }) }; };
@@ -157,14 +162,14 @@ check(nur(r.lieferung, 2) && r.lieferBreit > 100, 'Rückt die Lieferung, wird nu
 check(r.lieferLeer.befehle === 0, 'In den letzten Sekunden ist der Lieferbalken leer', r.lieferLeer);
 check(r.uhrKlein[0] <= 1 && r.uhrKlein.slice(1).every((v) => v === 0), 'Die Uhr wird nicht in jedem Schritt neu gemalt', r.uhrKlein);
 check(nur(r.uhrSprung, 0), 'Springt die Uhr, wird nur sie neu gemalt', r.uhrSprung);
-check(r.uhr.marken === 8 && r.uhr.pfade === 3 && r.uhr.fremd === 0, 'Die Uhr hat ihren Balken und acht Stundenmarken', r.uhr);
+check(r.uhr.marken === 8 && r.uhr.pfade === r.sollPfade && r.uhr.fremd === 0, 'Die Uhr hat ihren Balken und acht Stundenmarken', r.uhr);
 check(Math.abs(r.uhr.breit - r.uhr.soll) <= hp && Math.abs(r.uhr.punkte - Math.round(r.uhr.punkte)) < 1e-6, 'Die Uhr rückt in ganzen Bildpunkten und liegt höchstens einen halben daneben', r.uhr);
 check(nur(r.kombo.n, 3) && r.kombo.befehle > 0 && nur(r.komboWeg.n, 3) && r.komboWeg.befehle === 0, 'Der Kombo-Balken kommt und geht für sich allein', [r.kombo, r.komboWeg]);
 if (r.sortierer) check(nur(r.sortierer.halb, 4) && nur(r.sortierer.voll, 4) && r.sortierer.still.every((v) => v === 0), 'Ein Sortierer malt nur seinen eigenen Balken neu, ein wartender gar nicht', r.sortierer);
 else check(false, 'Der Laden hat Sortierer (sonst prüft dieser Lauf zu wenig)');
 if (r.maschine) check(nur(r.maschine.an, r.maschine.nr) && r.maschine.befehle > 0 && nur(r.maschine.aus, r.maschine.nr) && r.maschine.leer === 0, 'Eine Maschine malt nur ihren eigenen Balken, steht sie still, ist er leer', r.maschine);
 const runde = [...r.rund.pfade, r.rund.uhr];
-check(r.rund.fremd === 0 && r.rund.pfade.length === 3, 'Laufende Balken kommen ohne Phasers Bögen aus', { fremd: r.rund.fremd, pfade: r.rund.pfade.length });
+check(r.rund.fremd === 0 && r.rund.pfade.length === r.sollPfade, 'Laufende Balken kommen ohne Phasers Bögen aus', { fremd: r.rund.fremd, pfade: r.rund.pfade.length });
 check(runde.every((q) => q.punkte >= 8 && q.punkte <= 80), 'Runde Enden haben wenige Punkte', runde.map((q) => q.punkte));
 check(runde.every((q) => q.ecke < 1e-6 && q.sehne <= 0.0201), 'Runde Enden liegen höchstens 0,02 Spielpunkte neben dem Kreis', runde.map((q) => +q.sehne.toFixed(4)));
 const gelb = (c) => c[0] > 200 && c[1] > 170 && c[2] < 190;
@@ -172,7 +177,7 @@ check(gelb(r.bild.uhr) && !gelb(r.bild.hinterUhr), 'Im Bild: Die Uhr ist gelb un
 check(r.bild.lieferung[2] > 170 && r.bild.lieferung[0] < 140, 'Im Bild: Der Lieferbalken ist blau', r.bild.lieferung);
 if (r.zettel) {
   check(r.zettel.rinne === 'Graphics' && r.zettel.rinneBefehle > 0 && r.zettel.vorKunde, 'Bestellzettel: Die Rinne liegt als eigenes Bild unter dem Geduldsbalken', r.zettel);
-  check(r.zettel.still.join() === '0,0' && r.zettel.bewegt.join() === '0,1' && r.zettel.fremd === 0 && r.zettel.pfade === 3, 'Bestellzettel: Sinkt die Geduld, wird nur der Balken neu gemalt', r.zettel);
+  check(r.zettel.still.join() === '0,0' && r.zettel.bewegt.join() === '0,1' && r.zettel.fremd === 0 && r.zettel.pfade === r.sollPfade, 'Bestellzettel: Sinkt die Geduld, wird nur der Balken neu gemalt', r.zettel);
 } else check(false, 'Es gibt eine Bestellung (sonst prüft dieser Lauf zu wenig)');
 check(r.ware.n > 0 && r.ware.num === 0 && r.ware.stumm === 0 && r.ware.kreis > 0, 'Ware: kein unsichtbarer Text mehr, der Frische-Kreis ist da', r.ware);
 check(!r.mittag.himmel && !r.mittag.schatten, 'Mittags sind Abendrot und Schatten unsichtbar', r.mittag);
@@ -192,4 +197,5 @@ const abend = await p.evaluate(() => {
 check(abend.ende && abend.rest < 0 && abend.nach === abend.vor, 'Feierabend beim Vorspulen: Die Uhr springt nicht mehr weiter', abend);
 await b.close();
 console.log('errors', errs);
+if (fails.length || errs.length) process.exitCode = 1;
 console.log(fails.length || errs.length ? `FEHLER: ${fails.join(' · ')}` : 'ALLES OK');

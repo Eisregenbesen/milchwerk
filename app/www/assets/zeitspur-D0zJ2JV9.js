@@ -1,0 +1,1 @@
+var e={aktiv:!0,vorbereitet:0,bonTreffer:0,paletten:0,gemeinsam:0,freiKiB:0,ruhendeMotive:0,taler:0},t={wert:void 0,start(){return this.wert?performance.now():0},ende(e,t){this.wert?.(e,performance.now()-t)}};export{e as n,t};

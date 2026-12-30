@@ -10,13 +10,29 @@ async function lauf(url,alt){
    for(const art of ['Schieben','Zoom','Fahrt']){
      const wert=await p.evaluate(art=>{
        const b=m.bilder,dinge=[...b.dinge],proto=Object.getPrototypeOf(dinge[0]);
-       const pruefe=proto.pruefe,faktor=proto.faktor,schritt=m.schritt;
-       let umrechnung=0,sicht=0,schritte=0,abgleich=0,reserve=0,kacheln=0,differenz=0,anker=0;
+       const pruefe=proto.pruefe,faktor=proto.faktor,schritt=m.schritt,draussen=proto.draussen;
+       let ausgelassen=0,umrechnung=0,sicht=0,schritte=0,abgleich=0,reserve=0,kacheln=0,differenz=0,anker=0;
+       const waehle=b.waehleUmfeld;
+       let bestand=0,nah=0,vorauswahl=0;
+       if(waehle)b.waehleUmfeld=function(v){vorauswahl+=this.dinge.size;return waehle.call(this,v);};
        const fehler=new Set();
        let zaehle=true;
        proto.faktor=function(t){if(zaehle)umrechnung++;return faktor.call(this,t)};
        proto.pruefe=function(v,merken){sicht++;return pruefe.call(this,v,merken)};
-       m.schritt=function(){schritte++;return schritt.call(this)};
+       // Ab 0.99.47 zusätzlich zählen, wie oft das gemeinsame Rechteck
+       // eine Detailprüfung außerhalb des Sichtfelds erspart.
+       if(draussen)proto.draussen=function(v){
+         const weg=draussen.call(this,v);
+         if(weg)ausgelassen++;
+         return weg;
+       };
+       m.schritt=function(){
+         schritte++;
+         const r=schritt.call(this);
+         bestand+=b.dinge.size;
+         nah+=b.nah?.size??b.dinge.size;
+         return r;
+       };
        const n=96;
        try{
          for(let i=0;i<n;i++){
@@ -56,13 +72,17 @@ async function lauf(url,alt){
            }
          }
        }finally{
+         if(waehle)b.waehleUmfeld=waehle;
+         if(draussen)proto.draussen=draussen;
          proto.faktor=faktor;proto.pruefe=pruefe;m.schritt=schritt;
          m.touches.clear();m.drag=null;m.gestureMoved=false;
        }
-       return {art,n,schritte,sicht,umrechnung,abgleich,differenz,anker,reserve,kacheln,fehler:[...fehler].slice(0,6)};
+       return {art,n,schritte,bestand,nah,vorauswahl,sicht,ausgelassen:draussen?ausgelassen:undefined,umrechnung,abgleich,differenz,anker,reserve,kacheln,fehler:[...fehler].slice(0,6)};
      },art);
      console.log(JSON.stringify({alt,...wert}));
      assert.deepEqual(wert.fehler,[]);
+     if(wert.vorauswahl && art==='Schieben')assert.ok(wert.nah+wert.vorauswahl<wert.bestand);
+     if(wert.ausgelassen!=null)assert.ok(wert.ausgelassen>0);
      if(art==='Zoom'){
        assert.ok(wert.anker<1e-5);
        assert.ok(alt?wert.schritte>=4*wert.n:wert.schritte<=wert.n+2);
@@ -71,6 +91,20 @@ async function lauf(url,alt){
      await blick(p,1800,2100,1.08);
    }
    if(!alt){
+     // Dasselbe Ausschnittobjekt bewegt sich vom leeren Gelände direkt
+     // über eine Randwolke. Ihre Ebene muss sofort wieder sichtbar werden.
+     const wolke=await p.evaluate(()=>{
+       const d=[...m.bilder.dinge].find(o=>o.key.startsWith('wolke_'));
+       const v={x:-100000,y:-100000,w:600,h:600};
+       m.wolken(500,v);
+       const leer=!d.opt.ebene.visible;
+       v.x=d.x-300;v.y=d.y-300;
+       m.wolken(700,v);
+       const rand=d.opt.ebene.visible;
+       m.schritt();
+       return {leer,rand};
+     });
+     assert.deepEqual(wolke,{leer:true,rand:true});
      // Bei zwei Fingern den Punkt unter ihrer Mitte festhalten.
      const pinch=await p.evaluate(()=>{
        m.touches.set(1,{x:400,y:310});m.touches.set(2,{x:700,y:310});m.startGesture(0);

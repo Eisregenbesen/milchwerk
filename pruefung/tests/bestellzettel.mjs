@@ -15,7 +15,7 @@ import { laden } from './_laden.mjs';
 const [fmt = 'port', L = 'de'] = process.argv.slice(2);
 const [VW, VH] = fmt === 'port' ? [720, 1280] : fmt === 'land' ? [1280, 720] : [360, 780];
 mkdirSync('/tmp/t', { recursive: true });
-const exe = existsSync('/usr/bin/google-chrome') ? '/usr/bin/google-chrome' : '/opt/pw-browsers/chromium';
+const exe = process.env.CHROME || ['/usr/bin/google-chrome', '/usr/bin/chromium', '/opt/pw-browsers/chromium'].find(existsSync);
 const b = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
 const errs = [], fails = [];
 const check = (ok, what, info = '') => { console.log(ok ? 'ok    ' : 'FEHLER', what, ok ? '' : JSON.stringify(info)); if (!ok) fails.push(what); };

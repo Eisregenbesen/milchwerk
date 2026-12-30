@@ -27,16 +27,46 @@ export function vorbereiten({city,maschinen,ton}) {
 
 // Bildabstand bis zum nächsten POST_RENDER. 'cpu' misst die verstrichene Zeit
 // von PRE_STEP bis POST_RENDER im Prozess, einschließlich Wartezeiten auf der VM.
-export function bildfenster({ort,ms,aufVerkauf=false}) {
+export function bildfenster({ort,ms,aufVerkauf=false,vorSchritt,startMs=0}) {
   return new Promise(resolve=>{
     const g=__game,s=g.scene.getScenes(true).find(s=>s.scene.key!=='Cursor'),anfang=performance.now();
     const delta=[],arbeit=[],simulation=[],zeichnen=[], vorab=window.__tempo?.flaechen??0,bedient=s.stats?.served??0;
-    let letzter,pre,render,verlaengert=false;
+    let letzter,pre,render,verlaengert=false,begrenztMs=0,zwischenMs=0;
+    let schritt,paletteMs=0,kameraMs=0,stadtBilder=0,texte=window.__tempo?.geladen??0;
+    const spitzen=[],aktionen=[],rund=x=>+x.toFixed(2);
+    const spur=window.__takt?.zeitspur, phasen={}, bildMs={};
+    const detailBilder=[0,0,0];
+    const treffer=window.__tempo?.regalTreffer??0;
+    const mobil=window.__takt?.mobilStat;
+    const vorher=mobil?.vorher??0,gespart=mobil?.gespart??0;
+    const druckStart=window.__tempo?.druckTreffer??0, neuStart=window.__tempo?.druckNeu??0;
+    const pruefStart=mobil?.pruefMs??0;
+    let langsam=0,serie=0,laengste=0,warteSpitzen=0,spielSpitzen=0;
+    const uploads=window.__tempo?.geladen??0,vertagt=window.__tempo?.textVertagt??0;
+    let bildStart,impulsMs,entfernt=0;
+    const werte=(name,dauer)=>{
+      const p=phasen[name]??={aufrufe:0,gesamtMs:0,maxMs:0};
+      p.aufrufe++;p.gesamtMs+=dauer;
+      p.maxMs=Math.max(p.maxMs,dauer);
+      bildMs[name]=(bildMs[name]??0)+dauer;
+    };
+    if(spur)spur.wert=werte;
+    const weg=()=>{entfernt++;};
+    g.textures?.on('removetexture',weg);
+    const neu=key=>{if(key.startsWith('karte3d-'))stadtBilder++;};
+    g.textures?.on('addtexture',neu);
     const vor=()=>{render=performance.now();};
     // Die ersten fünf Messfenster bleiben mit 0.99.33 vergleichbar.
     // In den beiden Zusatzfenstern gehört auch die Kamerabewegung zur Messzeit.
     const begin=()=>{
-      pre=performance.now();
+      schritt=performance.now();
+      // Phasers Zeitstempel stammt aus dem Browser-Callback. Die Differenz
+      // zum Schritteintritt ist keine direkte Messung der GPU oder der GC.
+      const zeit=g.loop?.now;
+      impulsMs=zeit>0 && zeit<=schritt && bildStart>0 && zeit>bildStart ? rund(zeit-bildStart) : undefined;
+      bildStart=zeit;
+      paletteMs=vorSchritt?.()||0;
+      pre=vorSchritt?performance.now():schritt;
       if(ort==='Schieben'){
         const f=2*Math.PI*(pre-anfang)/ms;
         s.setView(1800+1070*Math.sin(f),2100-1200*Math.cos(f),1);
@@ -47,11 +77,50 @@ export function bildfenster({ort,ms,aufVerkauf=false}) {
     };
     function fertig(){
       const t=performance.now(),sek=(t-anfang)/1000;
-      if(letzter!==undefined){delta.push(t-letzter);arbeit.push(t-pre);simulation.push(render-pre);zeichnen.push(t-render);}
-      letzter=t;
+      const geladen=window.__tempo?.geladen??0;
+      if(letzter!==undefined){
+        const dt=t-letzter,grenze=window.__takt?.anzeige?.grenze;
+        const stufe=window.__takt?.kulisse?.stufe(s.scene.key)??0;
+        detailBilder[stufe]++;
+        if(grenze===60)begrenztMs+=dt;
+        if(grenze===90)zwischenMs+=dt;
+        // 25 ms liegt genau zwischen einem und zwei 60-Hz-Intervallen.
+        // Ein etwas späteres normales Displaybild zählt so noch nicht als Aussetzer.
+        if (dt>=25) { langsam++; serie++; if (serie>laengste) laengste=serie; }
+        else serie=0;
+        delta.push(dt);arbeit.push(t-pre);simulation.push(render-pre);zeichnen.push(t-render);
+        // Zeit vor PRE_STEP umfasst auch das Warten auf das nächste Browserbild.
+        // Bei Fahrt liegt die Kamerabewegung genau in diesem Intervall.
+        // Die vollständigen Bilder aller Lieferungen und Abholungen festhalten,
+        // auch wenn sie unter der Schwelle für lange Bildpausen bleiben.
+        if (paletteMs>0) {
+          const phasenMs={};
+          for(const k in bildMs)if(bildMs[k]>0)phasenMs[k]=rund(bildMs[k]);
+          aktionen.push({sek:Math.round(schritt-startMs)/1000,abstandMs:rund(dt),vorSchrittMs:rund(schritt-letzter),
+            aktionMs:rund(paletteMs),simulationMs:rund(render-pre),zeichnenMs:rund(t-render),
+            textUploads:geladen-texte,phasenMs});
+        }
+        if(dt>50){
+          // Vor PRE_STEP kann auch Browserarbeit liegen. Keine Zuordnung
+          // zu GPU, Speicherbereinigung oder Betriebssystem ohne eigene Messung.
+          if(schritt-letzter>dt/2)warteSpitzen++; else spielSpitzen++;
+          const phasenMs={};
+          for(const k in bildMs)if(bildMs[k]>0)phasenMs[k]=rund(bildMs[k]);
+          spitzen.push({sek:Math.round(t-startMs)/1000,abstandMs:rund(dt),vorSchrittMs:rund(schritt-letzter),
+            impulsMs,startversatzMs:impulsMs!==undefined?rund(schritt-bildStart):undefined,phasenMs,entfernt,detail:stufe,
+            kameraDarinMs:rund(kameraMs),paletteMs:ort==='Sammeln'?0:rund(paletteMs),...(ort==='Sammeln'?{sammelMs:rund(paletteMs)}:{}),simulationMs:rund(render-pre),
+            zeichnenMs:rund(t-render),stadtBilder,textUploads:geladen-texte,grenze});
+          spitzen.sort((a,b)=>b.abstandMs-a.abstandMs);
+          if(spitzen.length>24)spitzen.pop();
+        }
+      }
+      for(const k in bildMs)bildMs[k]=0;
+      entfernt=0;stadtBilder=0;texte=geladen;letzter=t;
       if(ort==='Fahrt'){
         const f=2*Math.PI*sek/(ms/1000);
+        const von=performance.now();
         s.setView(1800+1280*Math.sin(f),2100-1440*Math.cos(f),.8+.4*Math.sin(2*f));
+        kameraMs=performance.now()-von;
       }
       if(t-anfang<ms&&s.scene.isActive())return;
       // Bei sehr langsamem Software-WebGL vergeht erheblich weniger Spielzeit.
@@ -60,6 +129,12 @@ export function bildfenster({ort,ms,aufVerkauf=false}) {
         verlaengert=true;
         return;
       }
+      if(spur?.wert===werte)spur.wert=undefined;
+      for(const p of Object.values(phasen)){
+        p.gesamtMs=rund(p.gesamtMs);p.maxMs=rund(p.maxMs);
+      }
+      g.textures?.off('removetexture',weg);
+      g.textures?.off('addtexture',neu);
       g.events.off('prerender',vor);g.events.off('prestep',begin);g.events.off('postrender',fertig);
       const q=(a,p)=>+a[Math.floor((a.length-1)*p)]?.toFixed(2);
       delta.sort((a,b)=>a-b);arbeit.sort((a,b)=>a-b);
@@ -69,6 +144,15 @@ export function bildfenster({ort,ms,aufVerkauf=false}) {
         simulation:q(simulation,.5),zeichnen:q(zeichnen,.5),flaechenProBild:+(((window.__tempo?.flaechen??0)-vorab)/(delta.length+1)).toFixed(2),
         anteil833:+(100*arbeit.filter(t=>t<=1000/120).length/arbeit.length).toFixed(2),
         anteil714:+(100*arbeit.filter(t=>t<=1000/140).length/arbeit.length).toFixed(2),
+        abSek:Math.round(anfang-startMs)/1000,spitzen,phasen,detailBilder,aktionen:aktionen.length?aktionen:undefined,
+        regalTreffer:(window.__tempo?.regalTreffer??0)-treffer,
+        mobilGruppen:(mobil?.vorher??0)-vorher,mobilGespart:(mobil?.gespart??0)-gespart,
+        ab25ms:langsam,serie25ms:laengste,warteSpitzen,spielSpitzen,
+        mobilPruefMs:rund((mobil?.pruefMs??0)-pruefStart),
+        druckTreffer:(window.__tempo?.druckTreffer??0)-druckStart,druckNeu:(window.__tempo?.druckNeu??0)-neuStart,
+        textUploads:(window.__tempo?.geladen??0)-uploads,textVertagt:(window.__tempo?.textVertagt??0)-vertagt,
+        anteilLimit90:rund(100*zwischenMs/delta.reduce((a,b)=>a+b,0)),
+        anteilLimit60:+(100*begrenztMs/delta.reduce((a,b)=>a+b,0)).toFixed(2),
         hz:window.__takt?.anzeige?.hz,ziel:window.__takt?.anzeige?.ziel,detail:window.__takt?.kulisse?.stufe(s.scene.key),
         verkaeufe:ort==='Schicht'?s.stats.served-bedient:undefined,tempo:ort==='Schicht'?s.speed:undefined,
         rest:ort==='Schicht'?+s.timeLeft.toFixed(1):undefined});

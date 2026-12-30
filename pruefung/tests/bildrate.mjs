@@ -32,9 +32,19 @@ try {
   for(const fps of [60,120,144,0,120]){
     await tipp('fps-'+fps);
     assert.equal(await page.evaluate(()=>__save().bildrate),fps);
-    if(process.env.BILDER && fps===144){
+    if (fps===60) {
+      const anzeige=await page.evaluate(()=>{
+        const s=__game.scene.getScene('Menu');
+        const b=s.children.getByName('fps-60');
+        return [b.list.find(o=>o.type==='Text')?.text,
+          s.children.list.some(o=>o.type==='Text' && o.depth===6002 && /60 FPS|60 кадров/.test(o.text))];
+      });
+      assert.match(anzeige[0],/60 FPS/);
+      assert.equal(anzeige[1],true);
+    }
+    if(process.env.BILDER && (fps===60||fps===144)){
       mkdirSync(process.env.BILDER,{recursive:true});
-      await page.screenshot({path:process.env.BILDER+'/auswahl-'+format+'-'+sprache+'.png'});
+      await page.screenshot({path:process.env.BILDER+'/auswahl-'+fps+'-'+format+'-'+sprache+'.png'});
     }
   }
   await tipp('sehen-fertig');

@@ -2,7 +2,7 @@ import {vorbereiten,bildfenster,palettenstoss} from './leistungsprobe.mjs';
 
 // Eine vollständige Vergleichsrunde in der App und in der eigenständigen Browserdatei.
 // Der Generator bettet diese Funktion samt den drei Spielhelfern unverändert ein.
-export async function geraeterunde(profil,grenze,stand,abbruch) {
+export async function geraeterunde(profil,grenze,stand,abbruch,abschnitt,startMs=performance.now()) {
   const g=__game;
   const warten=ms=>new Promise(r=>setTimeout(r,ms));
   async function bis(test,ms,hinweis) {
@@ -32,14 +32,15 @@ export async function geraeterunde(profil,grenze,stand,abbruch) {
   g.loop.wake();
   const werte=[];
   const aufloesung=()=>[+g.canvas.getAttribute('width'),+g.canvas.getAttribute('height')];
-  const messen=async(name,ort,ms,aufVerkauf=false)=>{
+  const messen=async(name,ort,ms,aufVerkauf=false,vorSchritt)=>{
     if(abbruch())throw Error('Messung abgebrochen.');
     const start=aufloesung();
-    const messung=await bildfenster({ort,ms,aufVerkauf});
+    const messung=await bildfenster({ort,ms,aufVerkauf,vorSchritt,startMs});
     if(abbruch()||document.hidden||messung.dauer<ms/1000||!isFinite(messung.fps)||!__music.music.now().running)
       throw Error('Bitte das Fenster im Vordergrund und gleich groß lassen. Die Messung wurde verworfen.');
     const e={name,start,ende:aufloesung(),...messung};
     werte.push(e);
+    abschnitt?.(e);
     return e;
   };
   let seed=210021;
@@ -68,16 +69,16 @@ export async function geraeterunde(profil,grenze,stand,abbruch) {
   const last=[];
   let naechster=performance.now()+350;
   const stoss=()=>{
-    if(performance.now()<naechster||last.length===6)return;
-    naechster=performance.now()+1200;
-    last.push(palettenstoss(s));
+    const t=performance.now();
+    if(t<naechster||last.length===6)return;
+    naechster=t+1200;
+    const inhalt=palettenstoss(s),dauerMs=performance.now()-t;
+    last.push({...inhalt,sek:Math.round(t-startMs)/1000,dauerMs:+dauerMs.toFixed(2)});
+    return dauerMs;
   };
-  const spur=()=>{try{stoss();}catch(e){fehler=e;}};
+  const spur=()=>{try{return stoss();}catch(e){fehler=e;}};
   let fehler;
-  g.events.on('prestep',spur);
-  let e;
-  try{e=await messen('Paletten & Verkäufe','Schicht',8500);}
-  finally{g.events.off('prestep',spur);}
+  const e=await messen('Paletten & Verkäufe','Schicht',8500,false,spur);
   if(fehler)throw fehler;
   if(last.length!==6||!s.running||last.some(x=>x.verkaeufe!==2))throw Error('Lastprobe unvollständig.');
   e.stoesse=last;
@@ -137,5 +138,34 @@ export async function geraeterunde(profil,grenze,stand,abbruch) {
   leben.mia=!!alltag.alltag.mia?.bild.visible;
   leben.lieferziel=alltag.alltag.tour?.ziel||'';
   frei(false);
+  if(profil.sammeln){
+    // Drei sichtbare Abholungen über denselben Weg wie ein Tipp auf die
+    // Warenblase. Nur der abgetrennte Teststand bekommt fertige Produktion.
+    await stand(9,'Einsammeln');
+    const ziel=3;
+    let bereit=performance.now()+400,anzahl=0,menge=0,ausgelegt=false;
+    const holen=()=>{
+      const t=performance.now();
+      if(anzahl===ziel||t<bereit)return;
+      const id='eisdiele';
+      if(!ausgelegt){
+        sv.city.made[id]=2;
+        m.goodsTick();
+        ausgelegt=true;
+        bereit=t+650;
+        return;
+      }
+      const n=m.collectGoods(id);
+      menge+=n;anzahl++;
+      ausgelegt=false;
+      bereit=t+1250;
+      return performance.now()-t;
+    };
+    const abholung=await messen('Einsammeln','Sammeln',8000,false,holen);
+    abholung.abholungen=anzahl;
+    abholung.eingelagert=menge;
+    if(anzahl!==ziel||menge<ziel)throw Error('Abholungen unvollständig.');
+    frei(false);
+  }
   return {einwohner,browserHz:hz,werte};
 }
