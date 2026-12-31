@@ -1,4 +1,4 @@
-// Was erst später erscheint (seit 0.99.53): Knöpfe der Ziel-Tafel, Zeilen im Wachplan und bei den Investitionen. Gekauftes bleibt sichtbar.
+// Was erst später erscheint (seit 0.99.54): Knöpfe der Ziel-Tafel, Zeilen im Wachplan und bei den Investitionen. Gekauftes bleibt sichtbar.
 // Auf der Karte (seit 0.99.54): Chronik und „Schöne Stadt“ im Stadtblatt, der Reiter „Projekte“ am Auftragsbrett.
 // URL=http://127.0.0.1:5173/ [BILDER=...] node tests/spaeter.mjs [land|port|lang] [de|en|es|ru]   Ohne URL läuft das fertige Spiel aus dist-single.
 import assert from 'node:assert/strict';

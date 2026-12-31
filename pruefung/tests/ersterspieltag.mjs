@@ -164,6 +164,7 @@ async function einstieg() {
     const s = __game.scene.getScene('Game');
     return s.paused && !s.children.getByName('abbruch-zurueck');
   });
+  await ruhe(330);
   if (touch) await durch('einstellungen-fertig'); else await p.keyboard.press('Escape');
   await warte(() => {
     const s = __game.scene.getScene('Game');

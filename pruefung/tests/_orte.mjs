@@ -16,12 +16,13 @@ const CHROME = process.env.CHROME || (existsSync('/usr/bin/chromium') ? '/usr/bi
 export const SPRACHEN = ['de', 'en', 'es', 'ru'];
 export const BEREICHE = ['laden', 'abend', 'wache', 'bauhof', 'karte', 'tafeln', 'einstellungen'];
 export const MAERKTE = ['hof', 'dorf', 'markt', 'bio', 'gross', 'feinkost', 'bahnhof'];
-/** Bildgrößen in CSS-Pixeln. „gross“ ist hochkant mit „Große Schrift“, „kurz“ das kleinste Handy. */
+/** Bildgrößen in CSS-Pixeln. „gross“ ist hochkant mit „Große Schrift“, „landgross“ quer, „kurz“ das kleinste Handy. */
 export const FORMEN = {
   port: { w: 390, h: 844, hoch: true },
   gross: { w: 390, h: 844, hoch: true, bigText: true },
   kurz: { w: 360, h: 640, hoch: true },
   land: { w: 844, h: 390, hoch: false },
+  landgross: { w: 844, h: 390, hoch: false, bigText: true },
 };
 /** Hochkant sind 390 CSS-Pixel 720 Spielpunkte breit. Gerechnet wird überall in Spielpunkten. */
 export const K = 390 / 720;
@@ -651,6 +652,22 @@ const blattMit = (vorher, fn, arg) => async (h) => {
 };
 /** Das Milchwerk: Der Stadtrang reicht, `werkBau` Etappen stehen. */
 const werkBau = { eins: () => { const c = __save().city; c.rankMin = 9; c.werkBau = 0; }, probe: () => { const c = __save().city; c.rankMin = 9; c.werkBau = 2; c.progress.milchwerk = __city.building('milchwerk').parts.map((q) => q.n); __save().stadt = 9e6; }, fertig: () => { const c = __save().city; c.rankMin = 9; c.built.milchwerk = 1; c.fest = true; __save().stadt = 9e6; } };
+/** Das Milchwerk in der Bauzeit und danach (seit 0.99.54). `siegel`: je Stadt eine Zahl, oder eine für alle. */
+const werkStand = (o) => {
+  const sv = __save(), c = sv.city;
+  c.goals = c.goals.map(() => true);
+  Object.assign(c, { werkBau: o.etappe ?? 0, werkKasse: o.kasse ?? 0, plans: o.plan === false ? [] : ['milchwerk'] });
+  delete c.werkTag;
+  if (o.geschafft) c.werkTag = true;
+  delete c.built.milchwerk;
+  if (o.gebaut) Object.assign(c, { fest: true, werkLevel: o.stufe ?? 1 }).built.milchwerk = 1;
+  c.progress.milchwerk = __city.building('milchwerk').parts.map((q, i) => (o.fehlt && i % 3 ? 0 : q.n));
+  sv.stadt = o.geld ?? 113000;
+  Object.assign(sv.werk, { gesehen: !!o.gesehen, siegel: typeof o.siegel === 'number' ? Object.fromEntries(__werk.STAEDTE.map((x) => [x.id, o.siegel])) : { ...o.siegel } });
+  // Die Post kommt im Schild, nicht hier.
+  sv.zahl.werkPost = 9;
+  if (o.kassen) for (const l of [sv, ...Object.values(sv.shops)]) l.tillAt = Date.now() - 5 * 3600000;
+};
 const bauhof = (fn, arg, vorher) => async (h) => { await szene(h, 'Bauhof', { quiet: true }, vorher); if (fn) await h.g(fn, arg); };
 /** Der Bauplan `id` liegt mit allen Teilen und genug Geld aus und wird gebaut. */
 const baue = (id) => async (h) => {
@@ -849,6 +866,11 @@ export const ORTE = [
   // Ausgelegte Baupläne: einer ist fertig zum Bauen, einem fehlt ein Teil, für die Bank fehlt das Geld. Zu viert sind die Karten schmal.
   { id: 'bauhof/plan', stand: 'feinkost', auf: bauhof(null, null, () => { const c = __save().city; __save().stadt = 20000; c.plans = ['betonwerk', 'schule', 'bank']; Object.assign(c.progress, { betonwerk: [1, 1], schule: [1, 1] }); }) },
   { id: 'bauhof/plan-vier', stand: 'feinkost', auf: bauhof(null, null, () => { const c = __save().city; __save().stadt = 20000; c.plans = ['betonwerk', 'uebungsplatz', 'bank', 'milchwerk']; c.progress.betonwerk = [1, 1]; }) },
+  // Mit gemerktem Wunsch steht der Zettel links neben dem Stand der Stadt (seit 0.99.54 auch hochkant groß genug).
+  { id: 'bauhof/wunsch', stand: 'feinkost', auf: bauhof(null, null, () => { const s = __save(); s.extra.wunschStadt = 'plan:bahnhofskueche'; s.stadt = 20000; }) },
+  { id: 'bauhof/wunsch-voll', stand: 'feinkost', auf: bauhof(null, null, () => { const s = __save(); s.extra.wunschStadt = 'plan:hochhaus'; s.stadt = 9e6; }) },
+  // Alles bezahlbar, und die besondere Schicht ist noch offen: Vor dem Bezahlen steht oben, dass sie danach weg ist.
+  { id: 'bauhof/schicht-offen', stand: 'feinkost', auf: async (h) => { await szene(h, 'Bauhof', { quiet: true, back: 'Map' }, werkStand, { etappe: 1, kasse: 620000 }); } },
   ...['markt', 'wohnen', 'betrieb', 'versorgung', 'wahrzeichen'].map((t) => ({ id: 'bauhof/liste-' + t, da: DA.liste, weiter: WEITER.schieben, stand: 'feinkost', auf: bauhof((t) => __mess.szene().openList(t, true), t) })),
   { id: 'bauhof/handel', da: DA.liste, stand: 'feinkost', auf: bauhof(() => __mess.szene().openTrade(true)) },
   { id: 'bauhof/helfer', da: DA.liste, stand: 'feinkost', auf: bauhof(() => __mess.szene().openYard(true)) },
@@ -878,6 +900,19 @@ export const ORTE = [
   { id: 'karte/milchwerk-bau', da: DA.blatt, stand: 'feinkost', auf: blattMit(werkBau.eins, () => __mess.szene().openCard('werk', false)) },
   { id: 'karte/milchwerk-probe', da: DA.blatt, stand: 'feinkost', auf: blattMit(werkBau.probe, () => __mess.szene().openCard('werk', false)) },
   { id: 'karte/milchwerk-fertig', da: DA.blatt, stand: 'feinkost', auf: blattMit(werkBau.fertig, () => __mess.szene().openCard('werk', false)) },
+  // Die Bauzeit (Baukasse, besondere Schicht) und das fertige Werk mit der Werkschicht, dazu die Schilder am Werk (seit 0.99.54).
+  ...[
+    ['werk-teile', { fehlt: true, kasse: 60000 }], ['werk-ohne-plan', { fehlt: true, plan: false }], ['werk-teile-mehr', { fehlt: true, kasse: 335000, geschafft: true }],
+    ['werk-kassen', { etappe: 1, kasse: 150000, geld: 113000, kassen: true }], ['werk-mehr', { etappe: 1, kasse: 620000 }], ['werk-generalprobe', { etappe: 2, kasse: 250000 }], ['werk-voll', { etappe: 2, kasse: 700000 }], ['werk-bereit', { etappe: 2, kasse: 700000, geschafft: true }],
+    ['werk-neu', { gebaut: true, geld: 9e6 }], ['werk-netz', { gebaut: true, gesehen: true, stufe: 4, siegel: { wiesenau: 14, muehlbach: 6 } }], ['werk-landes', { gebaut: true, gesehen: true, siegel: 25 }],
+    ['schild-neu', { gebaut: true, schild: true }], ['schild-netz', { gebaut: true, gesehen: true, schild: true, siegel: { wiesenau: 14 } }], ['schild-landes', { gebaut: true, gesehen: true, schild: true, siegel: 25 }],
+  ].map(([n, o]) => ({ id: 'karte/' + n, da: o.schild ? undefined : DA.blatt, stand: 'feinkost', auf: blattMit(werkStand, (o) => {
+    const s = __mess.szene();
+    if (!o.schild) return void s.openCard('werk', false);
+    const p = s.stopAt('werk');
+    s.setView(p.x, p.y, 0.62);
+    s.apply();
+  }, o) })),
   // Zu wenig Geld: Neben jedem Kaufknopf steht „Merken“. Dazu die Erleichterungen am Brett.
   ...[['haus-knapp', () => __mess.szene().openHouse(__town.layout.placed.find((p) => p.id === 'bauernhaus'))], ['grundstueck-knapp', () => __mess.szene().zumWunsch('grund:4')],
     ['markt-knapp', () => __mess.szene().openCard('bahnhof', false)], ['milchwerk-knapp', () => __mess.szene().openCard('werk', false)],
@@ -891,6 +926,8 @@ export const ORTE = [
   }, fn, n) })),
   { id: 'karte/chronik', da: DA.blatt, stand: 'feinkost', auf: blatt('mittel', () => __mess.szene().openAlbum(0)) },
   { id: 'karte/menue', da: DA.blatt, stand: 'feinkost', auf: blatt('mittel', () => __mess.szene().openMenu(false)) },
+  // Alle fünf Kacheln unter „Spielen“: Wache, Challenge, Rätsel, Werkschicht und Sahne-Laden.
+  { id: 'karte/menue-voll', da: DA.blatt, stand: 'feinkost', auf: blattMit(() => { const c = __save().city; c.rankMin = 9; c.built.milchwerk = 1; c.fest = true; __save().sahne = 5; }, () => { const p = __town.layout.placed; if (!p.some((x) => x.id === 'wachhaus')) p.push({ ...p[0], id: 'wachhaus' }); __mess.szene().openMenu(false); }) },
   { id: 'karte/eroeffnung', mindest: 3, da: () => !!__mess.szene().festBox, stand: 'feinkost', auf: async (h) => { await szene(h, 'Map', { quiet: true, focus: 'bahnhof', opened: true }); await h.bis(() => !!__mess.szene().festBox, null, 'die Feier'); } },
   // Seit 0.99.54: der Zettel „Heute“ mit allem darauf, die Bitten der Kundschaft und was mit ihnen zusammengelegt ist.
   { id: 'tafeln/heute', da: DA.decke, stand: 'feinkost', auf: tafel(() => __heute.open(__mess.szene(), { picknick: () => {}, aufgabe: () => {} })) },

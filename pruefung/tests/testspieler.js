@@ -87,6 +87,19 @@
     // 3) Saures aus der Lieferzone
     const sp = pile.find((it) => it.sour);
     if (sp) { s.trash(sp); s.__cd = cfg.drag; act('sourPile'); return; }
+    // Nur mit `ordnet`: Ist das Amt angesagt, rückt er schiefe Fächer gerade, ein Stück je Griff. Ein Mensch sieht dieselben Farben.
+    if (cfg.ordnet && s.inspectBox) {
+      const farbe = (it) => (it.life >= 5 ? 2 : it.life >= 3 ? 1 : 0);
+      for (const sh of s.shelves) {
+        const i = sh.items.findIndex((it, k) => k && farbe(it) < farbe(sh.items[k - 1]));
+        if (i < 0) continue;
+        const [it] = sh.items.splice(i, 1);
+        it.origin = { shelf: sh, index: i };
+        let at = sh.items.findIndex((x) => farbe(x) > farbe(it));
+        if (at < 0) at = sh.items.length;
+        s.place(it, sh, at, true); s.__cd = cfg.drag; act('ordnen'); return;
+      }
+    }
     // Was offene Bestellungen brauchen
     const need = new Map();
     for (const x of s.orders) if (x && !x.ready && x.kind !== 'schnapper') for (const n of x.needs) need.set(n.product, (need.get(n.product) || 0) + n.n);

@@ -94,8 +94,7 @@ try {
   const weit = async (n, rate) => T('{0} von {1}', await Z(n), await Z(rate));
   const stern = (e, m) => Math.round(BAUKASSE[e].stern * FAKTOR[m]);
   const extra = await T('Besondere Schicht'), nicht = await T('Nicht geschafft'), naechste = await T('Für die nächste Rate');
-  // Die Zeile der alten Generalprobe in der Sprache des Laufs, und der Verdienst in seiner langen und kurzen Fassung.
-  const alteProbe = await T('Generalprobe · Gäste');
+  // Der Verdienst in seiner langen und kurzen Fassung.
   const [verdient, kurzVerdient] = (await h.g(() => [__feier.fe('Heute verdient'), __schmuck.tr('Verdient')])).map(glatt);
 
   // ---------- 1. Die drei besonderen Schichten, geschafft und nicht geschafft ----------
@@ -115,7 +114,7 @@ try {
     const b = await bon();
     const reihe = l.stars === 1 ? await T('Baukasse · 1 Stern') : await T('Baukasse · {0} Sterne', l.stars);
     check(zeile(b, reihe) === '+' + await Z(sterne) && zeile(b, extra) === (gut ? '+' + await Z(bonus) : nicht) && zeile(b, ETAPPE[e]) === `${await Z(nach)} / ${await Z(RATEN[e])}`, `${name}: Der Bon rechnet es vor`, [reihe, b]);
-    check(b.some((x) => /^40\/\d+$/.test(x)) && !b.includes(alteProbe), `${name}: „Selbst gemacht“ steht auf dem Bon, die alte Zeile nicht mehr`, b);
+    check(b.some((x) => /^40\/\d+$/.test(x)), `${name}: „Selbst gemacht“ steht auf dem Bon`, b);
     const danach = await lies();
     check(danach.kasse === nach && danach.bau.nachher === nach, `${name}: „Alles zeigen“ zahlt nichts ein`, danach.kasse);
     if (!gut) {

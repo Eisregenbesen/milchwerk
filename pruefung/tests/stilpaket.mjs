@@ -8,7 +8,7 @@ import { build } from 'rolldown';
 import { chromium } from 'playwright-core';
 
 const AUS = 'kreide hofkueche stammtisch treue schnell miete test frisch biohof siegel folie cafe grosskunde kaeseglocke reife kenner thermo stehtisch stempel';
-/** Seit 0.99.53 dabei, mit der Größe in Spielpunkten. Ohne sie zeigt das Spiel ein Rückfallbild. */
+/** Seit 0.99.54 dabei, mit der Größe in Spielpunkten. Ohne sie zeigt das Spiel ein Rückfallbild. */
 const NEU = {
   fig_jacki_traurig: [400, 400], fig_jacki_traurig_z: [400, 400], karte_bild_grossandrang: [194, 158],
   siegel: [96, 96], bau_kasse: [96, 96], bau_brotzeit: [96, 96], bitte_zettel: [96, 96],

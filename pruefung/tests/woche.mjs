@@ -127,7 +127,7 @@ let tabs = btns.filter(x => x.kind === 'tab');
 check(tabs.length === 5 && !tabs.some(x => x.id === 'woche'), 'Das Auftragsbrett hat fünf Reiter, die Woche ist auf den Zettel umgezogen', tabs.map(x => x.id).join());
 const tabBtns = await p.evaluate(`(() => { const out = []; const walk = (o, ox, oy) => { if (o.type !== 'Container') return; const t = o.list.find(c => c.type === 'Text'); if (o.input && t) out.push({ text: t.text, x: ox + o.x, w: o.width, k: +t.scaleX.toFixed(2), tw: Math.round(t.displayWidth) }); o.list.forEach(c => walk(c, ox + o.x, oy + o.y)); }; (${M}.card.parts || []).forEach(o => walk(o, 0, 0)); return out; })()`);
 // Der Hilfe-Knopf „?“ (seit 0.66) ist kein Reiter.
-const five = tabBtns.filter(x => x.text !== '?' && x.w < 150).slice(0, 5);
+const five = tabBtns.filter(x => x.text !== '?' && x.w < 200).slice(0, 5);
 check(five.length === 5 && five.every(x => x.tw <= x.w - 8 && x.k >= 0.55) && five.every((x, i) => i === 0 || x.x - five[i - 1].x >= (x.w + five[i - 1].w) / 2), 'Alle fünf Reiter sind lesbar und überdecken sich nicht', JSON.stringify(five.map(x => [x.text, x.k])));
 let tx = await s.cardTexts();
 // Seit 0.63 bringt die Saisonware 30 % mehr (vorher 50 %).

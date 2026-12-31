@@ -1,4 +1,4 @@
-// Ein Ding, ein Name (seit 0.99.53). Sucht in allen Texten des Spiels nach Wörtern, die es nicht mehr geben soll, und nach Pfeilen und
+// Ein Ding, ein Name (seit 0.99.54). Sucht in allen Texten des Spiels nach Wörtern, die es nicht mehr geben soll, und nach Pfeilen und
 // Gedankenstrichen. Gelesen werden nur Zeichenketten, keine Kommentare und keine Namen im Code.
 //   schutz    Ladenschutz, Shop guard: nicht Wachschutz, Viertelschutz oder nur „Schutz“
 //   geld      Ladentaler, shop coins: nicht Milchtaler

@@ -26,7 +26,7 @@ const browser = await chromium.launch({
 });
 const fehler = [];
 try {
-  const hoch=(process.env.BON40 || process.env.BON42) && process.env.HOCH==='1';
+  const hoch=process.env.BON40 && process.env.HOCH==='1';
   const page = await browser.newPage({ viewport:hoch?{width:390,height:812}:{width:1280,height:720}, locale:'de-DE' });
   page.on('pageerror', e => { fehler.push(e.message); console.error(e); });
   await page.routeWebSocket('**', () => {});
@@ -150,10 +150,6 @@ try {
             taler:0,stars:32,level:6,upgrades:{...profil.upgrades},stock:{},tillAt:Date.now()};
           sv.stadt=8000000;
         }
-        if(profil.werkSchicht){
-          sv.city.werkBau=2;
-          sv.city.werkProbe={ware:24,auftrag:3,gast:5};
-        }
         sv.story.prolog = 'gesehen';
         sv.lern.da = window.__lernen.LEKTIONEN.filter(l => l.rank <= profil.know).map(l => l.id);
         sv.story.moments = [...sv.lern.da,'tag1','kauf','helfer','sortierer','sortierer-greift','wache'];
@@ -172,7 +168,7 @@ try {
         sv.newSorts=[];
       }
       const vor = sv.taler, stadt = sv.stadt;
-      window.__botCfg = { alltag, rat:!!window.jackiRat, takt:seed^0x65ce7a, zug:profil.drag, kasse:profil.serve, drag:profil.drag, serve:profil.serve, on:!!profil.drag, gezielt:!!profil.gezielt, fehlgriff:profil.fehlgriff, griffSeed:seed^0x9e3779b9 };
+      window.__botCfg = { alltag, rat:!!window.jackiRat, ordnet:!!window.ordnet, takt:seed^0x65ce7a, zug:profil.drag, kasse:profil.serve, drag:profil.drag, serve:profil.serve, on:!!profil.drag, gezielt:!!profil.gezielt, fehlgriff:profil.fehlgriff, griffSeed:seed^0x9e3779b9 };
       window.__botStats.acts = {};
       s.__cd = profil.beginn ?? (alltag ? 1+(seed%19)/10 : 0.5);
       startwert=seed;
@@ -227,44 +223,7 @@ try {
         cafes:s.cafes?.map(c=>[c.id,c.state]),aktionen:window.__botStats.acts,schutzRest:sv.city.kampf.schutz,stats:a};
     };
   },{ort,stau:!!process.env.STAU42,zug:!!process.env.ZUG,reise:!!process.env.REISE,alltag:!!process.env.ALLTAG,eigen:process.env.EIGEN!=='0',andrang:process.env.ANDRANG!=='0'});
-  if(process.env.BON42){
-    const profil=profile.find(t=>t.id==='markt-klasse-hand');
-    assert(profil,'MATRIX=1 SUPERMARKT=1 SCHULPROBE=1 angeben');
-    const info=await page.evaluate(profil=>{
-      const start=i=>window.tag({...profil,werkSchicht:true},210021+73*i);
-      // Im Hochformat ergeben sich andere Laufwege. Beide Formate brauchen einen echten vorzeitigen Schluss.
-      let zu;
-      for(let i=1250;i<1270;i++){
-        zu=start(i);
-        if(zu.stats.closed&&zu.stats.served>0)break;
-      }
-      const gestoppt=__save().city.werkProbe.gast;
-      const t=start(1252),g=__game;
-      const stand=__save().city.werkProbe.gast;
-      const gespeichert=JSON.parse(localStorage.getItem('milchwerk-save-v2')).city.werkProbe.gast;
-      g.scene.stop('Game');
-      g.scene.start('Shop',t.stats);
-      for(let j=0;j<90;j++)schritt();
-      const shop=g.scene.getScene('Shop');
-      shop.feier.zeigeAlles();
-      for(let j=0;j<15;j++)schritt();
-      g.renderer.snapshot(()=>{});
-      g.scene.render(g.renderer);
-      const texte=shop.children.list.filter(o=>o.type==='Text' && o.depth===5002);
-      const zeile=texte.find(o=>o.text==='Generalprobe · Gäste');
-      const wert=texte.find(o=>o.text.includes('Baukosten'));
-      if(!zeile||!wert)throw Error('Zeile fehlt '+JSON.stringify(texte.map(o=>o.text)));
-      return {seed:zu.seed,zu:zu.stats.closed,bedient:zu.stats.served,gestoppt,offen:!t.stats.closed,gaeste:t.stats.served,
-        stand,gespeichert,bon:wert.text,abstand:wert.getBounds().left-zeile.getBounds().right};
-    },profil);
-    console.log(info);
-    assert(info.zu && info.bedient>0 && info.gestoppt===5);
-    assert(info.offen && info.gaeste>=10 && info.stand===15 && info.gespeichert===15);
-    assert.match(info.bon,/−15.000/);
-    assert(info.abstand>0);
-    assert.deepEqual(fehler,[]);
-    await page.screenshot({path:out+'/gaeste-'+(hoch?'hoch':'quer')+'.png'});
-  }else if(process.env.BON40){
+  if(process.env.BON40){
     const profil=profile.find(t=>t.id===(hoch?'markt-passiv':'markt-gezielt'));
     assert(profil,'MATRIX=1 und SUPERMARKT=1 angeben');
     const info=await page.evaluate(profil=>{

@@ -1,5 +1,5 @@
 // Besondere Schichten für das Milchwerk im echten Spieltag und der Knopf dazu im Bauhof (seit 0.99.54, `src/config/baukasse.ts`).
-// Alle drei je geschafft und nicht geschafft, Bauabnahme ohne Prozent und ohne Abzug, Drehen, Schließung, Pleite, Abbruch, dazu die Pille
+// Alle drei je geschafft und nicht geschafft, auch der ganze Weg von der Tafel des Milchwerks auf der Karte und zurück, Bauabnahme ohne Prozent und ohne Abzug, Drehen, Schließung, Pleite, Abbruch, dazu die Pille
 // „Selbst gemacht“ in der Bauzeit und die Tage, an denen sich nichts ändern darf. Beträge und alte Stände prüft tests/baukasse.ts.
 // URL=file:///…/dist-single/index.html [BILDER=…] node tests/bautag.mjs [port|land|handy] [de|en|es|ru]
 import { rolldown } from 'rolldown';
@@ -411,15 +411,15 @@ try {
       game.scene.stop('Bauhof');
       return out;
     }, [e, RATEN[e]]);
-    const wort = await T('Besondere Schicht'), weiter = (await T('Etappe {0} · Weiterbauen', e + 1)).split(' · ')[1];
+    const wort = await T('Besondere Schicht'), knopf = await T(e === 2 ? 'Etappe {0} · Eröffnen' : 'Etappe {0} · Weiterbauen', e + 1), weiter = knopf.split(' · ')[1];
     check(r.offen.knopf?.text === wort && r.offen.rest && r.offen.knopf.r <= r.offen.rest.x + 2, `Bauhof, Rate ${e + 1}: Der Knopf „Besondere Schicht“ steht neben dem Rest`, r.offen);
     check(!r.fertig.knopf && r.fertig.rest && r.fertig.bereit, `Bauhof, Rate ${e + 1}: Ist sie geschafft, steht dort wieder der Rest mit den Kassen`, r.fertig);
-    check(r.voll?.text.replace(/\s+/g, ' ') === await T('Etappe {0} · Weiterbauen', e + 1) || (r.voll && (await T('Etappe {0} · Weiterbauen', e + 1)).endsWith(r.voll.text)), `Bauhof, Rate ${e + 1}: Ist alles in der Baukasse, steht auf dem Knopf „Weiterbauen“`, r.voll);
+    check(r.voll?.text.replace(/\s+/g, ' ') === knopf || (r.voll && knopf.endsWith(r.voll.text)), `Bauhof, Rate ${e + 1}: Ist alles in der Baukasse, steht auf dem Knopf „${weiter}“`, r.voll);
     check(e < 2 ? r.stand[0] === e + 1 && r.stand[1] === 0 && !r.stand[3] : r.stand[2] === 1 && r.stand[1] === 0, `Bauhof, Rate ${e + 1}: Gebaut, ohne einen Stadttaler aus der Kasse`, r.stand);
     const etappe = await T(WERK_BAU[e]);
     const bezahlt = await T('{0} fertig · Alles aus der Baukasse bezahlt', etappe);
     if (e === 0) check(r.banner.some((x) => glatt(x) === glatt(bezahlt)), 'Bauhof: Die Meldung sagt, dass die Baukasse alles bezahlt hat', [bezahlt, r.banner]);
-    check(r.liste.some((x) => x === '✓' || glatt(x) === weiter), `Bauhof, Rate ${e + 1}: Auch in der Liste der Pläne steht „Weiterbauen“ statt einer Null`, [weiter, r.liste]);
+    check(r.liste.some((x) => x === '✓' || glatt(x) === weiter), `Bauhof, Rate ${e + 1}: Auch in der Liste der Pläne steht „${weiter}“ statt einer Null`, [weiter, r.liste]);
   }
 
   // Daneben liegt ein Haus mit offenen Teilen: Wer dort ein Teil antippt, bekommt den nächsten Schritt, bis das Haus fertig ist.
@@ -488,6 +488,84 @@ try {
   });
   const allesBaut = await T('Jetzt baut die ganze Stadt mit!');
   check(ziel7.vor === 6 && ziel7.nach === 7 && ziel7.zeilen?.includes(allesBaut) && ziel7.texte.some((x) => glatt(x) === glatt(allesBaut)), 'Bauhof: Mit dem letzten Viertelziel sagt die Feier, dass jetzt die ganze Stadt mitbaut', ziel7);
+
+  // ---------- 9. Von der Karte in die besondere Schicht und zurück ----------
+  // Die Tafel des Milchwerks zeigt Stand und Aufgabe, „Starten“ fährt ohne Umweg in die Schicht, danach steht der neue Stand auf der Tafel.
+  await p.evaluate(() => {
+    const sv = window.__save(), game = window.__game;
+    window.stadt = () => game.scene.getScene('Map');
+    /** Ein Ding auf dem offenen Blatt, auch in einem Kasten darin. */
+    window.teil = (name) => { const such = (l) => { for (const o of l ?? []) { if (o.name === name) return o; const k = such(o.list); if (k) return k; } return null; }; return such(window.stadt().card?.parts); };
+    window.steht = (name) => { const o = window.teil(name); return o?.text ?? (o ? window.texte(o)[0] ?? '' : null); };
+    window.tafelTexte = () => window.texte({ active: true, list: window.stadt().card?.parts ?? [] });
+    /** Die Karte geht auf. Bis sie steht, ruft der Test `karteDa()`. */
+    window.zurStadt = (e, kasse, tag, c = {}, dazu) => {
+      if (e !== null) { window.auf({ mode: 'dorf', lang: sv.lang, ...c }); window.alleLaeden(); window.bauzeit(e, kasse); if (tag) sv.city.werkTag = true; sv.city.progress.milchwerk = window.__city.building('milchwerk').parts.map((x) => x.n); sv.city.plans = ['milchwerk']; }
+      dazu?.(sv);
+      window.wechsel(true);
+      for (const x of game.scene.getScenes(true)) if (x.scene.key !== 'Cursor') game.scene.stop(x.scene.key);
+      game.scene.start('Map', { quiet: true });
+    };
+    window.karteDa = () => { window.bild(2); const m = window.stadt(); return m.scene.isActive() && m.tags?.length > 0 && !m.leer && !m.busy; };
+    window.wo = () => game.scene.getScenes(true).map((x) => x.scene.key).filter((k) => k !== 'Cursor').join();
+  });
+  const warte = (fn) => p.waitForFunction(fn, null, { timeout: 90000, polling: 60 });
+  for (const [e, b] of BAUTAGE.entries()) {
+    for (const gut of [true, false]) {
+      const name = `Karte, Rate ${e + 1}, ${gut ? 'geschafft' : 'nicht geschafft'}`;
+      await p.evaluate(([e, lang]) => window.zurStadt(e, 45000, false, { lang }), [e, lang]);
+      await warte(() => window.karteDa());
+      const vor = await p.evaluate(() => { window.stadt().openCard('werk', false); window.bild(3); return { zahl: window.steht('bau:zahl'), stern: window.steht('bau:stern'), schicht: window.steht('bau:schicht'), bringt: window.steht('bau:bringt'), aufgabe: window.steht('bau:aufgabe'), knopf: window.steht('bau:start'), alles: window.tafelTexte() }; });
+      if (gut) {
+        const soll9 = { zahl: await T('Baukasse {0} von {1}', '45.000', RATEN[e].toLocaleString('de-DE')), schicht: await T(b.name), aufgabe: await T(b.aufgabe, PROBE.gaeste, PROBE.verpasst), knopf: await T('Starten') };
+        const ziffern = (x) => x.replace(/\D/g, '');
+        check(ziffern(vor.zahl) === ziffern(soll9.zahl) && glatt(vor.schicht) === glatt(soll9.schicht) && glatt(vor.aufgabe) === glatt(soll9.aufgabe) && glatt(vor.knopf) === glatt(soll9.knopf), `${name}: Auf der Tafel stehen Baukasse, Name, Aufgabe und „Starten“`, vor);
+        check(ziffern(vor.bringt) === String(BAUKASSE[e].sonder) && ziffern(vor.stern) === String(BAUKASSE[e].stern) && RATEN.every((r) => vor.alles.some((x) => ziffern(x) === String(r))), `${name}: Extra, Betrag je Stern und alle drei Raten stimmen`, vor);
+        await foto(`${lang}-10-karte-${b.art}`);
+      }
+      await p.evaluate(() => { window.gesagt.length = 0; window.teil('bau:start').emit('pointerdown', window.__game.input.activePointer); });
+      await warte(() => { window.schritt(4); return window.wo() !== 'Map' && window.wo() !== ''; });
+      const da = await p.evaluate(() => { window.schritt(8); return { wo: window.wo(), art: s.bauTag, tafel: s.startOpen, mode: window.__save().mode, sonder: window.S.sondertag()?.art ?? null }; });
+      check(da.wo === 'Game' && da.art === b.art && da.sonder === b.art && da.tafel && da.mode === b.mode, `${name}: „Starten“ führt ohne Umweg in den richtigen Laden, dort liegt die Tafel der besonderen Schicht aus`, da);
+      await p.evaluate((gut) => {
+        window.los();
+        window.bis(5, window.halt);
+        window.griffe(30);
+        Object.assign(s.stats, { bauOk: gut ? 3 : 1, bauDa: 3, amtZahl: 2, amtOk: gut ? 2 : 1, served: gut ? 45 : 20, missed: gut ? 0 : 1 });
+        s.endDay();
+      }, gut);
+      await warte(() => { window.schritt(4); return window.wo() === 'Shop'; });
+      const sterne = await p.evaluate(() => { const m = s.stats.stars; window.__game.scene.getScene('Shop').zurKarte(); return m; });
+      await warte(() => { window.schritt(2); return window.wo() === 'Map' && window.karteDa(); });
+      const nach = await p.evaluate(() => { window.stadt().closeCard(false); window.stadt().openCard('werk', false); window.bild(3); return { zahl: window.steht('bau:zahl'), start: window.steht('bau:start'), ok: window.steht('bau:geschafft'), schicht: window.steht('bau:schicht'), kasse: window.__save().city.werkKasse, sonder: window.S.sondertag() }; });
+      const kasse = 45000 + soll(e, sterne, gut);
+      check(sterne > 0 && nach.kasse === kasse && nach.zahl.replace(/\D/g, '').startsWith(String(Math.min(kasse, RATEN[e]))), `${name}: Danach steht der neue Stand auf der Tafel`, [sterne, kasse, nach]);
+      check(gut ? nach.ok === (await T('Geschafft')) && nach.start === null : nach.ok === null && nach.start !== null, `${name}: ${gut ? 'Statt des Knopfs steht dort „Geschafft“' : 'Der Knopf bleibt, man darf es noch einmal versuchen'}`, nach);
+      check(nach.sonder === null, `${name}: Die besondere Schicht ist vorbei, der nächste Besuch ist ein gewöhnlicher`, nach.sonder);
+      if (gut && e === 0) await foto(`${lang}-11-karte-geschafft`);
+    }
+  }
+  // Wer selbst in den Markt fährt, landet wie immer im Laden. Mit Schulden dort geht es auch über „Starten“ zuerst in den Laden.
+  for (const [starten, taler] of [[false, 500], [true, -50]]) {
+    await p.evaluate(([lang, taler]) => window.zurStadt(1, 0, false, { lang }, (sv) => { sv.shops.gross.taler = taler; }), [lang, taler]);
+    await warte(() => window.karteDa());
+    await p.evaluate((starten) => {
+      const m = window.stadt();
+      if (!starten) return void m.enter('gross');
+      m.openCard('werk', false); window.bild(2);
+      window.teil('bau:start').emit('pointerdown', window.__game.input.activePointer);
+    }, starten);
+    await warte(() => { window.schritt(4); return !['Map', ''].includes(window.wo()); });
+    const r = await p.evaluate(() => [window.wo(), window.__save().mode, window.S.sondertag()]);
+    check(r[0] === 'Shop' && r[1] === 'gross' && r[2] === null, starten ? 'Karte: Mit Schulden im Markt geht es zuerst in den Laden, die besondere Schicht bleibt offen' : 'Karte: Ein gewöhnlicher Besuch in der Bauzeit führt in den Laden', r);
+  }
+  // Der Bauhof zeigt mit „Besondere Schicht“ auf dieselbe Tafel.
+  await p.evaluate((lang) => { window.zurStadt(2, 0, false, { lang }); }, lang);
+  await warte(() => window.karteDa());
+  await p.evaluate(() => { const g = window.__game; g.scene.stop('Map'); g.scene.start('Bauhof', { back: 'Map', quiet: true }); window.bild(12); g.scene.getScene('Bauhof').children.getByName('werk:probe').emit('pointerdown', g.input.activePointer); });
+  await warte(() => { window.bild(2); return window.wo() === 'Map' && !!window.teil('bau:start'); });
+  check(await p.evaluate(() => window.stadt().card?.id === 'werk'), 'Bauhof: „Besondere Schicht“ öffnet die Tafel des Milchwerks mit dem Knopf „Starten“');
+  await p.evaluate(() => { window.__game.scene.stop('Map'); window.wechsel(false); });
 
   check(!fehler.length, 'Keine Fehler auf der Seite', fehler);
   const miss = await p.evaluate(() => [...(window.__i18n.missing || [])]);

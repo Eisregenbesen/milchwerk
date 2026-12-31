@@ -2,7 +2,8 @@
 // 1. Jedes Haus als Bauplan, zu dritt und zu viert, jedes Teil als Ziel in allen sechs Schritten der Zeile darunter
 //    (liefern, verbinden, holen, Handel, Markt, volles Brett). Dazu der nächste Schritt oben für jedes Viertel.
 // 2. Die Zeile, wenn dem Milchwerk nur noch Taler fehlen (mit und ohne Kassen, jede Etappe), wenn die Feier wartet und während der Übergabe.
-// 3. Alle Orte des Bauhofs aus _orte.mjs: Listen, Handel, Helfer, Feier.
+// 3. Der Wunschzettel links neben dem Stand der Stadt mit allem, was man sich merken kann.
+// 4. Alle Orte des Bauhofs aus _orte.mjs: Listen, Handel, Helfer, Feier.
 // Dazu: Schrift groß genug, kein Text der Zeile liegt unter ihren Knöpfen oder ragt aus ihr heraus, und der Stand der Stadt liegt nicht
 // auf dem Hinweis darunter.
 //   node tests/bauhofschrift.mjs <port|gross|kurz|land> <de|en|es|ru|alle>   Endet mit „ALLES OK“.
@@ -148,6 +149,37 @@ for (const lang of sprachen) {
   pruefe(rest.every(Boolean) && !funde.length, `Fest und Übergabe ${lang}: nichts abgeschnitten`, { rest, funde });
   await h.foto(`${form}_${lang}_holzreihe`);
   await h.g(() => { __save().story.handover = 99; });
+
+  // Der Wunschzettel: Alles, was man sich für die Stadt merken kann, steht ganz und groß genug darauf (seit 0.99.54).
+  const zettel = await h.g((noetig) => {
+    const s = __mess.szene(), sv = __save(), c = sv.city, b = s.wunsch.balken, haus = c.town.placed[0], war = { ...haus }, bad = [];
+    let n = 0;
+    c.built.milchwerk = 1; c.werkLevel = 7; sv.stadt = 1;
+    const probe = (key, wie = '') => {
+      sv.extra.wunschStadt = key;
+      s.wunsch.zeige(sv.stadt);
+      if (!b.visible) return;
+      n++;
+      const t = b.text, z = b.zahl, q = __mess.mass(t), r = __mess.mass(z), k = __mess.mass(b);
+      const gross = (o) => parseFloat(o.style.fontSize) * o.scaleY;
+      if (/…/.test(t.text) || t.scaleX < 0.8 || gross(t) < noetig || gross(z) < noetig || q.x + q.w > k.x + k.w - 4 || r.y + r.h > k.y + k.h + 2 || r.x < q.x) bad.push([key + wie, t.text, Math.round(t.scaleX * 100), gross(t), gross(z)]);
+    };
+    for (const d of __city.BUILDINGS) { const da = c.built[d.id]; delete c.built[d.id]; if (d.id !== 'milchwerk') probe('plan:' + d.id); if (da !== undefined) c.built[d.id] = da; }
+    for (const d of __city.BUILDINGS) { Object.assign(haus, { id: d.id, level: 3 }); probe('haus:' + haus.uid, ' ' + d.id); }
+    Object.assign(haus, war);
+    for (let q = 0; q < 7; q++) for (const art of ['grund', 'glanz', 'seil']) probe(`${art}:${q}`);
+    for (const x of __city.WORKS) probe('work:' + x.id);
+    for (const x of __city.CREW) probe('crew:' + x.id);
+    for (const x of __city.YARD) probe('yard:' + x.id);
+    for (const k of ['werk', 'fest', 'anbau']) probe(k);
+    delete c.built.milchwerk;
+    probe('fest');
+    for (const e of [0, 1, 2]) { c.werkBau = e; c.goals = c.goals.map(() => true); probe('plan:milchwerk', ' ' + e); }
+    sv.extra.wunschStadt = '';
+    s.wunsch.zeige(sv.stadt);
+    return { n, bad };
+  }, NOETIG);
+  pruefe(zettel.n > 60 && !zettel.bad.length, `Wunschzettel ${lang}: ${zettel.n} Wünsche, jeder Name steht ganz da, keine Schrift unter ${NOETIG}`, zettel.bad.slice(0, 12));
 
   // Alle Tafeln.
   const ab = [];

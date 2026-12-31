@@ -1,4 +1,4 @@
-// Zurück-Taste (Android), Escape (PC) und Taste B (Controller) seit 0.99.53, `src/zurueck.ts`:
+// Zurück-Taste (Android), Escape (PC) und Taste B (Controller) seit 0.99.54, `src/zurueck.ts`:
 // 1. Jede Tafel meldet sich an. Escape schließt genau die oberste, die Szene bleibt dieselbe.
 // 2. Tafel über Tafel, Tafel in der Pause, „Tag abbrechen?“, Drehen bei offener Tafel (keine toten Einträge).
 // 3. Jede Szene geht einen Schritt zurück: Laden, Bauhof, Wache, Sahne-Laden, Tages-Challenge, Rätsel, Titelbild, Karte.

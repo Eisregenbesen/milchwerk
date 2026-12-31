@@ -365,7 +365,6 @@ run wachstube_land_de env URL=$U CHROME=$CH node tests/wachstube.mjs land de
 run wechsel47 env URL=$U CHROME=$CH node tests/wechsel47.mjs
 run werkfest43 env BILDER=/tmp/t URL=$U CHROME=$CH node tests/werkfest43.mjs
 run werkfestNeustart43 env URL=$U CHROME=$CH node tests/werkfestNeustart43.mjs
-run werkprobe42 env BILDER=/tmp/t URL=$U CHROME=$CH node tests/werkprobe42.mjs
 run regeln_zielstand env CHROME=$CH node tests/zielstand.mjs
 run regeln_atelier bash -c 'npx esbuild tests/atelier.ts --bundle --platform=node --outfile=/tmp/atelier.cjs --log-level=error && TZ=UTC node /tmp/atelier.cjs'
 run regeln_bauschritt bash -c 'npx esbuild tests/bauschritt.ts --bundle --platform=node --outfile=/tmp/bauschritt.cjs --log-level=error && TZ=UTC node /tmp/bauschritt.cjs'
@@ -473,8 +472,8 @@ TMO=600 run bauabend_kurz_es env URL=$U CHROME=$CH node tests/bauabend.mjs kurz 
 TMO=600 run bauabend_gross_de env URL=$U CHROME=$CH node tests/bauabend.mjs gross de
 # Die Werkschicht im Laden: die ganze Lieferung in festen Schritten, dazu drei Testspieler gegen die Zielwerte
 for l in de en es ru; do TMO=600 run werkspiel_port_$l env URL=$U CHROME=$CH node tests/werkspiel.mjs port $l; done
-for l in de ru; do TMO=600 run werkspiel_land_$l env URL=$U CHROME=$CH node tests/werkspiel.mjs land $l; done
-for l in en es; do TMO=600 run werkspiel_handy_$l env URL=$U CHROME=$CH node tests/werkspiel.mjs handy $l; done
+for l in de en es ru; do TMO=600 run werkspiel_land_$l env URL=$U CHROME=$CH node tests/werkspiel.mjs land $l; done
+for l in de en es ru; do TMO=600 run werkspiel_handy_$l env URL=$U CHROME=$CH node tests/werkspiel.mjs handy $l; done
 TMO=900 run werkbilanz env URL=$U CHROME=$CH node tests/werkbilanz.mjs port
 # Der Laden in der Schicht (seit 0.99.54): lesbar, nichts verdeckt, kein Wort abgeschnitten, Schilder vor dem Regal
 for f in port gross kurz land; do TMO=900 run abgeschnitten_$f node tests/abgeschnitten.mjs $f alle; done
@@ -498,4 +497,10 @@ for l in de es ru; do TMO=900 run freiraum_karte_port_$l node tests/freiraum.mjs
 TMO=600 run regalbilder_kurz node tests/regalbilder.mjs kurz alle
 TMO=600 run regalbilder_port_es node tests/regalbilder.mjs port es
 for f in land port lang; do run ladenstil_vorn_$f env VORN=1 URL=$U CHROME=$CH node tests/ladenstil.mjs $f hof; done
+# Milchwerk auf der Karte (seit 0.99.54): Tafel, Werkschicht, Post, Ansagen nacheinander, alter Stand mit Generalprobe. landgross: quer mit „Große Schrift“
+TMO=900 run werkkarte_port_alle env URL=$U CHROME=$CH node tests/werkkarte.mjs port alle
+TMO=900 run werkkarte_land_alle env URL=$U CHROME=$CH node tests/werkkarte.mjs land alle
+TMO=900 run werkkarte_landgross_alle env URL=$U CHROME=$CH node tests/werkkarte.mjs landgross alle
+TMO=600 run werkkarte_kurz_ru env URL=$U CHROME=$CH node tests/werkkarte.mjs kurz ru
+TMO=600 run werkkarte_gross_es env URL=$U CHROME=$CH node tests/werkkarte.mjs gross es
 echo ALLDONE

@@ -170,7 +170,7 @@ const verdeckt = async (sc, k, texteAuch = true) => {
   return [...kn, ...tx].filter((o) => trifft(k, o, 5)).map((o) => o.t);
 };
 if (schild) check((await verdeckt('Shop', schild)).length === 0, 'das Schild verdeckt nichts', { schild, v: await verdeckt('Shop', schild) });
-// Seit 0.99.53 wird ein Schild so breit und hoch, wie sein Satz es braucht: Auch das größte lässt Sterne, Zahlen und Kasse frei.
+// Seit 0.99.54 wird ein Schild so breit und hoch, wie sein Satz es braucht: Auch das größte lässt Sterne, Zahlen und Kasse frei.
 const saetze = await schilder(L);
 const grosse = async (sc, name, liste, texteAuch = true) => {
   const { gekuerzt, klein, flaechen } = await G(messe, [sc, liste]);
@@ -291,7 +291,7 @@ for (const sc of ['Map', 'Bauhof', 'Battle', 'Sahne', 'Menu']) {
   check(ort.x >= 0 && ort.y >= 0 && ort.r <= ort.W && ort.b <= ort.H, `${sc}: das Schild passt ins Bild`, ort);
   const v = await verdeckt(sc, ort, sc !== 'Bauhof' && sc !== 'Map');
   check(v.length === 0, `${sc}: das Schild verdeckt keinen Knopf und keinen Text`, v);
-  await grosse(sc, sc, saetze.ueberall, sc !== 'Bauhof' && sc !== 'Map');
+  await grosse(sc, sc, sc === 'Map' ? saetze.karte : saetze.ueberall, sc !== 'Bauhof' && sc !== 'Map');
 }
 // Der Laden beim Besuch über die Karte. Das Schild der Sahne-Punkte wartet selbst auf Ruhe und zählt hier nicht.
 await G(() => { window.__save().extra.tupfer = window.__save().sahne; });

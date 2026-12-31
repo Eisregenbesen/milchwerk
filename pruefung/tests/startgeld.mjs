@@ -381,14 +381,15 @@ check(!zettel && (await sv()).stadt === 3128, 'Nach dem Neuladen kein Schild und
 // Fünf Stunden weg.
 const fern = alt({ lastAt: Date.now() - 5 * 3600000 });
 Object.assign(fern.city, { rampAt: fern.lastAt, made: { kuhweide: 0 } });
+// Das Schild kommt vor der Tafel oder wartet, bis sie zu ist. Der Wächter läuft deshalb schon beim Laden mit.
+await p.addInitScript(() => { window.__schild = false; setInterval(() => { if (window.__game?.scene.getScene('Map')?.children?.getByName('startgeld')) window.__schild = true; }, 60); });
 await seed(fern);
-// Das Schild wartet, bis sein Platz frei ist. Das kann auch über der Tafel sein.
-await p.evaluate(() => { window.__schild = false; setInterval(() => { if (window.__game.scene.getScene('Map').children.getByName('startgeld')) window.__schild = true; }, 60); });
 await karteDa();
 const weg = await waitFor(() => lies(`const t = []; const walk = (o) => { if (o.type === 'Text') t.push(o.text); o.list?.forEach(walk); }; (m.card?.parts ?? []).forEach(walk); return t.length ? t : null`), 12000);
 check(!!weg && (await sv()).stadt >= 3128 && !weg.some((x) => DREI.test(x)), 'Fünf Stunden weg: Die Tafel nennt es nicht als Verdienst', weg);
 await shot('8_weg');
-if (weg) { await kartefrei(); check(!!(await waitFor(() => p.evaluate(() => window.__schild), 25000)), 'Das Schild kommt trotzdem'); }
+// Seit 0.99.54 liegt kein Schild mehr auf der Tafel: Es kommt, sobald sie zu ist.
+if (weg) { const auf = await p.evaluate(() => window.__schild); const zu = await btn('Map', T.weiter); if (zu) await tap(zu, 700); await kartefrei(); check(!auf, 'Auf der Tafel liegt kein Schild'); check(!!(await waitFor(() => p.evaluate(() => window.__schild), 25000)), 'Das Schild kommt trotzdem'); }
 // Dorfladen schon eröffnet.
 await seed(alt({ shops: { dorf: shop({}) } }));
 await karteDa();

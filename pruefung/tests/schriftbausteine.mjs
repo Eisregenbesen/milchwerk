@@ -1,4 +1,4 @@
-// Bausteine für lesbare Schrift (seit 0.99.53), mit stehender Uhr im fertigen Spiel:
+// Bausteine für lesbare Schrift (seit 0.99.54), mit stehender Uhr im fertigen Spiel:
 // 1. fitLesbar: erst der kurze Name, dann zwei Zeilen, dann kleiner bis zur kleinsten lesbaren Schrift, zuletzt „…“. Auch wiederholt.
 //    Was nach dem Verkleinern genau passt, bleibt ganz, auch wenn beim Rechnen ein winziger Rest übrig ist.
 // 2. Knöpfe: ohne neue Werte wie immer, mit `greif` nur eine höhere Tippfläche.
@@ -226,7 +226,7 @@ const auf = (sc, daten = {}) => G(([sc, daten]) => {
 }, [sc, daten]);
 for (const [name, sc, daten, liste] of [
   ['Tagesabschluss', 'Shop', tag, saetze.abend], ['Besuch im Laden', 'Shop', { ...tag, visit: true, stars: 0 }, saetze.ueberall],
-  ['Karte', 'Map', {}, saetze.ueberall], ['Bauhof', 'Bauhof', { quiet: true }, saetze.ueberall], ['Milchwache', 'Battle', {}, saetze.ueberall],
+  ['Karte', 'Map', {}, saetze.karte], ['Bauhof', 'Bauhof', { quiet: true }, saetze.ueberall], ['Milchwache', 'Battle', {}, saetze.ueberall],
   ['Sahne-Laden', 'Sahne', {}, saetze.ueberall], ['Hauptmenü', 'Menu', {}, saetze.ueberall],
 ]) {
   const da = await auf(sc, daten);

@@ -51,7 +51,7 @@ await p.mouse.click(btn2.x, btn2.y); await p.waitForTimeout(800);
 await p.evaluate(`(() => { const s = ${S}; s.timeLeft = 0.2; })()`);
 await p.waitForTimeout(1600); await shot('ending');
 console.log(L, 'missing', await p.evaluate(`[...window.__i18n.missing]`), 'errors', errs);
-// Kurze Namen und Texte der aufgeräumten Optik (`config/kurz.ts`, seit 0.99.53): Tabelle vollständig, jede Zeile kommt in der gewählten Sprache an.
+// Kurze Namen und Texte der aufgeräumten Optik (`config/kurz.ts`, seit 0.99.54): Tabelle vollständig, jede Zeile kommt in der gewählten Sprache an.
 const kurz = await p.evaluate((L) => {
   const S = window.__schrift, i = ['de', 'en', 'es', 'ru'].indexOf(L);
   const lose = Object.keys(S.WARE_KURZ).filter((id) => (S.wareKurz(id) ?? '') !== S.WARE_KURZ[id][i]);

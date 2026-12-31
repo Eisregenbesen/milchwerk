@@ -39,6 +39,7 @@ await h.g(() => {
       const it = s.items.at(-1);
       s.tweens.killTweensOf(it);
       it.ripe = ripe;
+      if (ripe) it.drawBadge();
       s.place(it, fach, fach.items.length, true);
     }
   };
@@ -156,6 +157,74 @@ const messen = async (name, mindestens) => {
   return m.texte.map((t) => t.text);
 };
 
+/** Was im Fenster und im rechten Drittel der Pinnwand steht: Der Zug ist ganz zu sehen, nichts liegt auf ihm, das Schild ist ganz lesbar. */
+const fenster = async (name, { zug = true, schild = false } = {}) => {
+  const m = await h.g(() => {
+    const s = T.s(), feld = (o) => (o?.active && o.visible !== false && o.alpha > 0.05 ? T.recht(o) : null);
+    __mess.bild();
+    const steht = s.children.getByName('fahrplan');
+    const drauf = [['Fahrplan', feld(steht)], ['Jacki', feld(s.head)], ['Laster', feld(s.truck)], ['Schild', feld(s.zugSchild)], ['Lob', feld(s.children.getByName('ruf'))], ['Verkauf', feld(s.children.getByName('verkauf'))],
+      ...s.children.list.filter((o) => o.type === 'Text' && o.text && o.depth > 1).map((o) => [o.text, feld(o)])].filter(([, r]) => r);
+    const text = s.zugSchild?.active ? s.zugSchild.list.find((o) => o.type === 'Text') : null;
+    const bild = __mess.groesse(), hoch = bild.h > bild.w;
+    // Zettel hängen wie im Laden zufällig bis 1,2 Grad schief. Gemessen wird ihr Platz, sonst hinge das Ergebnis am Zufall.
+    const gerade = (o) => { const w = o.angle; o.setAngle(0); const r = T.recht(o); o.setAngle(w); return r; };
+    // Das Fenster ist überall 152 hoch, die Zettel hängen darunter oder rechts daneben. Das Drittel ist der dritte Platz.
+    const land = s.children.getByName('blick_werk');
+    return { zug: feld(s.trainImg), land: feld(land), drauf, hoch, schild: feld(s.zugSchild), text: text && { ...T.recht(text), satz: text.text.replace(/\s+/g, ' ') },
+      kombo: s.combo >= 2 ? feld(s.comboText) : null, drittel: s.kartenX(2), zettel: s.orders.filter(Boolean).map((o) => gerade(o.box)) };
+  });
+  const schnitt = (a, b) => a && b && Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 3 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 3;
+  if (zug) {
+    check(m.zug && m.land && m.zug.x >= m.land.x && m.zug.x + m.zug.w <= m.land.x + m.land.w && m.zug.y >= m.land.y && m.zug.y + m.zug.h <= m.land.y + m.land.h && m.zug.w >= (m.hoch ? 380 : 330), `${name}: Der Milchzug steht groß und ganz im Fenster`, [m.zug, m.land]);
+    const auf = m.drauf.filter(([, r]) => schnitt(r, m.zug)).map(([n]) => n);
+    check(!auf.length, `${name}: Weder Schild, Lob, Kombo, Fahrplan, Laster noch Jacki liegen auf dem Zug`, auf);
+  }
+  if (schild) check(m.schild && m.text && !m.text.satz.includes('…') && m.text.x >= m.schild.x && m.text.x + m.text.w <= m.schild.x + m.schild.w && m.text.y >= m.schild.y && m.text.y + m.text.h <= m.schild.y + m.schild.h + 1, `${name}: Das Schild zum Zug zeigt seinen ganzen Satz`, [m.schild, m.text]);
+  const teile = [['Schild', m.schild], ['Kombo', m.kombo], ...m.zettel.map((z, i) => [`Zettel ${i + 1}`, z])].filter(([, r]) => r);
+  const quer = teile.flatMap(([a, x], i) => teile.slice(i + 1).filter(([, y]) => schnitt(x, y)).map(([b]) => `${a} auf ${b}`));
+  check(!quer.length, `${name}: Schild, Kombo und Zettel haben jeder ihren Platz`, quer);
+  return m;
+};
+/** Ein echter Tipp ins Bild, so wie ihn der Finger macht: Erst Phaser entscheidet, wen er trifft. Alle Werte in Spielpunkten. */
+const tippe = async (x, y) => {
+  const r = await h.g(() => { const c = __game.canvas.getBoundingClientRect(); return { x: c.x, y: c.y, k: c.width / __mess.groesse().w }; });
+  await h.p.mouse.move(r.x + x * r.k, r.y + y * r.k);
+  await h.g(() => __mess.schritt(1));
+  await h.p.mouse.down();
+  await h.g(() => __mess.schritt(1));
+  await h.p.mouse.up();
+  await h.g(() => __mess.schritt(1));
+};
+/** Wo der Milchzug steht und wann die wartenden Züge kommen. */
+const gleisplan = () => h.g(() => { __mess.bild(); const s = T.s(); return { zug: T.recht(s.children.getByName('milchzug')), plan: __mess.greif(s.trainChip), pille: T.recht(s.trainChip), an: s.trains.filter((t) => t.state === 0).map((t) => t.at), satz: s.offeneSchilder().map((z) => z.text) }; });
+/** Die drei Regalspalten: keine ist leer, jede trägt den Kopf des Werks, alle Sorten der Stadt stehen genau einmal da. */
+const spalten = async (name) => {
+  const m = await h.g(() => {
+    const s = T.s(), bild = __mess.groesse();
+    const xs = [...new Set(s.shelves.map((f) => Math.round(f.x)))].sort((a, b) => a - b);
+    const oben = Math.min(...s.shelves.map((f) => f.y));
+    const kopf = __mess.alles().filter((o) => o.type === 'Text' && o.y < oben && o.y > oben - 40 && s.shelves.some((f) => o.x > f.x && o.x < f.x + f.w)).map((o) => o.text);
+    return { bild, kopf, soll: __werk.werkRegale(s.werkStadt).map((r) => r.sorten), sorten: s.products.map((p) => p.id), spalten: xs.map((x) => s.shelves.filter((f) => Math.round(f.x) === x).map((f) => f.product.id)),
+      cap: s.shelves.map((f) => f.cap), unten: xs.map((x) => Math.max(...s.shelves.filter((f) => Math.round(f.x) === x).map((f) => f.y + f.h))),
+      eng: s.shelves.filter((f) => { const a = s.slotPos(f, 0), b = s.slotPos(f, f.cap - 1); return a.x - f.mass.cw / 2 < f.x || b.y + f.mass.ch / 2 > f.y + f.h + 1 || s.slotAt(f, b.x, b.y) > f.cap; }).map((f) => f.product.id) };
+  });
+  check(m.spalten.length === 3 && m.spalten.every((x) => x.length) && gleich(m.spalten, m.soll) && gleich(m.spalten.flat().sort(), [...m.sorten].sort()), `${name}: drei Regalspalten, keine leer, jede Sorte genau einmal`, [m.spalten, m.soll]);
+  check(m.kopf.length === 3 && m.kopf[0] === (await wk('Milchtank')) && !m.kopf.some((k) => k.includes('…')), `${name}: Die Köpfe heißen wie im Werk`, m.kopf);
+  check(m.cap.every((c) => c === 8) && !m.eng.length && Math.max(...m.unten) - Math.min(...m.unten) <= 2, `${name}: Jedes Fach fasst acht Stück wie im Laden und nutzt seine ganze Spalte`, [m.cap, m.eng, m.unten]);
+};
+/** Der Ladezettel: Postkarte statt Gesicht. Bezahlt wird mit der Stadtmünze. */
+const geldUndZettel = async (name, stadt) => {
+  const m = await h.g(() => {
+    const s = T.s(), o = T.fracht()[0];
+    const keys = []; const geh = (x) => { if (x.texture) keys.push(x.texture.key); (x.list ?? []).forEach(geh); };
+    if (o) geh(o.box);
+    return { muenze: s.coin.texture.key, feld: !!s.geldFeld?.active, cust: o?.cust, papier: o?.bg.texture?.key, keys: keys.filter((k) => /^(cust|fig|kunde)/.test(k)) };
+  });
+  check(m.muenze === 'stadt_muenze' && m.feld, `${name}: In der Leiste liegt die Stadtmünze im blauen Feld`, m.muenze);
+  check(m.cust === null && !m.keys.length && m.papier?.startsWith(`lade_${stadt}_`), `${name}: Auf dem Ladezettel klebt die Postkarte der Stadt, kein Gesicht`, [m.cust === null, m.papier, m.keys]);
+};
+
 // ---------- 1. Die Starttafel beim allerersten Liefern ----------
 let a = await tafel('starttafel', { n: 0, lauf: 0, kasse: 1234 });
 {
@@ -226,20 +295,22 @@ a = await tafel('erste-schicht', { n: 0, lauf: 0 });
   // Der Fahrplan ruft in der ersten Schicht noch nichts: Das Rufen hat dem neuen Spieler niemand erklärt.
   const still = await h.g(() => { const s = T.s(), vor = s.trains.map((t) => t.at); s.trainChip?.emit('pointerdown'); __mess.schritt(1); return { da: !!s.trainChip?.active, vor, nach: s.trains.map((t) => t.at) }; });
   check(still.da && gleich(still.vor, still.nach), 'erste Schicht, vor dem ersten beladenen Zug: Ein Tipp auf den Fahrplan ruft keinen Zug', still);
-  // „Zug nach … ist beladen“ steht im Fenster beim Zug, nicht am Zettel unter der Verkaufsanzeige.
+  // „Zug nach … ist beladen“ steht als Schild im rechten Drittel der Pinnwand, nicht auf dem Zug und nicht am Zettel unter der Verkaufsanzeige.
+  await sek(1.6);
   const satz = await wk('Zug nach {0} ist beladen', await wk('Wiesenau'));
   const ort = await h.g((satz) => {
     const s = T.s(), o = T.fracht()[0], zettel = T.recht(o.box);
     s.tryServe(o);
-    const t = s.children.list.find((x) => x.type === 'Text' && x.active && x.text.replace(/\s+/g, ' ') === satz);
-    __mess.schritt(2);
-    return { zettel, text: t?.active ? T.recht(t) : null };
+    __mess.schritt(4);
+    const t = s.zugSchild?.list.find((x) => x.type === 'Text' && x.text.replace(/\s+/g, ' ') === satz);
+    const bon = s.children.getByName('verkauf');
+    return { zettel, text: t?.active ? T.recht(t) : null, zug: T.recht(s.children.getByName('milchzug')), verkauf: bon && T.recht(bon), muenze: bon?.list.some((x) => x.texture?.key === 'stadt_muenze') };
   }, satz);
   await h.foto(`${form}_${lang}_zug-beladen`);
   await sek(0.3);
-  // Hochkant liegt das Fenster über der Pinnwand, quer links daneben.
   const frei = (a, b) => a.x + a.w <= b.x + 1 || b.x + b.w <= a.x + 1 || a.y + a.h <= b.y + 1 || b.y + b.h <= a.y + 1;
-  check(ort.text && frei(ort.text, ort.zettel) && ort.text.x >= 0 && ort.text.y >= 0 && (hoch ? ort.text.y + ort.text.h <= ort.zettel.y + 1 : ort.text.x + ort.text.w <= ort.zettel.x + 1), '„Zug nach Wiesenau ist beladen“ steht im Fenster beim Zug, nicht auf dem Zettel', ort);
+  check(ort.text && ['zettel', 'zug', 'verkauf'].every((k) => ort[k] && frei(ort.text, ort[k])), '„Zug nach Wiesenau ist beladen“ steht frei neben Zettel, Verkauf und Zug', ort);
+  check(ort.muenze, 'das Verkaufsschild zeigt die Stadtmünze', ort);
   l = await lage();
   check(l.tipp === 4 && l.beladen === 1 && !(await h.g(() => !!T.s().werkKarte?.active)), 'nach dem ersten beladenen Zug ist Jacki fertig', [l.tipp, l.beladen]);
   // Danach ruft der Fahrplan auch in der ersten Schicht.
@@ -299,8 +370,16 @@ a = await tafel('lieferung', { kasse: 100000 });
   const bilder = await h.g(() => T.s().trainChip.list.filter((o) => o.type === 'Image').map((o) => o.texture.key));
   check(gleich(bilder, zuege.slice(0, 2).flatMap((z) => z.zeilen.filter(([, n]) => n > 0).map(([id]) => `item_${id}`))), 'Fahrplan: je Zeile das Bild der Ware', bilder);
   await messen('fahrplan', 4);
+  await spalten('Wiesenau');
+  // Der Laster lädt ab, fährt weg und steht wieder da, wenn die nächste Milch kommen kann. Dann ist der Balken voll.
+  const laster = () => h.g(() => { const s = T.s(); __mess.bild(); const w = T.recht(s.truck), b = T.recht(s.children.getByName('blick_werk')); return { da: w.x >= b.x && w.x + w.w < b.x + b.w / 3, weg: w.x + w.w <= b.x + 1, noch: +s.deliveryIn.toFixed(2), balken: s.balken[2].breit }; });
+  await sek(3);
+  let wagen = await laster();
+  check(wagen.weg && wagen.noch > 2 && wagen.balken > 6 && wagen.balken < 130, 'drei Sekunden nach dem Abladen ist der Laster weg, der Balken füllt sich', wagen);
   // Nach 20 Sekunden: keine Laufkundschaft, nur weiter Milch.
-  await sek(20);
+  await sek(17);
+  wagen = await laster();
+  check(wagen.da && wagen.noch <= 1.5 && wagen.balken === 144, 'vor der nächsten Milch steht der Laster links im Fenster, der Balken ist voll', wagen);
   l = await lage();
   check(l.zettel.every((z) => !z) && l.zone.every(([id]) => id === milch), 'nach 20 Sekunden hängt kein Zettel da: Im Werk kauft niemand ein', l.zettel);
   check(l.zone.reduce((n, z) => n + (z[1] || 1), 0) === 8, 'liegt genug Milch da, bringt der Wagen keine neue', l.zone);
@@ -312,11 +391,35 @@ a = await tafel('lieferung', { kasse: 100000 });
   check(zettel?.[0] === 'fracht0' && zettel[3] === z0.halt && Math.abs(zettel[2] - z0.halt) < 0.2, 'der Zug ist da: Der Balken des Ladezettels ist seine Haltezeit', zettel);
   check(zettel?.[5] === z0.zeilen.filter(([, n]) => n > 0).map(([id, n]) => `${id}×${n}`).join(' ') && zettel[4] === Math.round(lohn / zuege.length), 'auf dem Zettel steht die Ladung, er zahlt seinen Teil vom Lohn', zettel);
   check(l.bild && l.zuege[0][1] === 1 && gleich(l.plan, soll(zuege.slice(1, 3))), 'Zug am Gleis, der Fahrplan zeigt die nächsten zwei', [l.bild, l.plan]);
+  // Das Schild steht mindestens anderthalb Sekunden voll da, der Zug rollt so lange ein.
+  const steht = await h.g(() => { const s = T.s(), box = s.zugSchild; let n = 0; while (n < 100 && box?.active && box.alpha > 0.98 && n < 30) { __mess.schritt(1); n++; } return { n, da: !!box?.active && box.alpha > 0.98 }; });
+  check(steht.n === 30 && steht.da, '„Zug nach … ist da!“ steht anderthalb Sekunden voll lesbar da', steht);
+  await fenster('Zug am Gleis', { schild: true });
+  await geldUndZettel('Zug am Gleis', 'wiesenau');
+  // Der Zug hat hier sein eigenes feines Bild, auch wenn der Versand seines schon angelegt hat.
+  const bild = await h.g(() => { const s = T.s(), t = s.trainImg.texture, v = s.textures.get('zug_werk'); return { key: t.key, breit: t.getSourceImage().width, versand: v.key === 'zug_werk' && v.get().width }; });
+  check(bild.key === 'zug_werk_gross' && bild.breit >= 520 && bild.versand === 260, 'der Milchzug am Gleis ist fein gemalt, das Bild im Versand behält sein Maß', bild);
   await messen('zug-am-gleis', 6);
   // Antippen, solange etwas fehlt: nichts gebucht.
   await h.g(() => { T.s().tryServe(T.fracht()[0]); T.sek(0.2); });
   l = await lage();
   check(l.beladen === 0 && l.kasse === 0 && l.zettel.some(Boolean), 'fehlt noch etwas, belädt ein Tipp den Zug nicht', [l.beladen, l.kasse]);
+  // Lob und Kombo stehen im rechten Drittel. Beim nächsten runden Zehner ruft jemand „Klasse!“.
+  const lob = await h.g(() => {
+    const s = T.s();
+    T.sek(1);
+    s.combo = 9; s.comboLeft = s.comboWindow;
+    const p = s.products[0], fach = s.stockOf(p);
+    s.spawn(p, 9, 300, 600, 300, 600, 0);
+    const it = s.items.at(-1);
+    s.tweens.killTweensOf(it);
+    s.place(it, fach, fach.items.length, true);
+    __mess.schritt(8);
+    return { combo: s.combo, ruf: !!s.children.getByName('ruf'), x: s.comboText.x, soll: s.kartenX(2) };
+  });
+  check(lob.combo === 10 && lob.ruf && Math.abs(lob.x - lob.soll) < 2, 'zehnte Kombo: Lob und Kombo stehen im rechten Drittel der Pinnwand', lob);
+  await fenster('Lob und Kombo');
+  await h.foto(`${form}_${lang}_lob`);
   // Beladen. Zwei Tipps im selben Bild buchen nur einmal.
   const vor = await h.g(() => { T.fuelle(T.fracht()[0]); const s = T.s(), o = T.fracht()[0], v = s.stats.earned; s.tryServe(o); s.tryServe(o); T.sek(0.5); return { ein: s.stats.earned - v, pay: o.pay }; });
   l = await lage();
@@ -384,6 +487,9 @@ a = await tafel('drehen', { stufe: 3 });
     'der Zug steht noch da, sein Zettel hat dieselbe Haltezeit', [l.zettel, vor.zettel]);
   check(l.bild && l.plan?.length > 0 && gleich(await faecher(), f1) && gleich(l.zone.map((z) => z.slice(0, 2)).sort(), vor.zone.map((z) => z.slice(0, 2)).sort()), 'Zug im Fenster, Fahrplan, Regale und Lieferzone sind wieder da', [l.bild, l.plan]);
   await messen('gedreht', 4);
+  await fenster('gedreht');
+  await spalten('gedreht');
+  await geldUndZettel('gedreht', 'wiesenau');
   const imAnderen = await h.g(() => ({ quer: __mess.groesse().w > __mess.groesse().h }));
   check(imAnderen.quer === hoch, 'das Bild steht im anderen Format');
   // Im anderen Format beladen, zurückdrehen, weiter.
@@ -433,8 +539,9 @@ a = await tafel('pause', { kasse: 100000 });
   l = await lage();
   check(l.key === 'Game' && l.laeuft && l.herz === 2, 'App-Wechsel mitten in der Schicht: Sie läuft einfach weiter', l);
   // Tag abbrechen: Es wird gefragt, mit dem Satz der Werkschicht.
-  const frage = await h.g(() => { T.s().pause(); __mess.schritt(4); T.druck('tag-abbrechen'); __mess.schritt(8); return { texte: __mess.texte().map((t) => t.text), kasse: __werk.echterStand().stadt, offen: !!__werk.echterStand().werk.offen, key: T.s().scene.key }; });
-  check(frage.texte.includes(await wk('Abbrechen? Dann platzt die Bestellung.')) && frage.offen && frage.key === 'Game', '„Tag abbrechen“ fragt nach: „Abbrechen? Dann platzt die Bestellung.“', frage.texte);
+  const frage = await h.g(() => { T.s().pause(); __mess.schritt(4); const knopf = T.texte(T.s().children.getByName('tag-abbrechen'))[0]; T.druck('tag-abbrechen'); __mess.schritt(8); return { knopf, tag: __sichern.tr('Tag abbrechen'), texte: __mess.texte().map((t) => t.text), kasse: __werk.echterStand().stadt, offen: !!__werk.echterStand().werk.offen, key: T.s().scene.key }; });
+  check(frage.texte.includes(await wk('Lieferung abbrechen?')) && frage.texte.includes(await wk('Dann platzt die Bestellung.')) && frage.offen && frage.key === 'Game', '„Schicht abbrechen“ fragt nach: „Lieferung abbrechen?“ „Dann platzt die Bestellung.“', frage.texte);
+  check(frage.knopf === await wk('Schicht abbrechen') && !frage.texte.some((t) => t.includes(frage.tag)), 'im Pausenmenü heißt der Knopf „Schicht abbrechen“, von einem Tag ist nicht die Rede', [frage.knopf, frage.tag]);
   const klein = (await h.g(() => __mess.texte())).filter((t) => t.punkte < SCHRIFT - 0.05);
   check(!klein.length, 'die Nachfrage ist lesbar', klein.map((t) => [t.text, t.punkte]));
   await h.foto(`${form}_${lang}_abbrechen`);
@@ -466,12 +573,34 @@ a = await tafel('zug-rufen', { stufe: 3 });
   await sek(1.2);
   l = await lage();
   check(l.zuege[0][1] === 1 && l.zettel.filter(Boolean).length === 1, 'der gerufene Zug steht da', l.zuege);
-  // Steht einer da, darf man den nächsten dazurufen: zwei Züge zur gleichen Zeit.
-  await ruf();
+  // Ein Tipp auf den Zug selbst ruft nichts: nicht am Dach, wo hochkant die Tippfläche des Fahrplans liegt, und nicht in der Mitte.
+  await sek(0.6);
+  const g0 = await gleisplan();
+  if (hoch) check(g0.plan.y + g0.plan.h > g0.zug.y + g0.zug.h * 0.33, 'hochkant reicht die Tippfläche des Fahrplans über das Dach des Zugs', [g0.plan, g0.zug]);
+  for (const [x, y] of [[0.5, 0.33], [0.12, 0.2], [0.9, 0.4], [0.5, 0.6]]) await tippe(g0.zug.x + g0.zug.w * x, g0.zug.y + g0.zug.h * y);
+  const g1 = await gleisplan();
+  check(gleich(g1.an, g0.an), 'ein Tipp auf den Zug am Gleis ruft keinen weiteren Zug', [g0.an, g1.an]);
+  // Steht einer da, darf man den nächsten dazurufen: zwei Züge zur gleichen Zeit. Die Pille selbst liegt frei, ihr unterer Rand auch.
+  await tippe(g0.pille.x + g0.pille.w / 2, g0.pille.y + g0.pille.h - 3);
+  check((await gleisplan()).an[0] < g0.an[0] - 1, 'ein Tipp auf den Fahrplan ruft ihn auch bei stehendem Zug', g0.pille);
   await sek(1.2);
   l = await lage();
   check(l.zuege[0][1] === 1 && l.zuege[1][1] === 1 && l.zettel.filter(Boolean).length === 2 && l.bild, 'noch einmal gerufen: Zwei Züge stehen zugleich da, jeder mit seinem Zettel', [l.zuege, l.zettel]);
   await messen('zwei-zuege', 8);
+  await sek(0.6);
+  await fenster('zwei Züge', { schild: true });
+  // Gedreht, während ein Schild steht: Sein Satz kommt wieder, sonst erklärt nichts den zweiten Zettel.
+  const s0 = await gleisplan();
+  check(s0.satz.includes(await wk('Noch ein Zug wartet!')), 'zwei Züge: „Noch ein Zug wartet!“ steht oder kommt noch', s0.satz);
+  await drehen(andere);
+  const s1 = await gleisplan();
+  check(gleich(s1.satz, s0.satz), 'nach dem Drehen stehen dieselben Schilder an', [s0.satz, s1.satz]);
+  await sek(0.3);
+  await fenster('zwei Züge gedreht', { schild: true });
+  await drehen(FORMEN[form]);
+  check(gleich((await gleisplan()).satz, s0.satz), 'zurückgedreht auch', s0.satz);
+  await sek(4);
+  check(!(await gleisplan()).satz.length, 'danach sind sie gelesen und weg');
   // Ein dritter kommt nicht dazu.
   const zwei = l.zuege;
   await ruf();
@@ -480,9 +609,25 @@ a = await tafel('zug-rufen', { stufe: 3 });
   await h.g(() => { const [x] = T.fracht(); T.fuelle(x); T.s().tryServe(x); T.sek(0.3); });
   l = await lage();
   check(l.beladen === 1 && l.bild && l.zettel.filter(Boolean).length === 1, 'der erste ist beladen, der zweite steht noch am Gleis', [l.beladen, l.bild]);
+  // Der erste rollt weg, erst dahinter kommt der zweite. Nie liegen zwei Züge übereinander.
+  const gleis = await h.g(() => {
+    const s = T.s(); let eng = 0, zwei = 0;
+    for (let i = 0; i < 64; i++) {
+      __mess.schritt(1);
+      const z = s.children.list.filter((o) => o.name === 'milchzug').map((o) => T.recht(o)).sort((a, b) => a.x - b.x);
+      if (z.length > 1) { zwei++; if (z[0].x + z[0].w > z[1].x + 1) eng++; }
+    }
+    return { eng, zwei };
+  });
+  check(gleis.zwei > 5 && !gleis.eng, 'der zweite Zug rollt ein, während der erste wegfährt, ohne ihn zu berühren', gleis);
+  await fenster('zweiter Zug am Gleis');
   await h.g(() => { const [x] = T.fracht(); T.fuelle(x); T.s().tryServe(x); T.s().tryServe(x); T.sek(0.3); });
   l = await lage();
   check(l.beladen === 2 && !l.bild && l.herz === 2, 'beide beladen, zwei Züge gezählt', [l.beladen, l.bild]);
+  // Der beladene Zug steht noch einen Augenblick im Fenster. Auch auf ihm ruft ein Tipp nichts.
+  const g2 = await gleisplan();
+  await tippe(g2.zug.x + g2.zug.w / 2, g2.zug.y + g2.zug.h * 0.33);
+  check(g2.an.length > 0 && gleich((await gleisplan()).an, g2.an), 'ein Tipp auf den Zug, der gleich abfährt, ruft auch keinen', g2);
   // Rest rufen und beladen: Wer schnell ist, ist früher fertig.
   for (let k = 2; k < l.zuege.length; k++) { await ruf(); await h.g(() => { T.sek(1.2); const [x] = T.fracht(); T.fuelle(x); T.s().tryServe(x); T.sek(0.2); }); }
   l = await lage();
@@ -548,6 +693,7 @@ for (const [stadt, regel] of [['muehlbach', ''], ['neumarkt', ''], ['sonnental',
   check(info.tafel.startsWith(info.satz), `${stadt}: Die Tafel beginnt mit dem Satz der Stadt`, info.tafel);
   await messen(`tafel-${stadt}`, 5);
   await los(1.5);
+  await spalten(stadt);
   if (regel === 'takt') check(info.halt.every((x) => x <= info.stufe + 1e-9) && info.stufe === 14 * 0.75, 'Kronstadt: Die Züge halten nur drei Viertel so lang', [info.halt, info.stufe]);
   if (regel === 'menge') {
     const z = a.angebot.zuege.map((x) => x.zeilen.filter(([, n]) => n > 0));
@@ -562,6 +708,8 @@ for (const [stadt, regel] of [['muehlbach', ''], ['neumarkt', ''], ['sonnental',
   let l = await lage();
   const zettel = l.zettel.find(Boolean);
   check(zettel?.[1] === info.art, `${stadt}: Ladezettel der Art „${info.art}“`, zettel);
+  await fenster(stadt, { zug: false, schild: true });
+  await geldUndZettel(stadt, stadt);
   if (regel === 'frisch') {
     const f = await h.g(() => {
       const s = T.s(), o = T.fracht()[0];
@@ -592,12 +740,14 @@ for (const [stadt, regel] of [['muehlbach', ''], ['neumarkt', ''], ['sonnental',
       let nach = 0;
       for (let k = 0; k < 500 && !o.ready && s.orders.includes(o); k++) { o.patience = 9; __mess.schritt(1); nach = 90 - s.timeLeft - t0; s.updateOrders(0); }
       const reife = kaese.map((n) => s.stockOf(n.product).items.map((i) => i.ripe));
+      const punkte = kaese.flatMap((n) => s.stockOf(n.product).items.map((i) => [i.reifPunkt?.getData('farbe') === 0xe7ad21, !!i.ripeTag]));
       const vor = s.stats.earned;
       s.tryServe(o); T.sek(0.3);
-      return { kaese: kaese.map((n) => n.product.id), jung, nach: +nach.toFixed(2), reife, fertig: s.stats.fracht, takt: s.effekt.reife, ein: s.stats.earned - vor, pay: o.pay };
+      return { punkte, kaese: kaese.map((n) => n.product.id), jung, nach: +nach.toFixed(2), reife, fertig: s.stats.fracht, takt: s.effekt.reife, ein: s.stats.earned - vor, pay: o.pay };
     });
     check(r.kaese.length > 0 && !r.jung && r.takt === 2, 'Bergried: Junger Käse zählt nicht, er reift doppelt so schnell', r);
     check(r.nach > 15 && r.nach <= 20.5 && r.fertig === 1, 'Bergried: Nach höchstens 20 Sekunden im Regal ist der Käse reif, der Zug wird beladen', r);
+    check(r.punkte.length > 0 && r.punkte.every(([gold, mehr]) => gold && !mehr), 'Bergried: Am reifen Käse sitzt der goldene Punkt vom Ladezettel, kein Aufschlag', r.punkte);
     check(r.ein <= Math.ceil(r.pay * 1.56), 'Bergried: Gereifter Käse bringt im Werk keinen Aufschlag', [r.ein, r.pay]);
     await h.g(() => { const s = T.s(); T.sek(Math.max(0, s.trains[1].at - (90 - s.timeLeft)) + 0.3); T.fuelle(T.fracht()[0]); for (const it of [...s.items]) if (it.sour || (!it.pack && it.life < 4)) s.trash(it); T.sek(0.6); });
     await messen('bergried-reifer-kaese', 6);
@@ -625,10 +775,13 @@ a = await tafel('freie-fahrt', { bezahlt: 3, kasse: 100 });
     __mess.nach('Game', {});
     __mess.schritt(6);
     const s = T.s();
-    return { key: s.scene.key, werk: s.imWerk, sand: __werk.sondertag(), zuege: s.trains.map((t) => [t.hour, !!t.fracht]), herz: s.hearts, bahn: !!s.m.bahn, name: s.m.name, raum: s.raum, stats: 'fracht' in s.stats, sorten: s.products.length };
+    s.spawnOrder();
+    const o = s.orders.find(Boolean);
+    return { muenze: s.coin.texture.key, gesicht: !!o?.cust, papier: o?.bg.texture?.key, breit: s.shelves.map((f) => f.mass.cols).join(), truck: [s.truck.scaleX, !!s.truck.mask], key: s.scene.key, werk: s.imWerk, sand: __werk.sondertag(), zuege: s.trains.map((t) => [t.hour, !!t.fracht]), herz: s.hearts, bahn: !!s.m.bahn, name: s.m.name, raum: s.raum, stats: 'fracht' in s.stats, sorten: s.products.length };
   });
   check(tag.key === 'Game' && !tag.werk && !tag.sand && tag.bahn && tag.zuege.length >= 3 && tag.zuege.every((z) => !z[1]) && !tag.stats && tag.raum === null && tag.sorten > 4,
     'ein normaler Tag am Bahnhof danach: eigene Züge mit Pendlern, nichts von der Werkschicht', tag);
+  check(tag.muenze === 'coin' && tag.gesicht && tag.papier?.startsWith('bestellung_') && /^4(,4)*$/.test(tag.breit) && tag.truck[0] === 1 && !tag.truck[1], 'im Laden bleibt alles, wie es war: Münze, Gesicht auf dem Zettel, vier Plätze je Reihe, der große Laster', tag);
 }
 
 check(!h.fehler.length, 'kein Fehler in der Seite', h.fehler.slice(0, 5));

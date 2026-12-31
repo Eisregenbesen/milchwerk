@@ -42,7 +42,9 @@ const active = () => p.evaluate(() => window.__game.scene.getScenes(true).map((s
 const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const btn = (scene, re) => p.evaluate(([sc, re]) => {
   const s = window.__game.scene.getScene(sc);
-  const hit = (o) => o.type === 'Container' && o.input && o.input.enabled && o.visible && o.list.some((t) => t.type === 'Text' && new RegExp(re).test(t.text));
+  // Ein langer Name steht auf zwei Zeilen („Tages-“ und „Challenge“).
+  const wort = (t) => t.text.replace(/-\n/g, '-').replace(/\n/g, ' ');
+  const hit = (o) => o.type === 'Container' && o.input && o.input.enabled && o.visible && o.list.some((t) => t.type === 'Text' && new RegExp(re).test(wort(t)));
   let found = null;
   const walk = (o, ox, oy) => { if (hit(o) && (!found || (o.depth ?? 0) >= found.d)) found = { x: ox + o.x, y: oy + o.y, d: o.depth ?? 0 }; if (o.type === 'Container') o.list.forEach((c) => walk(c, ox + o.x, oy + o.y)); };
   s.children.list.forEach((o) => walk(o, 0, 0));

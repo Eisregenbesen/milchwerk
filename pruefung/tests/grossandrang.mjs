@@ -72,6 +72,9 @@ try {
     window.auf({ mode: 'markt', up: leer, karten: true, reihe: 3, lang, hard: true });
     window.los('grossandrang');
     const hart = takt();
+    // Dorfladen: am Großandrang dieselbe Hilfe für Handarbeit wie in den späteren Märkten, sonst keine. Der Hofladen bekommt sie nie.
+    const paar = (mode) => [false, true].map((voll) => { window.auf({ mode, up: leer, karten: true, reihe: 3, lang }); window.los(voll ? 'grossandrang' : ''); return { ...takt(), hilfe: s.ladenTakt.hand }; });
+    const dorf = paar('dorf'), hof = paar('hof');
     // Alter Stand mit voller Automatik.
     window.auf({ mode: 'markt', up, karten: true, reihe: 3, lang });
     const sv = window.__save(), morgen = sv.taler;
@@ -80,12 +83,14 @@ try {
     const voll = takt();
     const platte = JSON.parse(localStorage.getItem('milchwerk-save-v2'));
     const schild = s.children.list.filter((o) => o.type === 'Text' && o.active && o.visible).map((o) => o.text).concat(s.schild?.flatMap((o) => (o.list ?? [o]).filter((x) => x.type === 'Text').map((x) => x.text)) ?? []);
-    return { ruhig, hand, hartRuhig, hart, voll, r, reihe: sv.zahl.ga_markt, platte: { reihe: platte.zahl.ga_markt, taler: platte.taler, karte: platte.eventId, tag: platte.eventDay }, morgen, tagNr: sv.day, schild };
+    return { ruhig, hand, hartRuhig, hart, dorf, hof, voll, r, reihe: sv.zahl.ga_markt, platte: { reihe: platte.zahl.ga_markt, taler: platte.taler, karte: platte.eventId, tag: platte.eventDay }, morgen, tagNr: sv.day, schild };
   }, [VOLL, lang]);
   check(start.r.karte === GA && start.r.ziel === undefined, 'Der Großandrang läuft, ohne Ziel für eigene Griffe', start.r);
   check(start.reihe === 0 && start.platte.reihe === 0 && start.platte.karte === GA && start.platte.tag === start.tagNr && start.platte.taler === start.morgen, 'Die Einladung ist mit dem Start verbraucht und so gespeichert, die Kasse steht auf dem Morgen', start);
   check(nah((1 + start.hand.andrang) / (1 + start.ruhig.andrang), ANDRANG.tempo) && nah(start.hand.geduld / start.ruhig.geduld, ANDRANG.geduld), `Kundschaft kommt ${ANDRANG.tempo}-mal so schnell und wartet ${ANDRANG.geduld}-mal so lang`, [start.ruhig, start.hand]);
   check(nah((1 + start.hart.andrang) / (1 + start.hartRuhig.andrang), ANDRANG_HART.tempo) && nah(start.hart.geduld / start.hartRuhig.geduld, ANDRANG_HART.geduld), `Kniffelig: Tempo ${ANDRANG_HART.tempo}, volle Geduld`, [start.hartRuhig, start.hart]);
+  check(start.dorf[0].hilfe === 0 && start.dorf[1].hilfe === 1 && nah(start.dorf[1].geduld / start.dorf[0].geduld, ANDRANG.geduld * 1.25) && nah((1 + start.dorf[1].andrang) / (1 + start.dorf[0].andrang), ANDRANG.tempo), 'Dorfladen: am Großandrang ein Viertel mehr Zeit, wie in den späteren Märkten', start.dorf);
+  check(start.hof.every((x) => x.hilfe === 0) && nah(start.hof[1].geduld / start.hof[0].geduld, ANDRANG.geduld), 'Hofladen: bleibt, wie er war', start.hof);
   check(start.voll.sortierer === 3 && start.voll.schilder === 3 && start.voll.blass === 3 && nah(start.voll.andrang, start.hand.andrang) && nah(start.voll.geduld, start.hand.geduld), 'Volle Automatik: Die Sortierer haben frei, es gilt der Takt wie ohne Sortierer', [start.voll, start.hand]);
   check(start.schild.some((x) => x.includes(T[0])), 'Das Schild im Fenster nennt den Großandrang', start.schild.slice(0, 30));
   await foto(lang + '-frei');

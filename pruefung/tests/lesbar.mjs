@@ -1,4 +1,4 @@
-// Lesbare Schrift (seit 0.99.53). Geht durch Laden, Abend, Milchwache, Bauhof, Karte und Einstellungen und misst jede Schrift, die
+// Lesbare Schrift (seit 0.99.54). Geht durch Laden, Abend, Milchwache, Bauhof, Karte und Einstellungen und misst jede Schrift, die
 // dort zu sehen ist: Schriftgröße mal Verkleinerung mal Zoom.
 //   hochkant  mindestens 11 CSS-Pixel bei 390 × 844, das sind 20,3 Spielpunkte. Die Ausnahmen unten dürfen bis 10.
 //   quer      mindestens 16 Spielpunkte.

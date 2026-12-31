@@ -1,4 +1,4 @@
-// Nichts liegt aufeinander, und jede Tippfläche ist groß genug für einen Finger (seit 0.99.53).
+// Nichts liegt aufeinander, und jede Tippfläche ist groß genug für einen Finger (seit 0.99.54).
 // Abends bleiben neben den Sternen auch die Ladenkasse und „Alles zeigen“ frei (seit 0.99.54).
 //   rechtecke  Im Schaufenster schneiden sich nicht: Kombo mit Balken, Tipp, Fahrplan, Café, Wunschzettel, Kontrollschild, Kontroll-Tafel,
 //              Jacki, Vorspulen, Kreidetafel, Lobwort, Sondertag und Marktbrief. Mit und ohne Ereignis, mit und ohne Filialleitung, bei Kombo 2, 15

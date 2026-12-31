@@ -2,6 +2,7 @@
 // REISE=normal URL=http://127.0.0.1:5366/ AUSGABE=/tmp/lauf node tests/schichtbilanz.mjs
 // EIGEN=0: ohne eigene Ausbauten. ANDRANG=0: nie Großandrang, sonst nehmen ihn nur flink und normal (beides seit 0.99.54, siehe schichtbilanz.mjs).
 // WAGEN=1: nach der Einkaufsliste auch den Lieferwagen und die zweite Stufe von Kühlmatte und Flinken Fingern.
+// ENDSPURT=1: am letzten Viertelziel nicht warten, sondern den Endspurt spielen (`endspurtprofil.mjs`, startet diese Reise selbst).
 // FRUEH=1: den Hofladen gleich nach dem 20. Stern verlassen, ohne Filialleitung (seit 0.99.54). BIS=dorf: nach diesem Markt aufhören.
 import {rolldown} from 'rolldown';
 import {resolve} from 'node:path';
@@ -71,11 +72,12 @@ export async function kampagne(page,out,version) {
      const zug=drag-fort*.38,fehler=fehlgriff-fort*.065;
      runde++;
      const a=tag({id,drag:zug,fehlgriff:fehler,serve:alltag?zug*.44:drag>.6?.35:.22,gezielt:true,art},wert,-1);
+     const schuld=a.stats.bankrupt?window.ausgleichen?.(a.stats)??0:0;
      if(a.stats.bankrupt&&!bisZumMinus)throw Error('Zahlungsunfähig '+id+' '+sv.day+' '+sv.taler);
      const gekauft=a.stats.bankrupt?[]:kauf();
-     if(sv.taler!==vor+a.netto-gekauft.reduce((sum,z)=>sum+z[1],0))throw Error('Ladenkasse');
+     if(sv.taler!==vor+a.netto+schuld-gekauft.reduce((sum,z)=>sum+z[1],0))throw Error('Ladenkasse');
      const anStadt=a.stats.bankrupt?0:src.payout(id,false);
-     return {id,vor,tag:sv.day,netto:a.netto,stadt:a.stadtDelta,sterne:a.stats.stars,verkauft:a.stats.served,
+     return {id,vor,schuld,tag:sv.day,netto:a.netto,stadt:a.stadtDelta,sterne:a.stats.stars,verkauft:a.stats.served,
        karte:a.stats.karte||'',verpasst:a.stats.missed,fehler:a.stats.wrong,pausen:a.aktionen.pause??0,
        ausfall:a.stats.ausfall??0,sauer:a.stats.soured,zu:a.stats.closed,gekauft,anStadt,gesamt:sv.stars,leitung:src.lead(id),fertig:src.done(id),
        taler:sv.taler,stadtkasse:sv.stadt,sek:a.sek};
@@ -155,9 +157,9 @@ export async function kampagne(page,out,version) {
          }else throw Error('Bauhof '+b.art+' '+d.id);
        }
        const preis=c.bauPreis?.(s,d)??d.taler;
-       const stand=d.id==='milchwerk'&&s.werkBau===2 ? {...s.werkProbe} : undefined;
+       const letzte=d.id==='milchwerk'&&s.werkBau===2, kasse=s.werkKasse;
        if(!c.build(src,d))return false;
-       if(stand)eroeffnung={stand,preis};
+       if(letzte)eroeffnung={kasse,preis};
        bau+=preis;
        if(d.id==='milchwerk'&&!karte.werkBuilt()){
          gebaut.push('werk-'+s.werkBau);
@@ -282,6 +284,8 @@ export async function kampagne(page,out,version) {
  const log=data=>{appendFileSync(datei,JSON.stringify(data)+'\n');};
  const bilanz=[];
  let tage=0;
+ const spurt=process.env.ENDSPURT?await import('./endspurtprofil.mjs'):null;
+ await spurt?.vorbereiten(page);
  // Auch eine leere Ladenkasse ist ein Ergebnis. Im Belastungstest endet die
  // Reise dann ausdrücklich ohne Zuschuss, alle anderen Fehler bleiben fatal.
  const bisMinus=process.env.BISMINUS==='1';
@@ -304,6 +308,7 @@ export async function kampagne(page,out,version) {
    }
    assert.ok(schichten.at(-1).fertig&&(schichten.at(-1).leitung||(q===0&&process.env.FRUEH)),id+' festgefahren');
    writeFileSync(out+'/'+id+'.json',await page.evaluate(()=>JSON.stringify(__save())));
+   if(spurt&&q===6)return spurt.endspurt(page,out,{art,seed,version,reise:tage});
    // In den beiden Alltagsszenarien werden auch in der Bauphase echte Zusatzschichten gespielt.
    // Freie Besuche am selben Zeitpunkt dienen der Prüfung nach Kauf oder Abführung.
    const zusatz=art==='lernen'?1:art==='risiko'?2:0;
