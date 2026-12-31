@@ -105,7 +105,7 @@ try {
   });
   console.log('Artikelname',name);
   if(process.env.WEBGL)assert.deepEqual(name.uv,[0,0,1,1],'Einzelbon muss die ganze Textur zeigen');
-  assert.ok(name.breite>24 && name.breite<=131.01 && name.hoehe>10);
+  assert.ok(name.breite>24 && name.breite<=138.01 && name.hoehe>10);
   await bild('laden',true);await bild('normal');
   const start=await p.evaluate(()=>{
     const posten=s.orders.map(o=>o.needs.map(n=>n.text.text));
@@ -142,8 +142,9 @@ try {
   const ende=await p.evaluate(()=>({zahl,kosten,texte:s.orders.map(o=>o.needs.map(n=>n.text.text))}));
   console.log('Ende',ende);
   assert.ok(ende.texte[0][0].includes('◀▶'));
-  // Referenzmessung vor dem Umbau. Phaser verbraucht für jede Text-UUID 31 Zufallszahlen.
-  assert.deepEqual(ende.kosten,[128,97,159,221,283,345,159,97,190]);
+  // Referenzmessung vor dem Umbau. Phaser verbraucht für jede Text-UUID 31 Zufallszahlen. Ab vier Sorten ist das Aktionszeichen
+  // seit 0.99.54 ein gemalter Punkt statt einer Schrift, deshalb bei den drei großen Bons 31 weniger.
+  assert.deepEqual(ende.kosten,[128,97,159,190,252,314,159,97,190]);
   const grenzen=await p.evaluate(()=>{
     const fehler=[];
     let geprueft=0;

@@ -120,7 +120,8 @@ try {
     else assert(result.arbeit.paletten>=(mobil?2:12));
   }
   if(mobil){
-    assert.equal(result.arbeit.vorbereitet,basis?0:8);
+    // Acht Beträge, sieben Bilder: Kombo 1 und 2 geben beide +1 und stehen seit 0.99.54 in derselben kleinsten lesbaren Schrift.
+    assert.equal(result.arbeit.vorbereitet,basis?0:7);
     if(!basis)assert(result.mehr>0 && result.arbeit.gemeinsam>0);
     assert.equal(result.direkt,0);
     assert.ok(result.aktiv&&result.geteilt>0&&result.druck>0&&result.druck<=32);

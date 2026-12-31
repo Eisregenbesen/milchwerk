@@ -97,7 +97,7 @@ if (!LISTE && !process.env.URL && fs.existsSync(FEST) && fs.realpathSync(FEST) !
 }
 
 // 4. Fingerabdruck: gleicher Bau und gleiche Testdatei, schon grün? Dann nicht noch einmal.
-const hash = (f) => { const p = path.join(SPIEL, f); return fs.existsSync(p) ? crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex').slice(0, 12) : '-'; };
+const hash = (f) => { const p = path.join(SPIEL, f); return fs.existsSync(p) && fs.statSync(p).isFile() ? crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex').slice(0, 12) : '-'; };
 const quellHash = () => { const h = crypto.createHash('sha256'); const geh = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) { const p = path.join(d, e.name); if (e.isDirectory()) geh(p); else h.update(e.name).update(fs.readFileSync(p)); } }; const s = path.join(SPIEL, 'src'); if (!fs.existsSync(s)) return '-'; geh(s); return h.digest('hex').slice(0, 12); };
 const BAU = hash('dist-single/index.html'), TOWN = hash('dist-town/town.html'), QUELLE = wahl.some(regeln) ? quellHash() : '-';
 const abdruck = (l) => [regeln(l) ? QUELLE : townTests.has(testdatei(l)) ? BAU + '+' + TOWN : BAU, hash(testdatei(l)), l.cmd.join(' '), JSON.stringify(l.env)].join('|');

@@ -190,7 +190,8 @@ try {
       for (let i=0;i<2800 && !s.ended;i++) schritt();
       if (!s.ended || window.__botErr) throw Error(profil.id+' '+s.talkNow+' '+s.timeLeft+' '+window.__botErr);
       const a = s.stats;
-      if(a.marktRuhig && (!a.closed || !a.karte || (sv.mode!=='markt' && !a.karte.split('+').includes('hitze')) || sv.hard || sv.eventDay!==sv.day || sv.eventId!=='')) {
+      // Seit 0.99.54 gilt die Vorauswahl nach einer Schließung in jedem Markt und für jede Karte, auch bei „Kniffelig“.
+      if(a.marktRuhig && (!a.closed || !a.karte || sv.eventDay!==sv.day || sv.eventId!=='')) {
         throw Error('Vorauswahl beim Wiederholen passt nicht zur gespielten Schicht');
       }
       if(a.marktNetto && (sv.mode!=='markt' || a.stadt!==Math.max(0,Math.round((sv.taler-vor)/10)))) {

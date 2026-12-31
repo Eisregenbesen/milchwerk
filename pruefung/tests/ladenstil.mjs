@@ -137,13 +137,15 @@ try {
         const s=__game.scene.getScene('Game');
         if(s.children.list.some(o=>o.text==='vorn'))throw Error('Regal noch beschriftet');
         const t=s.crateText;
-        if(!t || t.displayWidth>96.01 || t.displayHeight>22.01 || t.x+t.displayWidth/2>s.crate.right)throw Error('Pfandschild');
+        // Hochkant ist die Zeile seit 0.99.54 bis 27 hoch (Schrift 20,4). Die Ziffern selbst bleiben im 22 hohen Schild.
+        if(!t || t.displayWidth>96.01 || t.displayHeight>27.01 || t.x+t.displayWidth/2>s.crate.right)throw Error('Pfandschild');
         const kiste=s.children.getByName('pfandkiste');
-        if(!kiste || kiste.getBounds().bottom>t.getBounds().top)throw Error('Pfandzahl muss unter der Kiste liegen');
+        if(!kiste || kiste.getBounds().bottom>t.y-11)throw Error('Pfandzahl muss unter der Kiste liegen');
         if(s.stations.some(st=>s.crate.x-st.rect.right<20))throw Error('Zu wenig Platz vor dem Pfand');
         for(const st of s.stations){
           const schild=s.children.getByName('rezept_'+st.product.id);
-          if(!schild||schild.y!==t.y||schild.displayHeight>22.01||schild.displayWidth>st.rect.width-13||schild.getBounds().top<st.img.getBounds().bottom)
+          // Seit 0.99.54 steht dort das Bild der Ware, höchstens so hoch wie das Schild (30).
+          if(!schild||schild.texture?.key!=='item_'+st.product.id||schild.y!==t.y||schild.displayHeight>30.01||schild.displayWidth>st.rect.width-13||schild.getBounds().top<st.img.getBounds().bottom-1)
             throw Error('Rezeptschild '+st.product.id);
         }
         const kn=s.kh?.knoepfe;

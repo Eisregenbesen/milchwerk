@@ -70,7 +70,7 @@ for (const lang of ['de', 'en', 'es', 'ru']) {
   if (process.env.BILD) await p.screenshot({ path: `/tmp/t/schrift_${lang}.png` });
   const r = await p.evaluate(() => {
     const g = window.__game.scene.getScene('Game'); const T = g.children.list.filter((o) => o.type === 'Text');
-    const stoss = g.shelves.filter((s) => { s.count.setText('8/8  ✓'); const c = s.count.getBounds(); const n = T.find((o) => o !== s.count && Math.abs(o.y - s.count.y) < 1 && o.x > s.x && o.x < s.x + 60 && o.text !== '%'); return !n || n.getBounds().right > c.left - 1; }).map((s) => s.product.name);
+    const stoss = g.shelves.filter((s) => { s.count.setText('8/8\u2009✓'); const c = s.count.getBounds(); const n = T.find((o) => o !== s.count && Math.abs(o.y - s.count.y) < 1 && o.x > s.x && o.x < s.x + 60 && o.text !== '%'); return !n || n.getBounds().right > c.left - 1; }).map((s) => s.product.name);
     const raus = g.orders.filter(Boolean).flatMap((o) => { const B = { l: o.box.x - o.box.width / 2, r: o.box.x + o.box.width / 2, t: o.box.y - o.box.height / 2, b: o.box.y + o.box.height / 2 };
       return o.box.list.filter((c) => c.type === 'Text').filter((c) => { const q = c.getBounds(); return q.left < B.l - 3 || q.right > B.r + 3 || q.top < B.t - 3 || q.bottom > B.b - 12; }).map((c) => c.text); });
     return { n: g.shelves.length, stoss, raus };

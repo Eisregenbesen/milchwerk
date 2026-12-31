@@ -4,6 +4,7 @@
 //   quer      mindestens 16 Spielpunkte.
 // Was sich schieben oder blättern lässt (Bauliste, Bauleiste, Projekte am Brett), misst die Prüfung bis zum Ende.
 // Zeichen ohne Buchstabe, Ziffer oder Prozent (Pfeile, Haken, Sterne) sind Zier und zählen nicht. Liegt eine Tafel über allem, zählt nur die Tafel.
+// Endet ein Wort mit „…“, weil es nicht hinpasst, ist das auch ein Fehler (seit 0.99.54). Alle Fälle im Laden einzeln: abgeschnitten.mjs.
 // Jede zu kleine Schrift bekommt eine Zeile mit Ort, Text, Größe und Platz im Bild. Steht dasselbe gleich groß an mehreren Orten, zählt es einmal.
 //   node tests/lesbar.mjs <port|gross|kurz|land> <de|en|es|ru|alle> [bereiche]
 //   Bereiche mit Komma, auch als BEREICH=…: laden, abend, wache, bauhof, karte, einstellungen oder ein Ort wie laden/kontrolle.
@@ -17,7 +18,6 @@ const NOETIG = FORMEN[form].hoch ? 11 / K : 16;
 const AUSNAHME = 10 / K;
 const AUSNAHMEN = [
   { rolle: 'brett-reiter', sprachen: ['ru'] },
-  { rolle: 'kontrolle-zeile2', sprachen: ['es', 'ru'] },
 ];
 const grenze = (t, lang) => (FORMEN[form].hoch && AUSNAHMEN.some((a) => a.rolle === t.rolle && a.sprachen.includes(lang)) ? AUSNAHME : NOETIG);
 const zahl = (n) => n.toFixed(1).replace('.', ',');
@@ -44,6 +44,7 @@ for (const lang of sprachen) {
           await h.foto(`${form}_${lang}_${o.id}${n > 1 ? '_' + n : ''}`);
         }
         if (o.da && !(await h.g(o.da))) kaputt.push(`${o.id} ${lang}: die Tafel ist nicht da`);
+        for (const t of new Set(texte.map((x) => x.text.replace(/\d+/g, '0')).filter((x) => /[^\s…]…/.test(x)))) kaputt.push(`${o.id} ${lang}: abgeschnitten „${t}“`);
         if (texte.length < 4) kaputt.push(`${o.id} ${lang}: nur ${texte.length} Schriften`);
         messung.set(o.id, texte);
       } catch (e) {

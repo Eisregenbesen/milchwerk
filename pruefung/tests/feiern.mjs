@@ -176,10 +176,14 @@ const grosse = async (sc, name, liste, texteAuch = true) => {
   const { gekuerzt, klein, flaechen } = await G(messe, [sc, liste]);
   check(!gekuerzt.length && !klein.length, `${name}: jeder Satz steht ganz auf seinem Schild`, { gekuerzt, klein });
   const { W, H } = await G((sc) => { const { width: W, height: H } = window.__game.scene.getScene(sc).scale; return { W, H }; }, sc);
+  // Was das Schild ablöst (Jackis Satz, beim Besuch der Name des Markts), ist weg, solange es steht.
+  const statt = (an) => G(([sc, an]) => { window.__feier.platz(window.__game.scene.getScene(sc)).statt?.setVisible(an); }, [sc, an]);
+  await statt(false);
   for (const f of flaechen) {
     const v = await verdeckt(sc, f, texteAuch);
     check(v.length === 0 && f.x >= 0 && f.y >= 0 && f.r <= W && f.b <= H, `${name}: auch das Schild „${f.text}“ (${f.breit} × ${f.hoch}) verdeckt nichts`, { f, v });
   }
+  await statt(true);
 };
 await grosse('Shop', 'Tagesabschluss', saetze.abend);
 await uhrAn('Shop', true);
@@ -283,7 +287,7 @@ await seed({ ...base, mode: 'markt', shops: { hof: shop({ taler: 3000 }), dorf: 
 for (const sc of ['Map', 'Bauhof', 'Battle', 'Sahne', 'Menu']) {
   await go(sc, sc === 'Map' ? {} : { back: 'Map' }); await p.waitForTimeout(1500);
   // Jacki ausreden lassen und offene Fenster zählen nicht: Hier geht es nur um den Platz.
-  const ort = await G((sc) => { const s = window.__game.scene.getScene(sc); const q = window.__feier.platz(s); const k = q.k ?? 1; const b = (window.__feier.breit * k) / 2, h = (window.__feier.hoch * k) / 2; return { x: q.x - b, y: q.y - h, r: q.x + b, b: q.y + h, W: s.scale.width, H: s.scale.height }; }, sc);
+  const ort = await G((sc) => { const s = window.__game.scene.getScene(sc); const q = window.__feier.platz(s); const k = q.k ?? 1; const b = (window.__feier.breit * k) / 2, h = (window.__feier.hoch(s) * k) / 2; return { x: q.x - b, y: q.y - h, r: q.x + b, b: q.y + h, W: s.scale.width, H: s.scale.height }; }, sc);
   check(ort.x >= 0 && ort.y >= 0 && ort.r <= ort.W && ort.b <= ort.H, `${sc}: das Schild passt ins Bild`, ort);
   const v = await verdeckt(sc, ort, sc !== 'Bauhof' && sc !== 'Map');
   check(v.length === 0, `${sc}: das Schild verdeckt keinen Knopf und keinen Text`, v);

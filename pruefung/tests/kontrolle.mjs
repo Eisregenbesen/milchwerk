@@ -148,6 +148,29 @@ try {
     await foto(lang+'-bon');
     console.log(fmt,lang,markt,ergebnis.vorschau,ergebnis.abzug);
   }
+  // Eine Drehung baut den Laden neu auf. Kombo, Tafel und danach das Schild der Kontrolle stehen sofort wieder da.
+  const gedreht=await p.evaluate(()=>{
+    laden('de','hof');
+    const kombo=()=>[s.comboText.text,s.comboText.visible];
+    const drehen=()=>{s.turn();bild(3);};
+    s.combo=5;s.comboLeft=s.comboWindow=600;
+    bild(2);
+    const vorher=kombo();
+    drehen();
+    const mitTafel={kombo:kombo(),tafel:!!s.inspectBox?.visible,satz:s.inspectInfo.text};
+    s.inspectLeft=.01;
+    bild(150);
+    const schild=()=>s.kontrollschild?.visible?s.kontrollschild.list.at(-1).text:'';
+    const danach=[kombo(),schild()];
+    drehen();
+    return {vorher,mitTafel,danach,nochmal:[kombo(),schild()]};
+  });
+  assert.deepEqual(gedreht.vorher,['Kombo ×5',true]);
+  assert.deepEqual(gedreht.mitTafel.kombo,gedreht.vorher,'Kombo nach der Drehung');
+  assert.ok(gedreht.mitTafel.tafel&&gedreht.mitTafel.satz,'Kontroll-Tafel nach der Drehung');
+  assert.deepEqual(gedreht.danach[0],gedreht.vorher);
+  assert.match(gedreht.danach[1],/−20/);
+  assert.deepEqual(gedreht.nochmal,gedreht.danach,'Kombo und Schild nach der zweiten Drehung');
   assert.deepEqual(await p.evaluate(()=>[...__i18n.missing].filter(k=>/Kontrolle|Mängel|Sauer \{|Amt|Tonne ·|Alles in Ordnung/.test(k))),[]);
   assert.deepEqual(await p.evaluate(()=>__i18n.checkTable().filter(k=>/Kontrolle|Mängel|Sauer \{|Amt|Tonne ·|Alles in Ordnung/.test(k))),[]);
   assert.deepEqual(fehler,[]);

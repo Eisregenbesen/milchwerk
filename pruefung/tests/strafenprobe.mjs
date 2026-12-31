@@ -60,12 +60,12 @@ export async function oeffne(fmt = 'port') {
     s.collectEmpty = function (...a) { if (!hilft && window.__botCfg?.on && this.running) this.griff(); return pfand(...a); };
     const zufall = Math.random;
     /** Legt den Stand hin und öffnet den Morgen. c: mode, up, lang, hard, karten (Tisch mit Tageskarten), reihe (Drei-Sterne-Tage am Stück),
-     *  jacki (echte Ansagen), neu (Momente, die der Stand noch nicht gehört hat). */
+     *  jacki (echte Ansagen), neu (Momente, die der Stand noch nicht gehört hat), stars (Sterne des Markts, sonst 32). */
     window.auf = (c) => {
       window.__meister.sondertag.endSondertag();
       for (const k of Object.keys(sv)) delete sv[k];
       Object.assign(sv, JSON.parse(init), { started: true, tutDone: true, sound: 0, music: 0, calm: true, hubSeen: true, umgebung: 0,
-        day: 26, stars: 32, level: 6, xp: 2200, taler: c.taler ?? 20000, stadt: 8000, know: 15, news: 15, seen: 15, newSorts: [], wishSeen: true,
+        day: 26, stars: c.stars ?? 32, level: 6, xp: 2200, taler: c.taler ?? 20000, stadt: 8000, know: 15, news: 15, seen: 15, newSorts: [], wishSeen: true,
         stock: {}, hard: !!c.hard, lang: c.lang ?? 'de', mode: c.mode, upgrades: { ...(c.up ?? {}) }, eventDay: c.karten ? 0 : 26, eventId: '' });
       sv.miles = [c.mode + '-sterne'];
       sv.story.prolog = 'gesehen'; sv.story.handover = 99;

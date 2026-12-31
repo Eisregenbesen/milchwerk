@@ -1,8 +1,10 @@
 // Nichts liegt aufeinander, und jede Tippfläche ist groß genug für einen Finger (seit 0.99.53).
+// Abends bleiben neben den Sternen auch die Ladenkasse und „Alles zeigen“ frei (seit 0.99.54).
 //   rechtecke  Im Schaufenster schneiden sich nicht: Kombo mit Balken, Tipp, Fahrplan, Café, Wunschzettel, Kontrollschild, Kontroll-Tafel,
 //              Jacki, Vorspulen, Kreidetafel, Lobwort, Sondertag und Marktbrief. Mit und ohne Ereignis, mit und ohne Filialleitung, bei Kombo 2, 15
 //              und 99. Die Kontroll-Tafel liegt nicht in der Lieferzone, und solange sie steht, kommt kein Lobwort. Abends spricht niemand auf
 //              den Sternen, in der Milchwache liegt kein Schild auf der Siegtafel.
+//              An der Kante der Lieferzone verdecken sich Pille, Namensschild, Sortierer und „Frei“ nicht (seit 0.99.54).
 //   tippen     Hochkant ist jede Tippfläche mindestens 74 Spielpunkte hoch (40 CSS-Pixel bei 390 × 844), in allen Orten von `_orte.mjs`.
 //              Gemessen wird die unsichtbare Fläche, nicht das Bild des Knopfs. Ware, die man zieht, zählt nicht. Listen und Leisten werden
 //              bis zum Ende geschoben.
@@ -60,12 +62,20 @@ const imFenster = () => {
   // Das Kontrollschild: am Namen, sonst an seiner weißen Schrift über dem roten Grund.
   const schild = nach('kontrollschild') ?? s.children.list.find((o) => o.type === 'Text' && o.depth === 6 && o.visible && /−\d+\s?%/.test(o.text));
   if (schild) { const r = M.mass(schild); rein('Kontrollschild', schild.type === 'Text' ? { x: r.x - 12, y: r.y + r.h / 2 - 13, w: r.w + 24, h: 26 } : r); }
-  if (s.head) rein('Jacki', M.mass(s.head));
+  // Jacki schaut nur bis zur Fensterbank heraus, der Rest liegt hinter der Maske.
+  const jacki = s.head && M.mass(s.head), bank = s.skyTint.getBounds().bottom;
+  if (jacki) rein('Jacki', { ...jacki, h: Math.min(jacki.h, bank - jacki.y) });
   if (s.ffBtn) rein('Vorspulen', M.mass(s.ffBtn.box));
   if (nach('kreidetafel')) rein('Kreidetafel', M.mass(nach('kreidetafel')), M.mass(nach('bunt_icon')), M.mass(s.eventText));
   if (nach('ruf')) rein('Lobwort', ...M.felder(nach('ruf')));
   if (nach('sondertag')) rein('Sondertag', M.mass(nach('sondertag')));
   if (nach('marktbrief')) rein('Marktbrief', M.mass(nach('marktbrief')));
+  // Auf der Kante der Lieferzone (seit 0.99.54): die Pille „Selbst gemacht“, das Namensschild mit seinen Nieten, die Köpfe der Sortierer.
+  if (nach('griffe')) rein('Pille', M.mass(nach('griffe')));
+  const name = nach('lieferhinweis'), n = name && M.mass(name);
+  if (n) { const hoch = s.scale.height > s.scale.width ? 24 : 22; rein('Zonenschild', { x: n.x - 17, y: n.y + n.h / 2 - hoch / 2, w: n.w + 34, h: hoch }); }
+  rein('Sortierer', ...s.sorters.map((so) => so.head && M.mass(so.head)));
+  rein('Frei', ...s.children.list.filter((o) => o.name === 'sortierer_frei' && o.visible).map((o) => M.mass(o)));
   const z = s.kh?.host?.zone;
   return { teile, zone: z ? { x: z.x, y: z.y, w: z.width, h: z.height } : null };
 };
@@ -144,6 +154,7 @@ async function rechtecke(lang) {
   const lagen = gewaehlt(LAGEN, bereiche);
   if (lagen.length) await h.starte('bahnhof', lang);
   for (const l of lagen) for (const [ereignis, tag] of EREIGNISSE) for (const leitung of [true, false]) {
+    if (l.andrang && ereignis) continue; // Am Großandrang ist nie noch etwas anderes los.
     const wo = `${l.id} ${lang}, ${tag}, ${leitung ? 'mit' : 'ohne'} Leitung`;
     h.ort(wo);
     // Quer darf Jacki der Kontroll-Tafel Platz machen.
@@ -164,8 +175,8 @@ async function rechtecke(lang) {
     } catch (e) { kaputt.push(`${wo}: ${e.message.split('\n')[0]}`); }
   }
 
-  // Abends spricht Jacki oder Frau Ilse, und die Sterne bleiben frei.
-  const abende = gewaehlt(ORTE.filter((o) => ['abend/tag1', 'abend/ilse', 'abend/schild'].includes(o.id)), bereiche);
+  // Abends spricht Jacki oder Frau Ilse, und Sterne, Ladenkasse und „Alles zeigen“ bleiben frei. Hofstempel und Brief liegen nicht auf der Überschrift.
+  const abende = gewaehlt(ORTE.filter((o) => ['abend/tag1', 'abend/ilse', 'abend/schild', 'abend/stempel', 'abend/baustelle-schild'].includes(o.id)), bereiche);
   // Milchwache: Kommt gleich nach dem Sieg ein Schild, steht es neben der Siegtafel.
   const siege = gewaehlt(ORTE.filter((o) => o.id === 'wache/sieg'), bereiche);
   let da = '';
@@ -179,18 +190,22 @@ async function rechtecke(lang) {
         await h.g(() => { __mess.schildZaehlt = true; __feier.melde(__mess.szene(), { head: 'Probe', text: 'Ein Schild', bild: 'medal', name: 'meldung' }); });
         await h.bis(() => __mess.szene().children.list.some((x) => x.name === 'meldung' && x.alpha === 1), null, 'das Schild steht');
       } else await h.ruhe();
-      const { unten, oben } = await h.g(() => {
+      const { unten, oben, marken } = await h.g(() => {
         const s = __mess.szene(), M = __mess;
         const schilder = s.children.list.filter((x) => x.depth === 990 && x.type === 'Container').map((x) => ['Schild', [M.mass(x)]]);
         const blasen = __story.bubbles().filter((b) => b.scene === s && b.open).map((b) => ['Blase', [M.mass(b.g), M.mass(b.tagBg)]]);
-        const unten = s.scene.key === 'Shop' ? s.feier.sterne.map((x, i) => [`Stern ${i + 1}`, [M.mass(x.bild)]]) : [['Siegtafel', s.banner.map((x) => M.mass(x))]];
+        const marken = s.scene.key === 'Shop' ? s.children.list.filter((x) => ['hofstempel', 'ladengeschichten'].includes(x.name)).map((x) => [x.name === 'hofstempel' ? 'Hofstempel' : 'Brief', [M.mass(x)]]) : [];
+        const unten = s.scene.key === 'Shop'
+          ? [['Überschrift', [M.mass(s.children.getByName('abend-titel'))]], ...s.feier.sterne.map((x, i) => [`Stern ${i + 1}`, [M.mass(x.bild)]]), ['Ladenkasse', [M.mass(s.feier.kasseText)]], ['Alles zeigen', [M.mass(s.children.getByName('alles-zeigen'))]]]
+          : [['Siegtafel', s.banner.map((x) => M.mass(x))]];
         const da = (teile) => teile.map(([name, r]) => [name, r.filter(Boolean)]).filter(([, r]) => r.length);
-        return { oben: da([...schilder, ...blasen]), unten: da(unten) };
+        return { oben: da([...schilder, ...blasen]), marken: da(marken), unten: da(unten) };
       });
       bilder++;
-      if (!oben.length) kaputt.push(`${wo}: weder Blase noch Schild zu sehen`);
+      if (o.id === 'abend/stempel') { if (!marken.some(([name]) => name === 'Hofstempel') || !unten.some(([name]) => name === 'Überschrift')) kaputt.push(`${wo}: Hofstempel oder Überschrift fehlt`); }
+      else if (!oben.length) kaputt.push(`${wo}: weder Blase noch Schild zu sehen`);
       if (!unten.length) kaputt.push(`${wo}: weder Sterne noch Siegtafel zu sehen`);
-      for (const [a, r] of oben) for (const [b, q] of unten) {
+      for (const [a, r] of [...oben, ...marken]) for (const [b, q] of unten) {
         const da = schnitt(r, q);
         if (da) fund(o.id.split('/')[0], `${a}|${b}|${o.id}`, wo, da.mass, `${a} liegt auf ${b}, ${da.text}`);
       }

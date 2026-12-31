@@ -7,14 +7,22 @@
 // Mit „eigene“ als drittem Wert statt alledem: Grundausbauten kommen mit (seit 0.99.54), und mit eingeschaltetem Schalter stehen die eigenen
 // Ausbauten jedes Markts allein auf dem oberen Brett: lesbar groß, gesperrte mit Grund, kaufen geht. Ohne Bildpaket hat jeder ein vorhandenes Bild.
 // Bei allen fünf Grundausbauten steht „Kommt mit aus …“ dabei, auch knapp über der Miete und mit großer Schrift.
-//   node tests/regal.mjs <port|land|lang> <de|en|es|ru> [eigene]     Bilder nach /tmp/t (Rg<p|l|n>_<sprache>_*.png). Endet mit „ALLES OK“.
+// Mit „hoch“ dahinter ist jede Zeile zwei Punkte höher: So verschieden messen Browser und Handys dieselbe Schrift.
+//   node tests/regal.mjs <port|land|lang> <de|en|es|ru> [eigene [hoch]]     Bilder nach /tmp/t (Rg<p|l|n>_<sprache>_*.png). Endet mit „ALLES OK“.
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
 import { laden } from './_laden.mjs';
-const [fmt = 'port', L = 'de', TEIL = ''] = process.argv.slice(2);
+const [fmt = 'port', L = 'de', TEIL = '', ZEILE = ''] = process.argv.slice(2);
 const VP = { port: { width: 720, height: 1280 }, land: { width: 1280, height: 720 }, lang: { width: 720, height: 1560 } }[fmt];
-const tag = `Rg${{ port: 'p', land: 'l', lang: 'n' }[fmt]}_${L}`;
+const tag = `Rg${{ port: 'p', land: 'l', lang: 'n' }[fmt]}${ZEILE && 'h'}_${L}`;
 const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
 const p = await (await b.newContext({ viewport: VP })).newPage();
+if (ZEILE === 'hoch') await p.addInitScript(() => {
+  const P = CanvasRenderingContext2D.prototype, messen = P.measureText;
+  P.measureText = function (t) {
+    const m = messen.call(this, t), auf = m.actualBoundingBoxAscent + 1, ab = m.actualBoundingBoxDescent + 1;
+    return Object.defineProperties(m, { actualBoundingBoxAscent: { value: auf }, actualBoundingBoxDescent: { value: ab } });
+  };
+});
 const errs = [];
 const fails = [];
 const check = (ok, what, info = '') => { console.log(ok ? 'ok    ' : 'FEHLER', what, typeof info === 'string' ? info : JSON.stringify(info)); if (!ok) fails.push(what); };

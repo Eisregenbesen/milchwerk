@@ -56,10 +56,12 @@ try {
     window.schritt(21);
     const bewegt = shop.tweens.isTweening(stempel);
     shop.feier.ueberspringen();
-    return [window.__save().stars, vorher, bewegt, stempel.visible, stempel.scale, stempel.angle,
+    return [window.__save().stars, vorher, bewegt, stempel.visible,
+      // Seit 0.99.54 ist der Stempel so groß, dass seine Schrift lesbar bleibt.
+      stempel.scale === shop.feier.hofMass && stempel.scale >= 1, stempel.angle,
       stempel.list.find(o => o.texture?.key.startsWith('deko_'))?.texture.key];
   });
-  assert.deepEqual(abend, [1, false, true, true, 1, 0, 'deko_sonnenblumen']);
+  assert.deepEqual(abend, [1, false, true, true, true, 0, 'deko_sonnenblumen']);
   await seite.reload({ timeout: 120000 });
   await morgen();
   assert.deepEqual(await seite.evaluate(() => [window.__save().stars, ...window.garten()]), [1, 'deko_sonnenblumen']);

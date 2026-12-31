@@ -129,10 +129,28 @@ const jacki = () => p.evaluate(() => {
   return { scene: sc.scene.key, hand, key: open ? (now?.key ?? '') : '', text: open ? bub.pages.join(' ') : '', wait: open ? (bub.cur?.wait ?? 'tap') : '',
     finger: open && bub.finger ? { from: at(bub.finger.from), to: at(bub.finger.to) } : null, bubble: tb ? { x: tb.centerX, y: tb.centerY } : null, skip: sk ? { x: sk.centerX, y: sk.centerY } : null, fly: map && !!(sc.fly && sc.fly.isPlaying()) };
 });
+/** Die Feier nach dem Bauen (seit 0.99.54): ihre Knöpfe, leer ohne Feier. */
+const feier = () => p.evaluate(() => (window.__game.scene.getScene('Bauhof').listObjs ?? []).filter((o) => o.scene && /^feier:/.test(o.name ?? '')).map((o) => ({ name: o.name, x: o.x, y: o.y })));
 let startSatz = '', j, idle = 0, gleich = 0, letzter = '';
+const gefeiert = [], danach = []; // welche Bauten gefeiert wurden und was Jacki nach „Weiter“ als Nächstes sagt
 for (let i = 0; i < 260; i++) {
   j = await jacki();
   if (j.hand === 99 && !j.key) break;
+  const knoepfe = j.scene === 'Bauhof' ? await feier() : [];
+  if (knoepfe.length) {
+    const bau = letzter.split(':')[0];
+    j = await jacki(); // vorhin stand die Feier vielleicht noch nicht da
+    if (gefeiert.includes(bau) || knoepfe.length > 1 || knoepfe[0].name !== 'feier:weiter' || j.key) { check(false, 'Solange Jacki führt, hat die Feier nur „Weiter“, und Jacki schweigt', { knoepfe, bau, j }); break; }
+    // In der ersten halben Sekunde nimmt der Knopf noch nichts an.
+    await p.waitForTimeout(700);
+    await tap(knoepfe[0], 500);
+    if (!(await waitFor(async () => !(await feier()).length, 3000))) { check(false, '„Weiter“ schließt die Feier', bau); break; }
+    gefeiert.push(bau);
+    const w = await waitFor(async () => { const x = await jacki(); return x.key ? x : null; }, 15000) || await jacki();
+    danach.push(w.key);
+    check(!!w.text && w.scene === 'Bauhof' && /:zurueck$/.test(w.key), `${bau}: Nach „Weiter“ spricht Jacki weiter und schickt zurück auf die Karte`, [w.scene, w.key, w.text]);
+    continue;
+  }
   if (j.scene === 'Battle') {
     await waitFor(() => p.evaluate(() => window.__story.bubbles().some((x) => x.scene.scene.key === 'Battle')), 2500);
     for (let k = 0; k < 8; k++) {
@@ -173,6 +191,7 @@ const erster = s.stadt - KASSE + buch.reduce((n, [, x]) => n + x, 0);
 buch.push(['auftrag', -erster]);
 check(erster > 0 && erster <= 60 && s.stadt === KASSE - 450 + erster, 'Kuhweide 200, Wachhaus 250, dazu der Lohn des ersten Auftrags', { erster, kasse: s.stadt });
 check(s.story.handover === 99 && s.city.built.kuhweide === 1 && s.city.built.wachhaus === 1 && s.city.tally.orders >= 1, 'Die Übergabe ist zu Ende: Kuhweide, Wachhaus und ein Auftrag', [s.story.handover, s.city.built, s.city.tally.orders]);
+check(gefeiert.join() === 'kuhweide,wachhaus' && danach.join() === 'platz:zurueck,wachplatz:zurueck', 'Kuhweide und Wachhaus wurden im Bauhof gefeiert', [gefeiert, danach]);
 check(!!startSatz && !s.zahl.startgeldNeu, 'Das Startgeld ist gesagt, es kommt kein zweites Mal', s.zahl);
 await p.waitForTimeout(1200);
 
@@ -265,6 +284,12 @@ const baue = async (id) => {
     buch.push([id, vor - jetzt.stadt]);
     check(vor - jetzt.stadt === soll, `Bauhof: ${id} für ${soll} Taler`, { kasse: jetzt.stadt, holz: await holz() });
     await p.waitForTimeout(1500);
+    // Ohne Jacki hat die Feier zwei Wege. Hier geht es im Bauhof weiter.
+    const f = await feier(), bleiben = f.find((x) => x.name === 'feier:bleiben');
+    if (!bleiben || !f.some((x) => x.name === 'feier:los')) return { id, fehler: 'keine Feier', knoepfe: f };
+    if (id === 'markt_dorf') await shot('6_dorfladen');
+    await tap(bleiben, 600);
+    if (!(await waitFor(async () => !(await feier()).length, 3000))) return { id, fehler: 'die Feier bleibt stehen' };
     return null;
   }
   return { id, fehler: 'zu viele Griffe' };
@@ -324,7 +349,6 @@ await shot('5_viertel');
 await zumBauhof();
 halt = await baue('markt_dorf');
 check(!halt, 'Der Dorfladen ist eröffnet', halt ?? '');
-await shot('6_dorfladen');
 s = await sv();
 const summe = buch.reduce((n, [, x]) => n + x, 0), bauten = buch.filter(([, x]) => x > 0).reduce((n, [, x]) => n + x, 0);
 console.log('Buch:', JSON.stringify(buch));

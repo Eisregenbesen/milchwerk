@@ -103,19 +103,19 @@ try {
             window.bild(2);
             const t = s.children.getByName('lieferhinweis'), pille = s.children.list.find((x) => x.name === 'griffe' && x.active);
             const b = pille.getBounds(), text = pille.list.find((x) => x.type === 'Text');
-            // Das Schild reicht 17 Punkte über seinen Text hinaus (Niete und Rand).
-            return { schild: t ? Math.round(t.getBounds().right + 17) : null, name: t?.text, links: Math.round(b.left), rechts: Math.round(b.right), text: text.text, schrift: parseFloat(text.style.fontSize) * text.scaleX };
+            // Das Schild reicht 17 Punkte über seinen Text hinaus (Niete und Rand) und ist höchstens 24 hoch.
+            return { schild: t ? Math.round(t.getBounds().right + 17) : null, unten: t ? Math.round(t.y + 12) : null, name: t?.text, links: Math.round(b.left), rechts: Math.round(b.right), oben: Math.round(b.top), tief: Math.round(b.bottom), text: text.text, schrift: parseFloat(text.style.fontSize) * text.scaleX };
           };
           const a = mass();
           for (let i = 0; i < ziel; i++) s.griff();
           out[lang + ' ' + name] = [a, mass()];
         }
       }
-      return { out, breit: window.__game.scale.width, klein: window.__zugang?.minSchrift?.() };
+      return { out, breit: window.__game.scale.width, hoch: window.__game.scale.height, klein: window.__zugang?.minSchrift?.() };
     }, [VOLL, GRIFFE.markt]);
     for (const [name, paar] of Object.entries(schild.out)) {
-      check(paar.every((m) => m.text && (m.schild === null || m.links >= m.schild + 4) && m.rechts <= schild.breit && m.schrift >= 15.9),
-        `${name}: Die Pille liegt neben dem Schild der Lieferzone, nicht darauf`, paar);
+      check(paar.every((m) => m.text && (m.schild === null || m.links >= m.schild + 4 || m.oben >= m.unten + 4) && m.rechts <= schild.breit && m.tief <= schild.hoch && m.schrift >= 15.9),
+        `${name}: Die Pille liegt neben oder unter dem Schild der Lieferzone, nicht darauf`, paar);
     }
 
     // ---------- 5. Wann es kein Ziel gibt ----------

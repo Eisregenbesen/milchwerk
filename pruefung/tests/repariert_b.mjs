@@ -247,7 +247,8 @@ await run('pleite', async () => {
   await lies('am Abend');
   const vor = await sv(), schuld = -vor.taler;
   // Beide Finger landen im selben Bild, bevor der Laden sich neu aufbaut.
-  const name = await tr(knopf, schuld), k = (await teile('Shop')).find((x) => x.t === name);
+  const zahl = String(schuld).replace(/\B(?=(\d{3})+$)/g, { en: ',', ru: '\u00a0' }[L] ?? '.');
+  const name = await tr(knopf, zahl), k = (await teile('Shop')).find((x) => x.t === name);
   check(!!k, 'Der Knopf zum Ausgleichen ist da', name);
   const q = await page({ x: k.box.x + k.box.w / 2, y: k.box.y + k.box.h / 2 });
   await p.evaluate((q) => { const c = window.__game.canvas; for (let k = 0; k < 2; k++) for (const t of ['mousemove', 'mousedown', 'mouseup']) c.dispatchEvent(new MouseEvent(t, { clientX: q.x, clientY: q.y, button: 0, buttons: t === 'mousedown' ? 1 : 0, bubbles: true, cancelable: true })); }, q);

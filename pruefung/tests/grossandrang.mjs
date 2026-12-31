@@ -51,7 +51,7 @@ try {
   }, [VOLL, lang]);
   check(!karte.bad.length && karte.texte.length >= 4, `${lang}: Die Karte Großandrang passt`, karte);
   check(!karte.bilder.includes('__MISSING'), 'Das Motiv der Karte ist da', karte.bilder);
-  if (lang === 'de') check(['Großandrang', 'Drei Sterne: doppelter Gewinn', 'Sonst nur der halbe Gewinn', 'Deine Sortierer haben frei'].every((x) => karte.texte.some((y) => y.replace(/\n/g, ' ').includes(x))), 'Name, Lohn und beide Haken stehen auf der Karte', karte.texte);
+  if (lang === 'de') check(['Großandrang', `Drei Sterne: ${ANDRANG.lohn}\u00a0% mehr Gewinn`, 'Sonst nur der halbe Gewinn', 'Deine Sortierer haben frei'].every((x) => karte.texte.some((y) => y.replace(/\n/g, ' ').includes(x))), 'Name, Lohn und beide Haken stehen auf der Karte', karte.texte);
   await foto(lang + '-karte');
 
   // ---------- 3. „Schicht starten“ verbraucht die Einladung. Die Sortierer haben frei, das Tempo steigt ----------
@@ -211,6 +211,52 @@ try {
   check(ruf.andrang.gezeigt && ruf.andrang.sortierer.includes(ruf.andrang.gruppe), 'Am Großandrang zeigt der Ruf-Griff auch Ware, die sonst ein Sortierer einräumt', ruf);
   check(!ruf.ruhig.gezeigt, 'An einem gewöhnlichen Tag bleibt der Hinweis für Regale mit Sortierer aus', ruf.ruhig);
 
+  // ---------- 5e. Feinkost: Am Großandrang bleiben die Feinschmecker weg, dafür kommt gewöhnliche Kundschaft ----------
+  const kenner = await p.evaluate((lang) => {
+    const roh = s.addOrder, zahl = {}, sv = window.__save();
+    const zaehle = function (d) { zahl[d.kind] = (zahl[d.kind] ?? 0) + 1; return roh.call(this, d); };
+    s.addOrder = zaehle;
+    const out = {};
+    for (const karte of ['', 'grossandrang']) {
+      for (const k of Object.keys(zahl)) delete zahl[k];
+      for (const seed of [7919, 15838, 23757]) window.tag({ mode: 'feinkost', karten: true, reihe: 3, seed, lang, karte, drag: 0.45, serve: 0.3 });
+      out[karte || 'ruhig'] = { ...zahl };
+      // Dasselbe mit reifem Käse im Fach und 400 Zetteln hintereinander: So hängt es nicht am Zufall von drei Tagen.
+      window.auf({ mode: 'feinkost', karten: true, reihe: 3, lang });
+      window.los(karte);
+      let da = 0;
+      s.addOrder = (d) => { if (d.kind === 'kenner') da++; return { box: { x: 200, y: 200 } }; };
+      const leergut = s.bringEmpties; s.bringEmpties = () => {};
+      const q = s.products.find((x) => x.ripens);
+      s.spawn(q, 9, 300, 600, 300, 600, 0);
+      const kaese = s.items.at(-1);
+      s.tweens.killTweensOf(kaese);
+      s.place(kaese, s.stockOf(q), 0, true);
+      kaese.ripe = 6;
+      for (let i = 0; i < 400; i++) {
+        s.orders = s.orders.map(() => null);
+        s.spawnOrder();
+      }
+      s.bringEmpties = leergut;
+      out[(karte || 'ruhig') + '400'] = da;
+      s.addOrder = zaehle;
+    }
+    delete s.addOrder; delete s.bringEmpties;
+    // Der Marktbrief mit der Bitte um Feinschmecker wartet auf einen Tag ohne diese Karte.
+    const brief = (reihe) => {
+      window.auf({ mode: 'feinkost', karten: true, reihe, lang });
+      sv.album.n[7] = 3; sv.zahl['marktbrief-feinkost'] = 1; // Opa Gustav kennt man schon, sein erster Brief ist erfüllt
+      s.scene.restart({});
+      window.schritt(6);
+      return { tisch: window.tisch(), brief: s.stats.marktbrief ?? null };
+    };
+    out.briefRuhig = brief(0);
+    out.briefAndrang = brief(3);
+    return out;
+  }, lang);
+  check(kenner.ruhig.kenner >= 1 && kenner.ruhig400 > 30 && !kenner.grossandrang.kenner && kenner.grossandrang400 === 0 && kenner.grossandrang.normal > kenner.ruhig.normal, 'Feinkost: Am Großandrang kommt kein Feinschmecker, an ruhigen Tagen schon', kenner);
+  check(kenner.briefRuhig.brief && !kenner.briefAndrang.brief && kenner.briefAndrang.tisch?.[2] === GA, 'Feinkost: Die Bitte um Feinschmecker liegt nicht neben der Karte Großandrang', [kenner.briefRuhig, kenner.briefAndrang]);
+
   // ---------- 6. Der Abend: doppelt, halb, und nie zwei Abzüge ----------
   const abend = await p.evaluate(([up, lang]) => {
     const sv = window.__save();
@@ -249,11 +295,12 @@ try {
   }, [VOLL, lang]);
   const A = abend;
   const halb = (r) => Math.floor(Math.max(0, r.gewinn) * ANDRANG.verlust / 100);
-  check(A.geschafft.sterne === 3 && A.geschafft.gewinn > 0 && A.geschafft.lohn === A.geschafft.gewinn && A.geschafft.netto === 2 * A.geschafft.gewinn && A.geschafft.bon === A.geschafft.netto, 'Drei Sterne: Der Gewinn des Tages zählt doppelt, der Bon stimmt', A.geschafft);
+  const lohn = (gewinn) => Math.floor(gewinn * ANDRANG.lohn / 100);
+  check(A.geschafft.sterne === 3 && A.geschafft.gewinn > 0 && A.geschafft.lohn === lohn(A.geschafft.gewinn) && A.geschafft.netto === A.geschafft.gewinn + A.geschafft.lohn && A.geschafft.bon === A.geschafft.netto, `Drei Sterne: ${ANDRANG.lohn} % mehr Gewinn, der Bon stimmt`, A.geschafft);
   check(A.verfehlt.sterne === 2 && A.verfehlt.lohn === -halb(A.verfehlt) && A.verfehlt.netto === A.verfehlt.gewinn - halb(A.verfehlt) && A.verfehlt.bon === A.verfehlt.netto && A.verfehlt.lohn < 0, 'Verfehlt: Der halbe Gewinn ist weg', A.verfehlt);
   check(A.amtKlein.amt === 0 && A.amtKlein.lohn === -halb(A.amtKlein) && A.amtKlein.netto === A.amtKlein.gewinn - halb(A.amtKlein), 'Mit Kontrolle 40 %: Nur der höhere Abzug zählt, einmal', A.amtKlein);
   check(A.amtGross.amt === Math.floor(A.amtGross.gewinn * 0.6) && A.amtGross.lohn === 0 && A.amtGross.netto === A.amtGross.gewinn - A.amtGross.amt && A.amtGross.netto >= 0 && A.amtGross.bon === A.amtGross.netto, 'Mit Kontrolle 60 %: Die Kontrolle zählt allein, nie über 60 %', A.amtGross);
-  check(A.amtGeschafft.sterne === 3 && A.amtGeschafft.amt === Math.floor(A.amtGeschafft.gewinn * 0.4) && A.amtGeschafft.lohn === A.amtGeschafft.gewinn - A.amtGeschafft.amt && A.amtGeschafft.bon === A.amtGeschafft.netto, 'Geschafft trotz Kontrolle: Verdoppelt wird, was nach der Kontrolle bleibt', A.amtGeschafft);
+  check(A.amtGeschafft.sterne === 3 && A.amtGeschafft.amt === Math.floor(A.amtGeschafft.gewinn * 0.4) && A.amtGeschafft.lohn === lohn(A.amtGeschafft.gewinn - A.amtGeschafft.amt) && A.amtGeschafft.bon === A.amtGeschafft.netto, 'Geschafft trotz Kontrolle: Den Lohn gibt es auf das, was nach der Kontrolle bleibt', A.amtGeschafft);
   check(A.zu.closed && A.zu.satz === 50 && A.zu.ausfall === halb(A.zu) && A.zu.lohn === 0 && A.zu.netto === A.zu.gewinn - A.zu.ausfall && A.zu.bon === A.zu.netto, 'Schließung am Großandrang im Supermarkt: 50 % statt 30 %, einmal', A.zu);
   check(A.zuBahnhof.closed && A.zuBahnhof.satz === 60 && A.zuBahnhof.ausfall === Math.floor(Math.max(0, A.zuBahnhof.gewinn) * 0.6) && A.zuBahnhof.stadt === 0, 'Schließung am Großandrang im Bahnhof: 60 %, kein Stadtanteil', A.zuBahnhof);
   check(A.geschafft.stadt === Math.round(Math.max(0, A.geschafft.netto) / 10) && A.verfehlt.stadt === Math.round(Math.max(0, A.verfehlt.netto) / 10) && A.geschafft.stadt > A.verfehlt.stadt, 'Supermarkt: Lohn und Verlust zählen zum Stadtanteil', [A.geschafft.stadt, A.verfehlt.stadt]);
@@ -295,10 +342,13 @@ try {
     shop.feier?.zeigeAlles();
     window.bild(12);
     const t = shop.children.list.filter((o) => o.type === 'Text' && o.depth >= 5000).map((o) => o.text);
+    const sprueche = (shop.feier?.spruch.list ?? []).filter((o) => o.type === 'Text').map((o) => o.text);
     window.wechsel(false);
-    return { t };
+    return { t, sprueche };
   });
   check(bon.t.some((x) => x.includes(ganz.sterne === 3 && !ganz.closed ? T[1] : T[2])) || (ganz.lohn === 0 && ganz.sterne < 3), 'Der Bon nennt den Großandrang', bon.t.slice(0, 40));
+  const satz = bon.sprueche.join(' ').replace(/\s+/g, ' ');
+  check(ganz.sterne < 3 || ganz.closed || satz.includes(`${ANDRANG.lohn} %`) || satz.includes(`${ANDRANG.lohn}%`), 'Jacki nennt den Lohn', satz);
   await foto(lang + '-bon');
 
   check(fehler.length === 0, 'keine Fehler im Browser', fehler);

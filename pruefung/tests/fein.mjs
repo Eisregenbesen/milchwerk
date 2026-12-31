@@ -110,7 +110,7 @@ for (let k = 0; k < 4; k++) { await g(`s.tick();`); await p.waitForTimeout(150);
 const after4 = await g(`return s.shelves.map(x => x.product.id + ':' + x.items.map(i => i.ripe).join(','));`);
 console.log('nach vier Stunden:', after4.join(' '));
 check(await g(`return s.shelves.every(x => x.items.every(i => x.product.ripens ? i.ripe === 4 : !i.ripe));`), 'nur Käse reift, vier Stunden', after4.join(' '));
-check(await g(`const it = s.shelves.find(x => x.product.ripens).items[0]; return it.ripeTag && it.ripeTag.text === '+20%';`), 'Käse zeigt +20%');
+check(await g(`const it = s.shelves.find(x => x.product.ripens).items[0]; return it.ripeTag && it.ripeTag.text === '+20';`), 'Käse zeigt +20');
 await shot('gereift');
 // Gleiche Bestellung einmal mit frischem, einmal mit gereiftem Käse: Der Unterschied ist der Aufschlag.
 const cid = await g(`return s.shelves.find(x => x.product.ripens).product.id;`);

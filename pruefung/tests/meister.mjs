@@ -183,7 +183,9 @@ await drehen(VP);
 // Saure Ware: Schild wird rot, der Tag läuft weiter
 await p.evaluate(() => window.__game.scene.getScene('Game').examFail());
 await p.waitForTimeout(300);
-check((await chip()) === (await mt('{0}: verpatzt', await mt('Frische-Prüfung'))) && (await p.evaluate(`${G}.running`)), 'verpatzt: Schild sagt es, der Tag läuft weiter', await chip());
+// Hängt im Fenster schon viel, steht nur „Verpatzt“ da (seit 0.99.54), nie ein abgeschnittener Satz.
+const verpatzt = [await mt('{0}: verpatzt', await mt('Frische-Prüfung')), await p.evaluate(() => window.__meister.sondertag.specialChipKurz(true))];
+check(verpatzt.every(Boolean) && verpatzt.includes(await chip()) && (await p.evaluate(`${G}.running`)), 'verpatzt: Schild sagt es, der Tag läuft weiter', await chip());
 await shot('6_verpatzt');
 await p.evaluate(() => { window.__game.scene.getScene('Game').examFailed = false; });
 await endExamDay({ served: 14, bonusSales: 3, soured: 0, missed: 0 });

@@ -1,5 +1,6 @@
 // Bausteine für lesbare Schrift (seit 0.99.53), mit stehender Uhr im fertigen Spiel:
 // 1. fitLesbar: erst der kurze Name, dann zwei Zeilen, dann kleiner bis zur kleinsten lesbaren Schrift, zuletzt „…“. Auch wiederholt.
+//    Was nach dem Verkleinern genau passt, bleibt ganz, auch wenn beim Rechnen ein winziger Rest übrig ist.
 // 2. Knöpfe: ohne neue Werte wie immer, mit `greif` nur eine höhere Tippfläche.
 // 3. Schwebetexte: im Bild, im Laden nie aufeinander, gleiche Art binnen einer halben Sekunde zählt weiter, der Vorrat bleibt sauber.
 // 4. Verkauf: höchstens zwei Zeilen mit Zuschlägen, die Summe stimmt. Münzen und Ware fliegen dahinter, ein neuer Bestellzettel liegt darüber.
@@ -66,13 +67,26 @@ const f = await G(() => {
   t.destroy();
   const klein = S.label(l, 0, 0, lang, 10); const px = parseFloat(klein.style.fontSize);
   S.fitLesbar(klein, klein.width * 0.5); const k = { ...mass(klein), vorher: px }; klein.destroy();
-  return { voll, passt: neu(lang, voll + 5), kurz: neu(lang, voll * 0.6, { kurz: 'Kuchen' }), zwei: neu(lang, voll * 0.7, { zeilen: 2 }), kleiner: neu(lang, voll * 0.9), punkte: neu(lang, voll * 0.4), mal, k };
+  // Bei etwa jeder zehnten Breite ist Breite mal Verkleinerung um einen winzigen Rest größer als der Platz (577 auf 300).
+  const rest = { faelle: 0, ab: [] };
+  for (const wort of ['Гастроном деликатесов', lang]) {
+    const x = S.label(l, 0, 0, wort, 50), w = x.width;
+    for (let max = Math.ceil(w * 0.5); max < w; max++) {
+      if (!((max / w) * w > max)) continue;
+      rest.faelle++;
+      S.fitLesbar(x.setText(wort), max);
+      if (x.text !== wort) rest.ab.push([w, max, x.text]);
+    }
+    x.destroy();
+  }
+  return { rest, voll, passt: neu(lang, voll + 5), kurz: neu(lang, voll * 0.6, { kurz: 'Kuchen' }), zwei: neu(lang, voll * 0.7, { zeilen: 2 }), kleiner: neu(lang, voll * 0.9), punkte: neu(lang, voll * 0.4), mal, k };
 });
 const drin = (m, max) => m.w <= max + 0.6 && m.px >= MIN - 0.05;
 check(f.passt.text === 'Butterkuchen mit Mandeln' && f.passt.px >= 26, 'fitLesbar: Was passt, bleibt', f.passt);
 check(f.kurz.text === 'Kuchen' && drin(f.kurz, f.voll * 0.6), 'fitLesbar: Der kurze Name kommt vor dem Schrumpfen', f.kurz);
 check(f.zwei.zeilen === 2 && f.zwei.text === 'Butterkuchen mit Mandeln' && f.zwei.px >= 26 && drin(f.zwei, f.voll * 0.7), 'fitLesbar: Zwei Zeilen in voller Größe, der Wortlaut bleibt', f.zwei);
 check(f.kleiner.text === 'Butterkuchen mit Mandeln' && f.kleiner.px < 26 && drin(f.kleiner, f.voll * 0.9), 'fitLesbar: Ein wenig zu breit wird kleiner', f.kleiner);
+check(f.rest.faelle > 5 && !f.rest.ab.length, 'fitLesbar: Was genau passt, wird nicht abgeschnitten', f.rest);
 check(f.punkte.text.endsWith('…') && f.punkte.text.length > 4 && drin(f.punkte, f.voll * 0.4), 'fitLesbar: Zuletzt „…“, nie unter der kleinsten Schrift', f.punkte);
 check(f.mal[0].zeilen === 2 && f.mal[1].text === 'Milch' && f.mal[1].px >= 26 && f.mal[2].wrap === null && f.mal[2].text.endsWith('…') && f.mal[3].text === 'Milch' && f.mal[3].px >= 26 && f.mal[3].wrap === null, 'fitLesbar: Wiederholt bleibt nichts vom letzten Mal hängen', f.mal);
 check(f.k.px >= f.k.vorher - 0.01, 'fitLesbar: Zu klein gesetzte Schrift schrumpft nicht noch weiter', f.k);
@@ -192,8 +206,10 @@ const m = await G((LANG) => {
   }
   return r;
 }, LANG);
-check(m[0]?.breit === 440 && m[0].hoch === 68 && m[1]?.breit > 440 && m[1].hoch === 68, 'Meldung: ein längerer Satz bekommt ein breiteres Schild', m);
-check(m[2]?.hoch === 98 && m[2].breit > m[1].breit && m[2].text === LANG, 'Meldung: ein sehr langer Satz dazu eine zweite Zeile, ungekürzt', m[2]);
+// Hochkant ist ein Schild so hoch wie eine Tippfläche, denn ein Tipp schickt es weg (seit 0.99.54).
+const HOCH = P ? 74 : 68;
+check(m[0]?.breit === 440 && m[0].hoch === HOCH && m[1]?.breit > 440 && m[1].hoch === HOCH, 'Meldung: ein längerer Satz bekommt ein breiteres Schild', m);
+check(m[2]?.hoch === HOCH + 30 && m[2].breit > m[1].breit && m[2].text === LANG, 'Meldung: ein sehr langer Satz dazu eine zweite Zeile, ungekürzt', m[2]);
 check(m.every((x) => x && x.x >= 10 && x.r <= x.W - 10 && x.unten <= x.H + 4 && x.px.every((n) => n >= MIN - 0.05)), 'Meldung: ganz im Bild und lesbar', m);
 check(m.every((x) => x && x.schrift.every((q) => q[0] >= x.kasten[0] - 1 && q[1] <= x.kasten[1] + 1 && q[2] <= x.kasten[2] - 4)), 'Meldung: die Schrift bleibt auf dem Schild', m);
 
@@ -252,7 +268,7 @@ const n = await G(() => {
   const weit = (text) => { const t = S.label(b, 0, 0, text, 20.4); const w = t.width; t.destroy(); return w; };
   const waren = new Map(__funde.ALBUM_WAREN.map((w) => [w.id, w.name]));
   const fremd = Object.keys(S.WARE_KURZ).filter((id) => !waren.has(id));
-  const breit = [...waren].map(([id, name]) => [S.wareKurz(id) ?? __funde.tr(name), id]).map(([t, id]) => [id, t, Math.round(weit(t))]).filter((x) => x[2] > 159);
+  const breit = [...waren].map(([id, name]) => [S.wareKurz(id) ?? __funde.tr(name), id]).map(([t, id]) => [id, t, Math.round(weit(t))]).filter((x) => x[2] > 139);
   const markt = Object.keys(S.MARKT_KURZ).map((id) => [S.marktKurz(id), Math.round(weit(S.marktKurz(id)))]).filter((x) => x[1] > 74);
   return { fremd, breit, markt, tabelle: S.checkKurzTable(), fehlt: [...__i18n.missing], n: waren.size };
 });

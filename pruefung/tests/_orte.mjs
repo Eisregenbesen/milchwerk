@@ -495,7 +495,8 @@ export async function oeffne(form, { webgl = false } = {}) {
  */
 export async function schicht(h, markt, { ereignis = '', leitung = true, ruhig = false, start = false, vorher, sekunden = 6, weiter = false } = {}) {
   await h.zurueck();
-  if (vorher) await h.g(vorher);
+  // Eine Funktion oder [Funktion, Wert]: Was sie braucht, muss mit in die Seite.
+  if (vorher) await h.g(...[vorher].flat());
   await h.g(([markt, ereignis, leitung]) => {
     const sv = __save();
     if (markt && sv.mode !== markt) {
@@ -549,11 +550,26 @@ export async function kontrolle(h, markt, mehr = {}) {
   });
   await h.bis(() => { const b = __mess.szene().inspectBox; return !!b && b.alpha === 1 && !__game.scene.getScene('Game').tweens.isTweening(b); }, null, 'die Kontroll-Tafel steht');
 }
+/** Ein Großandrang: Die Karte liegt morgens auf dem Tisch und wird genommen. Danach steht der Laden still. */
+export async function andrang(h, markt, mehr = {}) {
+  await schicht(h, markt, { ...mehr, ereignis: '', ruhig: false, start: true });
+  await h.g((markt) => { const sv = __save(); sv.zahl['ga_' + markt] = 3; sv.eventDay = 0; sv.eventId = ''; __mess.nach('Game'); }, markt);
+  await h.bis(() => { const s = __mess.szene(); return s.scene.key === 'Game' && s.startOpen; }, null, 'die Karten liegen aus');
+  await h.bis(() => {
+    const s = __mess.szene();
+    if (s.running) return true;
+    s.tisch?.karten.find((k) => k.sicht.id === 'grossandrang')?.box.emit('pointerdown', __game.input.activePointer);
+    s.children.list.find((o) => o.type === 'Container' && o.depth === 4002 && o.input)?.emit('pointerdown', __game.input.activePointer);
+    return false;
+  }, null, 'der Großandrang läuft');
+  await h.g(() => { const s = __mess.szene(); s.inspectAt = Infinity; __mess.schritt(140); for (const o of s.orders) if (o) o.patience = o.max = 9999; s.running = false; });
+  if (!(await h.g(() => __mess.szene().andrang))) throw new Error('kein Großandrang');
+}
 /** Züge bis auf den letzten sind durch, der letzte ist ein Express. */
 const express = (state) => (h) => h.g((state) => { const s = __mess.szene(); for (const t of s.trains) t.state = 2; Object.assign(s.trains.at(-1), { state, ice: true }); s.drawTrainChip(); s.drawHud(); }, state);
 /**
  * Was im Schaufenster stehen kann. `soll` nennt die Teile, die da sein müssen (für freiraum.mjs), `ort` heißt: Auch lesbar.mjs misst
- * hier, sonst reicht ihm der Ort mit dem Namen des Markts. `tafel` wartet auf die Kontrolle.
+ * hier, sonst reicht ihm der Ort mit dem Namen des Markts. `tafel` wartet auf die Kontrolle, `andrang` nimmt die Karte dazu.
  */
 export const LAGEN = [
   { id: 'laden/zug', markt: 'bahnhof', soll: ['Fahrplan', 'Tipp'] },
@@ -569,30 +585,51 @@ export const LAGEN = [
       await h.bis(() => !__mess.szene().children.list.some((o) => o.depth === 2400), null, 'die Kontroll-Tafel ist weg');
     },
   },
+  // Ein Tag mit der Pille „Selbst gemacht“, und einer, an dem die Sortierer frei haben (seit 0.99.54).
+  { id: 'laden/griffe', markt: 'gross', soll: ['Pille', 'Zonenschild', 'Sortierer'] },
+  { id: 'laden/andrang', markt: 'bahnhof', ort: true, soll: ['Frei', 'Zonenschild', 'Sortierer', 'Kreidetafel'], andrang: true },
   { id: 'laden/pruefung', markt: 'bahnhof', ort: true, soll: ['Sondertag', 'Fahrplan'], vorher: () => __meister.sondertag.startPruefung('ordnung') },
+  // Die Generalprobe in der Bauzeit: Schild mit Stand, Zugplan und Pille zugleich (seit 0.99.54).
+  { id: 'laden/bautag', markt: 'bahnhof', ort: true, soll: ['Sondertag', 'Fahrplan', 'Pille'], vorher: () => { const c = __save().city; Object.assign(c, { goals: Array(7).fill(true), werkBau: 2, werkKasse: 0 }); delete c.werkTag; delete c.built.milchwerk; if (!__meister.sondertag.startBautag()) throw new Error('keine besondere Schicht'); } },
   { id: 'laden/brief', markt: 'bio', ort: true, soll: ['Marktbrief'], danach: (h) => h.g(() => { const s = __mess.szene(); s.stats.marktbrief ??= { markt: 'bio', teil: 0, art: 'umsatz', stand: 0, ziel: 3 }; s.drawBrief(); }) },
 ];
 /** Stellt eine Lage hin und hält die Schicht an. `mehr` geht an `schicht`. */
 export async function stelle(h, l, mehr = {}) {
-  await (l.tafel ? kontrolle : schicht)(h, l.markt, { vorher: l.vorher, ...mehr });
+  await (l.tafel ? kontrolle : l.andrang ? andrang : schicht)(h, l.markt, { vorher: l.vorher, ...mehr });
   await l.danach?.(h);
   await h.g(() => { __mess.szene().running = false; });
 }
-/** Der Abend nach einer Schicht. `werte` geht über das Ergebnis des Tages. */
-export async function abend(h, markt, werte = {}, { fertig = true, vorher } = {}) {
+/** Der Abend nach einer Schicht. `tag` gilt schon in der Schicht und wird mit abgerechnet, `werte` geht erst danach über das Ergebnis. */
+export async function abend(h, markt, werte = {}, { fertig = true, vorher, tag = {} } = {}) {
   await schicht(h, markt, { vorher, sekunden: 1, weiter: true });
-  await h.g((w) => {
+  await h.g(([w, tag]) => {
     const s = __mess.szene();
-    Object.assign(s.stats, { sorted: 42, served: 14, bonusSales: 9, bestCombo: 22, missed: 0, soured: 1 });
+    Object.assign(s.stats, { sorted: 42, served: 14, bonusSales: 9, bestCombo: 22, missed: 0, soured: 1 }, tag);
     s.earn(180);
-    s.endDay();
+    s.endDay(!!tag.closed);
     const st = { ...s.stats, fest: null, teile: 0, ...w };
     if (w.bankrupt) __save().taler = -140;
     __mess.nach('Shop', st);
-  }, werte);
+  }, [werte, tag]);
   await h.bis(() => __mess.szene().scene.key === 'Shop' && !!__mess.szene().feier, null, 'der Abend steht');
   if (fertig) await h.bis(() => !__mess.szene().feier.laeuft, null, 'die Feier ist vorbei');
 }
+/** Alle Viertelziele sind erfüllt, das Milchwerk ist bei dieser Etappe und in der Baukasse liegt `kasse`. `sonder`: Heute ist die besondere Schicht. */
+export const bauzeit = (etappe, kasse, sonder = false, mehr = {}) => [([etappe, kasse, sonder, mehr]) => {
+  const sv = __save(), c = sv.city;
+  Object.assign(c, { goals: Array(7).fill(true), werkBau: etappe, werkKasse: kasse });
+  delete c.werkTag;
+  delete c.built.milchwerk;
+  Object.assign(sv, mehr);
+  if (sonder && !__meister.sondertag.startBautag()) throw Error('keine besondere Schicht');
+}, [etappe, kasse, sonder, mehr]];
+/** Der Laden beim Besuch über die Karte. `vorher` ändert den Stand, `danach` läuft im fertigen Laden. */
+const besuch = (markt, vorher, danach) => async (h) => {
+  await schicht(h, markt, { vorher, start: true });
+  await h.g(() => { __mess.nach('Shop', { visit: true, rank: 3, total: __save().stars, stars: 0, newSorts: [] }); });
+  await h.bis(() => __mess.szene().scene.key === 'Shop' && !!__mess.szene().kasseAt, null, 'der Laden steht');
+  if (danach) await h.g(danach);
+};
 async function szene(h, key, daten = {}, vorher) {
   await h.zurueck();
   if (vorher) await h.g(vorher);
@@ -624,6 +661,41 @@ const baue = (id) => async (h) => {
   }, id);
 };
 const wache = (fn, arg) => async (h) => { await szene(h, 'Battle'); await h.bis(() => !!__mess.szene().bFight, null, 'die Bühne steht'); if (fn) await h.g(fn, arg); };
+
+/**
+ * Die Wache weit oben (seit 0.99.54): Jeder Wächter trägt drei Stücke, von 12.345 bis über eine Milliarde Kraft, sie heißen so lang wie
+ * erlaubt, eine Brotzeit läuft und 16 sind im Dienst. Im gewöhnlichen Stand ist alles leer, dort fehlt keine Zahl.
+ */
+const VOLL = () => {
+  const sv = __save(), k = sv.city.kampf;
+  const kraft = [321456, 47672, 1234567, 12345, 1234567890, 98765];
+  k.gear = Object.fromEntries(__kampf.SLOT_IDS.map((slot, j) => [slot, Array.from({ length: 16 }, (_, i) => ({ q: (i + j) % 5, s: 80, p: kraft[(i + j) % 6] })).sort((a, b) => b.p - a.p)]));
+  Object.assign(k, { best: 119, stage: 120, train: 45, chests: [12, 34, 5, 1], buff: { f: 0.35, left: 10 }, names: ['Александрина', 'Wilhelmine W', 'Константин Ф', 'Bartholomäus', 'Maximiliane'] });
+  sv.city.town.stock.push({ id: 'uebungsplatz', level: 10 });
+};
+/** Wie `wache`, aber `vorher` richtet erst den Spielstand her. */
+const wacheMit = (vorher, fn, arg) => async (h) => { await szene(h, 'Battle', {}, vorher); await h.bis(() => !!__mess.szene().bFight, null, 'die Bühne steht'); if (fn) await h.g(fn, arg); };
+/** Die längsten Funde, die es gibt: erst die legendären Stücke, dann die epischen, mit kleiner und mit großer Kraft. */
+const funde = (zeige) => async (h) => {
+  await wacheMit(VOLL)(h);
+  await h.g(() => {
+    const s = __mess.szene();
+    s.clearBanner();
+    let n = 0;
+    s.dropLine = () => { const d = { slot: ['w', 'r', 'g'][n % 3], item: { q: n < 3 ? 4 : 3, p: 1 }, gain: 1, power: [234567, 1234567, 12345][(n + (n > 2)) % 3] }; n++; return Object.getPrototypeOf(s).dropLine.call(s, d); };
+  });
+  await h.g(zeige);
+  // Die Szene gibt es nur einmal: Der nächste Ort bekommt wieder echte Funde.
+  await h.g(() => { delete __mess.szene().dropLine; });
+};
+const wappen = (id, vorher) => wacheMit(vorher, (id) => {
+  const s = __mess.szene();
+  s.wachhilfe();
+  __mess.schritt(2);
+  s.children.getByName('wachplan').emit('pointerdown', {}, 0, 0, { stopPropagation() {} });
+  __mess.schritt(8);
+  if (id) { s.children.getByName('wachplan:' + id).emit('pointerdown'); __mess.schritt(8); }
+}, id);
 
 /** Ein Stand, in dem jede Art von Bitte und jeder Zustand vorkommt, dazu ein volles Picknick, Post, neue Puzzleteile und ein paar Auszeichnungen. */
 const BITTEN = () => {
@@ -694,6 +766,60 @@ export const ORTE = [
       await h.g((tab) => { const s = __mess.szene(); s.tab = tab; s.scene.restart(s.stats); __mess.schritt(3); }, tab);
     },
   })),
+  // Neu aufgebaut, der erste Tag: Unter „Extras“ steht statt des Preises „nach dem ersten Tag“.
+  {
+    id: 'abend/extras-tag1', stand: 'bahnhof', auf: async (h) => {
+      await abend(h, 'markt', { stars: 3 });
+      await h.g(() => { __save().day = 1; const s = __mess.szene(); s.tab = 'extras'; s.scene.restart(s.stats); __mess.schritt(3); });
+    },
+  },
+  // Der Markt ist geschafft, der nächste steht noch nicht: zwei Reihen Knöpfe unten und die Meisterprüfung unter der Kasse.
+  { id: 'abend/weiterbau', stand: 'hof', auf: (h) => abend(h, 'hof', { stars: 3 }, { vorher: () => { const sv = __save(); sv.day = 9; sv.stars = 30; sv.miles = ['hof-sterne']; } }) },
+  // Pleite, und die Stadtkasse reicht nicht: Statt „ausgleichen“ steht dort nur der Weg zurück.
+  { id: 'abend/pleite-arm', stand: 'bahnhof', auf: (h) => abend(h, 'dorf', { stars: 0, bankrupt: true }, { vorher: () => { __save().stadt = 0; } }) },
+  // Zu teuer für heute: Unter dem Kaufknopf steht „Merken“.
+  {
+    id: 'abend/merken', stand: 'bahnhof', auf: async (h) => {
+      await abend(h, 'markt', { stars: 2 }, { vorher: () => { __save().upgrades = {}; } });
+      await h.g(() => { __save().taler = 5; const s = __mess.szene(); s.scene.restart(s.stats); __mess.schritt(3); });
+    },
+  },
+  // Etwas ist gemerkt: Neben „Alles zeigen“ füllt sich der Balken.
+  { id: 'abend/gemerkt', stand: 'bahnhof', auf: (h) => abend(h, 'markt', { stars: 2 }, { vorher: () => { const sv = __save(); sv.upgrades = {}; sv.extra.wunschLaden.markt = 'u:laster'; } }) },
+  // Eigene Ausbauten allein auf dem oberen Brett, darunter die fünf Grundausbauten.
+  {
+    id: 'abend/eigene', stand: 'bahnhof', auf: async (h) => {
+      await abend(h, 'gross', { stars: 3 });
+      await h.g(() => { __costs.schalteEigenes(true); const s = __mess.szene(); s.scene.restart(s.stats); __mess.schritt(3); });
+      await h.g(() => __costs.schalteEigenes(false));
+    },
+  },
+  // Eine perfekte Schicht mit einem neuen Stück am Hof: Der Stempel liegt links oben, wo auch die Überschrift steht.
+  { id: 'abend/stempel', stand: 'hof', auf: (h) => abend(h, 'hof', { stars: 3, missed: 0, soured: 0 }, { vorher: () => { const sv = __save(); sv.day = 6; sv.stars = 8; sv.miles = []; } }) },
+  // Die Bauzeit des Milchwerks (seit 0.99.54): ein gewöhnlicher Tag, einer mit zu wenig eigenen Griffen, die volle Baukasse und die besondere
+  // Schicht, einmal geschafft (mit dem ganzen Bon) und einmal nicht. Dann steht „Noch einmal versuchen“ da, wo sonst die Meisterprüfung ist.
+  { id: 'abend/baustelle', stand: 'bahnhof', auf: (h) => abend(h, 'markt', {}, { vorher: bauzeit(0, 100000), tag: { griffe: 31, soured: 0 } }) },
+  { id: 'abend/baustelle-schild', stand: 'bahnhof', auf: async (h) => { await abend(h, 'markt', { teile: 1 }, { vorher: bauzeit(0, 100000), tag: { griffe: 31, soured: 0 } }); await h.bis(() => { __mess.schildZaehlt = true; return __mess.szene().children.list.some((o) => o.depth === 990 && o.type === 'Container' && o.alpha === 1); }, null, 'das Schild steht'); } },
+  { id: 'abend/baustelle-wenig', stand: 'bahnhof', auf: (h) => abend(h, 'bio', {}, { vorher: bauzeit(1, 262500), tag: { griffe: 3, missed: 1 } }) },
+  { id: 'abend/baustelle-voll', stand: 'bahnhof', auf: (h) => abend(h, 'feinkost', {}, { vorher: bauzeit(2, 700000), tag: { griffe: 31 } }) },
+  { id: 'abend/besondere', stand: 'bahnhof', auf: (h) => abend(h, 'bahnhof', {}, { vorher: bauzeit(2, 250000, true), tag: { griffe: 40, served: 34, soured: 0 } }) },
+  { id: 'abend/besondere-bon', da: DA.decke, stand: 'bahnhof', auf: async (h) => { await abend(h, 'bahnhof', {}, { vorher: bauzeit(2, 250000, true), tag: { griffe: 40, served: 34, soured: 0 } }); await h.g(() => __mess.szene().feier.zeigeAlles()); } },
+  { id: 'abend/nochmal', stand: 'bahnhof', auf: (h) => abend(h, 'gross', {}, { vorher: bauzeit(1, 105000, true), tag: { griffe: 31, amtZahl: 2, amtOk: 1 } }) },
+  { id: 'abend/nochmal-zu', stand: 'bahnhof', auf: (h) => abend(h, 'hof', {}, { vorher: bauzeit(0, 0, true), tag: { griffe: 12, missed: 4, closed: true } }) },
+  // Ein Rekord mit sechsstelligem Verdienst neben „Nicht geschafft“: Enger wird es am Abend nirgends. Und eine Rate, die schon am Morgen voll war.
+  { id: 'abend/nochmal-rekord', stand: 'bahnhof', auf: (h) => abend(h, 'bahnhof', { earned: 250000, rekordTag: true }, { vorher: bauzeit(2, 250000, true), tag: { griffe: 40, served: 14, soured: 0 } }) },
+  { id: 'abend/baustelle-ueber', stand: 'bahnhof', auf: (h) => abend(h, 'markt', {}, { vorher: bauzeit(0, 320000), tag: { griffe: 31, soured: 0 } }) },
+  // Der Laden beim Besuch über die Karte: mit Miete, Meisterprüfung und Wunschzettel, mitten im Markt, im Minus und mit einem Schild.
+  { id: 'abend/besuch', stand: 'bahnhof', auf: besuch('gross', () => { __save().extra.wunschLaden.gross = 'u:laster'; }) },
+  { id: 'abend/besuch-offen', stand: 'bahnhof', auf: besuch('bio', () => { const sv = __save(), b = sv.shops.bio; b.stars = 17; b.taler = 128350; b.upgrades = { kuehl: 1 }; sv.miles = sv.miles.filter((m) => m !== 'bio-sterne'); sv.stadt = 1284500; }) },
+  { id: 'abend/besuch-pleite', stand: 'bahnhof', auf: besuch('markt', null, () => { __save().taler = -1480; const s = __mess.szene(); s.scene.restart(s.stats); __mess.schritt(3); }) },
+  {
+    id: 'abend/besuch-schild', stand: 'bahnhof', auf: async (h) => {
+      await besuch('gross')(h);
+      await h.g(() => { __mess.schildZaehlt = true; __feier.melde(__mess.szene(), { head: 'Probe', text: 'Ein Schild', bild: 'medal', name: 'meldung' }); });
+      await h.bis(() => __mess.szene().children.list.some((o) => o.name === 'meldung' && o.alpha === 1), null, 'das Schild steht');
+    },
+  },
   { id: 'wache/buehne', stand: 'feinkost', auf: wache() },
   { id: 'wache/sieg', stand: 'feinkost', auf: async (h) => { await wache(() => __mess.szene().startFight())(h); await h.bis(() => __mess.szene().banner.length > 0, null, 'die Siegtafel steht'); await h.g(() => __mess.schritt(8)); } },
   { id: 'wache/tagesboss', da: DA.tafel, stand: 'feinkost', auf: wache(() => __mess.szene().dailySheet()) },
@@ -701,6 +827,16 @@ export const ORTE = [
   { id: 'wache/ausruestung', da: DA.tafel, stand: 'feinkost', auf: wache(() => __mess.szene().gearSheet()) },
   { id: 'wache/hilfe', da: DA.tafel, stand: 'feinkost', auf: wache(() => __mess.szene().wachhilfe()) },
   { id: 'wache/truhe', da: DA.tafel, stand: 'feinkost', auf: wache(() => { const s = __mess.szene(); s.k().chests = [2, 2, 2, 2]; s.chestTap(1); __mess.schritt(60); }) },
+  { id: 'wache/voll', stand: 'feinkost', auf: wacheMit(VOLL, () => __mess.szene().clearBanner()) },
+  { id: 'wache/voll-ausruestung', da: DA.tafel, stand: 'feinkost', auf: wacheMit(VOLL, () => __mess.szene().gearSheet()) },
+  { id: 'wache/voll-kraft', da: DA.tafel, stand: 'feinkost', auf: wacheMit(VOLL, () => __mess.szene().powerSheet()) },
+  { id: 'wache/voll-tagesboss', da: DA.tafel, stand: 'feinkost', auf: wacheMit(VOLL, () => __mess.szene().dailySheet()) },
+  { id: 'wache/voll-truhe', da: DA.tafel, stand: 'feinkost', auf: funde(() => { __mess.szene().chestTap(2); __mess.schritt(60); }) },
+  { id: 'wache/voll-sieg', stand: 'feinkost', auf: funde(() => { const s = __mess.szene(); s.showBanner('Test 1', '#2e7d32', [s.dropLine(), s.dropLine(), s.dropLine(), s.dropLine()]); __mess.schritt(8); }) },
+  // Die Tafel hinter „Wen schützt die Wache?“: ohne Schutz, mit gewähltem Laden und offenen Bauplänen, und die Investitionen.
+  { id: 'wache/plan', da: DA.decke, stand: 'feinkost', auf: wappen('') },
+  { id: 'wache/plan-laden', da: DA.decke, stand: 'feinkost', auf: wappen('', () => { const sv = __save(); sv.city.kampf.schutz = 3; sv.plus.wachziel = 'gross'; sv.city.plans = ['betonwerk', 'uebungsplatz', 'bank']; }) },
+  { id: 'wache/plan-ausbau', da: DA.decke, stand: 'feinkost', auf: wappen('ausbau', () => { __save().plus.ausbau = ['vitrine']; }) },
   { id: 'bauhof/hof', stand: 'feinkost', auf: bauhof() },
   // Ausgelegte Baupläne: einer ist fertig zum Bauen, einem fehlt ein Teil, für die Bank fehlt das Geld. Zu viert sind die Karten schmal.
   { id: 'bauhof/plan', stand: 'feinkost', auf: bauhof(null, null, () => { const c = __save().city; __save().stadt = 20000; c.plans = ['betonwerk', 'schule', 'bank']; Object.assign(c.progress, { betonwerk: [1, 1], schule: [1, 1] }); }) },

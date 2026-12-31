@@ -380,6 +380,16 @@ await imLaden();
 await p.waitForTimeout(1200);
 check((await bild()).balken?.key === 'h:kasse' && (await spur())['wunsch-glocke'].length <= 2, 'Gedreht: Der Balken steht noch da', (await bild()).balken);
 
+// Nach einem geschlossenen Laden bleibt es still (seit 0.99.54), auch wenn das Geld reicht.
+await hinein(stand({ mode: 'dorf', taler: 200, extra: { wunschLaden: { dorf: 'h:kasse' } } }));
+await schicht();
+await los();
+await abend('window.__save().taler = 30000; Object.assign(s.stats, { served: 9, missed: 0 })', true);
+await feierVorbei();
+await p.waitForTimeout(1500);
+v = await bild();
+check(v.balken?.reicht && !(await spur())['wunsch-glocke'].length && await p.evaluate(() => { const f = window.__game.scene.getScene('Shop').feier; return f.jacki.mood === 'traurig'; }), 'Laden geschlossen: Das Geld reicht, aber es klingelt nicht, und Jacki ist traurig', { balken: v.balken, spur: await spur() });
+
 // ---------- 3. Kuckucksuhr ----------
 console.log('== Kuckucksuhr ==');
 await hinein(stand({ mode: 'markt', taler: 90000, upgrades: await voll('markt', { h_leitung: 0 }) }));

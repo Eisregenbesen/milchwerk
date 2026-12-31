@@ -438,6 +438,8 @@ run regeln_mitbringen bash -c 'npx esbuild tests/mitbringen.ts --bundle --platfo
 run regeln_eigenes bash -c 'node tests/zielstand.mjs tests/eigenes.ts'
 for f in port land; do for l in de en es ru; do TMO=700 run regal_eigene_${f}_$l node tests/regal.mjs $f $l eigene; done; done
 TMO=700 run regal_eigene_lang_de node tests/regal.mjs lang de eigene
+for l in de es ru; do TMO=700 run regal_eigene_land_${l}_hoch node tests/regal.mjs land $l eigene hoch; done
+TMO=700 run regal_eigene_port_ru_hoch node tests/regal.mjs port ru eigene hoch
 # Bitten der Kundschaft (seit 0.99.54): Regeln, dann die Tafel von Zettel, Notizbuch und Kassenbon aus
 run regeln_bitten bash -c 'npx esbuild tests/bitten.ts --bundle --platform=node --outfile=/tmp/bitten.cjs --log-level=error && node /tmp/bitten.cjs'
 run bitten_port_de node tests/bitten.mjs port de
@@ -456,4 +458,34 @@ run freiraum_bauhof_port node tests/freiraum.mjs port de bauhof
 for f in port land; do for l in de en es ru; do TMO=600 run rand_${f}_$l node tests/rand.mjs $f $l; done; done
 run rand_lang_es node tests/rand.mjs lang es
 run wortliste node tests/wortliste.mjs
+# Werkschicht, Versand (seit 0.99.54): Schritte einer Lieferung, Handelsnetz als Ziel, die Szene in allen Ausgängen
+run regeln_werkversand node tests/zielstand.mjs tests/werkversand.ts
+run regeln_ziele node bausteine/ziele.test.mjs
+for f in port land; do for l in de en es ru; do TMO=900 run werkversand_${f}_$l node tests/werkversand.mjs $f $l; done; done
+for l in de ru; do TMO=900 run werkversand_kurz_$l node tests/werkversand.mjs kurz $l; done
+TMO=900 run werkversand_gross_ru node tests/werkversand.mjs gross ru
+# Eigene Ausbauten und besondere Schichten im Spieltag (seit 0.99.54)
+for f in port land; do TMO=600 run eigenes_$f env URL=$U CHROME=$CH node tests/eigenes.mjs $f; done
+for f in port land; do for l in de en es ru; do TMO=600 run bautag_${f}_$l env URL=$U CHROME=$CH node tests/bautag.mjs $f $l; done; done
+TMO=600 run bautag_handy_ru env URL=$U CHROME=$CH node tests/bautag.mjs handy ru
+for f in port land; do for l in de en es ru; do TMO=600 run bauabend_${f}_$l env URL=$U CHROME=$CH node tests/bauabend.mjs $f $l; done; done
+TMO=600 run bauabend_kurz_es env URL=$U CHROME=$CH node tests/bauabend.mjs kurz es
+TMO=600 run bauabend_gross_de env URL=$U CHROME=$CH node tests/bauabend.mjs gross de
+# Der Laden in der Schicht (seit 0.99.54): lesbar, nichts verdeckt, kein Wort abgeschnitten, Schilder vor dem Regal
+for f in port gross kurz land; do TMO=900 run abgeschnitten_$f node tests/abgeschnitten.mjs $f alle; done
+for l in de en ru es; do TMO=600 run lesbar_laden_port_$l node tests/lesbar.mjs port $l laden; done
+for f in gross kurz land; do TMO=600 run lesbar_laden_${f}_de node tests/lesbar.mjs $f de laden; done
+TMO=600 run lesbar_laden_land_ru node tests/lesbar.mjs land ru laden
+for l in de ru; do TMO=900 run freiraum_laden_port_$l node tests/freiraum.mjs port $l laden; done
+TMO=900 run freiraum_laden_land_de node tests/freiraum.mjs land de laden
+# Abend und Milchwache (seit 0.99.54)
+for l in de ru; do TMO=600 run lesbar_abend_port_$l node tests/lesbar.mjs port $l abend,wache; done
+TMO=600 run lesbar_abend_land_ru node tests/lesbar.mjs land ru abend,wache
+TMO=600 run lesbar_abend_kurz_es node tests/lesbar.mjs kurz es abend,wache
+TMO=600 run lesbar_wache_land_de node tests/lesbar.mjs land de wache
+TMO=900 run freiraum_abend_port_de node tests/freiraum.mjs port de abend,wache rechtecke
+TMO=900 run freiraum_abend_land_ru node tests/freiraum.mjs land ru abend,wache rechtecke
+TMO=600 run regalbilder_kurz node tests/regalbilder.mjs kurz alle
+TMO=600 run regalbilder_port_es node tests/regalbilder.mjs port es
+for f in land port lang; do run ladenstil_vorn_$f env VORN=1 URL=$U CHROME=$CH node tests/ladenstil.mjs $f hof; done
 echo ALLDONE
