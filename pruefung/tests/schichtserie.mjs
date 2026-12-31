@@ -31,6 +31,7 @@ export async function serien(page,out,n) {
         if(vorher-sv.taler!==sache.preis)throw Error(key+' · falsche Abbuchung');
         liste.push([key,sache.preis]);
       }
+      liste.push(...window.eigenerKauf(tafel));
       return liste;
     };
     window.fortschritt=()=>({sterne:sv.stars,karte:sv.miles.includes('hof-sterne'),leitung:!!sv.upgrades.h_leitung,

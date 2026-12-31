@@ -150,12 +150,14 @@ await tap(await hit('fertig'), 700);
 await stock();
 let d = await serve(7);
 check(d === 1, 'Opa Gustav bedient: ein Besuch mehr', d);
-let f = await floats();
 const gustav = await st('Opa Gustav');
-check(f.includes(await st('Neu im Album: {0}', gustav)), 'Schrift „Neu im Album: Opa Gustav“', f);
+const neuImAlbum = await st('Neu im Album: {0}', gustav);
+// Text und Lage zusammen lesen, vor dem Bild: Die Schrift verschwindet schneller, als ein voller Rechner ein Bild macht.
+let f = await g(`return s.children.list.filter((o) => o.type === 'Text' && o.depth === 3000 && o.visible).map((t) => { const halb = t.displayWidth / 2; return { text: t.text, links: t.x - halb, rechts: s.scale.width - t.x - halb }; });`);
+check(f.some((t) => t.text === neuImAlbum), 'Schrift „Neu im Album: Opa Gustav“', f);
+check(f.some((t) => t.text === neuImAlbum && t.links >= 0 && t.rechts >= 0), 'Schrift ragt nicht aus dem Bild', f);
 await p.waitForTimeout(150);
 await shot('neu_im_album');
-check(await g(`const t = s.children.list.find((o) => o.type === 'Text' && o.depth === 3000 && o.text.includes('${gustav}')); if (!t) return false; const b = t.getBounds(); return b.x >= 0 && b.right <= s.scale.width;`), 'Schrift ragt nicht aus dem Bild');
 await p.waitForTimeout(2100);
 d = await serve(7);
 f = await floats();

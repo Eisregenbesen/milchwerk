@@ -209,7 +209,7 @@ run landschaft node tests/landschaft.mjs
 run regeln_haeuser bash -c 'npx esbuild tests/haeuser.ts --bundle --platform=node --outfile=/tmp/haeuser.cjs --log-level=error && node /tmp/haeuser.cjs'
 run haeuser node tests/haeuser.mjs
 # Weitblick als Landkarte (G4, seit 0.86): Überblendung, Bänder und Nadeln, Tipp fliegt hin, vier Jahreszeiten (braucht dist-town)
-for f in port land; do run weitblick_$f node tests/weitblick.mjs $f; done
+for f in port land; do TMO=900 run weitblick_$f node tests/weitblick.mjs $f; done
 # Schilder, Knöpfe und Schrift aus Material (G5, seit 0.87): Schriften geladen, Symbole, Handschrift, Holzknöpfe, Blätter aus Pappe
 for f in port land; do for l in de en es ru; do run material_${f}_$l node tests/material.mjs $f $l; done; done
 # Der Laden aus Material (G6, seit 0.88): Holz, Backstein, Fliesen, Stahl, Birke; Preisschilder aus Papier, Kreidetafel. Regeln ohne Browser, dann alle sieben Läden
@@ -314,4 +314,193 @@ run regeln_repariert_f bash -c 'npx esbuild tests/repariert_f.ts --bundle --plat
 run repariert_g_port node tests/repariert_g.mjs port de; run repariert_g_land node tests/repariert_g.mjs land en
 # Neues zum Ausgeben und Freuen (seit 0.99.12): Preise, Reihenfolge, Spielstand, Urkunden
 run regeln_ausgaben bash -c 'npx esbuild tests/ausgaben.ts --bundle --platform=node --format=esm --outfile=/tmp/ausgaben.mjs --log-level=error && node /tmp/ausgaben.mjs'
+# Seit 0.99.54 stehen hier alle Tests. Diese liefen vorher nur von Hand. `env` statt Wert davor, damit lauf.mjs die Angaben mitnimmt.
+U=file:///home/user/milchwerk/dist-single/index.html; CH=${CHROME:-/usr/bin/google-chrome}
+run atelier_land_de_hof env URL=$U CHROME=$CH node tests/atelier.mjs land de hof
+run auszeichnung_land_de env URL=$U CHROME=$CH node tests/auszeichnung.mjs land de
+run baender35 env URL=$U CHROME=$CH node tests/baender35.mjs
+for l in de ru; do run bauhof_$l env CHROME=$CH node tests/bauhof.mjs $l; VW=1280 VH=720 run bauhof_quer_$l env CHROME=$CH node tests/bauhof.mjs $l; done
+run bildfilter env CHROME=$CH node tests/bildfilter.mjs
+run bildrate_land_de env URL=$U CHROME=$CH node tests/bildrate.mjs land de
+run bonbild_land_de env URL=$U CHROME=$CH node tests/bonbild.mjs land de
+run feier36 env CHROME=$CH node tests/feier36.mjs
+run fensterWetter_land env URL=$U CHROME=$CH node tests/fensterWetter.mjs land
+run filialen41 env BILDER=/tmp/t URL=$U CHROME=$CH node tests/filialen41.mjs
+run geschichten35 env CHROME=$CH node tests/geschichten35.mjs
+run handyprobe bash -c 'node tests/handytest.mjs /tmp/t/Handytest.html && node tests/handyprobe.mjs /tmp/t/Handytest.html'
+run jacki38 env BILDER=/tmp/t URL=$U CHROME=$CH node tests/jacki38.mjs
+run kamerafahrt34 env URL=$U CHROME=$CH node tests/kamerafahrt34.mjs
+run kanten33 env URL=$U CHROME=$CH node tests/kanten33.mjs
+run karte35 env BILDER=/tmp/t URL=$U CHROME=$CH node tests/karte35.mjs
+run kartenTeam_land_de env URL=$U CHROME=$CH node tests/kartenTeam.mjs land de
+run kaufjubel env URL=$U CHROME=$CH node tests/kaufjubel.mjs
+run leihmatte_handy_es env URL=$U CHROME=$CH node tests/leihmatte.mjs handy es
+run leistungsprofil_land_6 env URL=$U CHROME=$CH node tests/leistungsprofil.mjs land 6
+run leitung_land_de env URL=$U CHROME=$CH node tests/leitung.mjs land de
+run marktKasse39 env BILDER=/tmp/t URL=$U CHROME=$CH node tests/marktKasse39.mjs
+run marktgeschichten_bild env CHROME=$CH node tests/marktgeschichten.mjs
+run molkerei_land_de env URL=$U CHROME=$CH node tests/molkerei.mjs land de
+run pause env URL=$U CHROME=$CH node tests/pause.mjs
+run pctest bash -c 'node tests/handytest.mjs /tmp/t/PC-Test.html --pc && node tests/pctest.mjs /tmp/t/PC-Test.html /tmp/t/PC-Bericht.json'
+run raeume_land env URL=$U CHROME=$CH node tests/raeume.mjs land
+run reserven46 env URL=$U CHROME=$CH node tests/reserven46.mjs
+run sammeln34 env URL=$U CHROME=$CH node tests/sammeln34.mjs
+run spiel37 env BILDER=/tmp/t URL=$U CHROME=$CH node tests/spiel37.mjs
+run stadtAlltag env URL=$U CHROME=$CH node tests/stadtAlltag.mjs
+run stadtbild32 env URL=$U CHROME=$CH node tests/stadtbild32.mjs
+run stadtproduktion51 env URL=$U CHROME=$CH node tests/stadtproduktion51.mjs
+run stadtruhe52 env URL=$U CHROME=$CH node tests/stadtruhe52.mjs
+run stadttakt env URL=$U CHROME=$CH node tests/stadttakt.mjs
+run stadtwege_land_de env URL=$U CHROME=$CH node tests/stadtwege.mjs land de
+run stadtzeit env URL=$U CHROME=$CH node tests/stadtzeit.mjs
+run tabs env URL=$U CHROME=$CH node tests/tabs.mjs
+run tempo_menue env URL=$U CHROME=$CH node tests/tempo_menue.mjs
+run tour36 env BILDER=/tmp/t URL=$U CHROME=$CH node tests/tour36.mjs
+run town_port_de env CHROME=$CH node tests/town.mjs port de
+run vorhaben_land_de env URL=$U CHROME=$CH node tests/vorhaben.mjs land de
+run vorplatz env CHROME=$CH node tests/vorplatz.mjs
+run wachhilfe_land_de env URL=$U CHROME=$CH node tests/wachhilfe.mjs land de
+run wachplan_land_de env URL=$U CHROME=$CH node tests/wachplan.mjs land de
+run wachstube_land_de env URL=$U CHROME=$CH node tests/wachstube.mjs land de
+run wechsel47 env URL=$U CHROME=$CH node tests/wechsel47.mjs
+run werkfest43 env BILDER=/tmp/t URL=$U CHROME=$CH node tests/werkfest43.mjs
+run werkfestNeustart43 env URL=$U CHROME=$CH node tests/werkfestNeustart43.mjs
+run regeln_zielstand env CHROME=$CH node tests/zielstand.mjs
+run regeln_atelier bash -c 'npx esbuild tests/atelier.ts --bundle --platform=node --outfile=/tmp/atelier.cjs --log-level=error && TZ=UTC node /tmp/atelier.cjs'
+run regeln_bauschritt bash -c 'npx esbuild tests/bauschritt.ts --bundle --platform=node --outfile=/tmp/bauschritt.cjs --log-level=error && TZ=UTC node /tmp/bauschritt.cjs'
+run regeln_filialen41 bash -c 'npx esbuild tests/filialen41.ts --bundle --platform=node --outfile=/tmp/filialen41.cjs --log-level=error && TZ=UTC node /tmp/filialen41.cjs'
+run regeln_fortschritt35 bash -c 'npx esbuild tests/fortschritt35.ts --bundle --platform=node --outfile=/tmp/fortschritt35.cjs --log-level=error && TZ=UTC node /tmp/fortschritt35.cjs'
+run regeln_genusstour36 bash -c 'npx esbuild tests/genusstour36.ts --bundle --platform=node --outfile=/tmp/genusstour36.cjs --log-level=error && TZ=UTC node /tmp/genusstour36.cjs'
+run regeln_geschichten35 bash -c 'npx esbuild tests/geschichten35.ts --bundle --platform=node --outfile=/tmp/geschichten35.cjs --log-level=error && TZ=UTC node /tmp/geschichten35.cjs'
+run regeln_ladentakt bash -c 'npx esbuild tests/ladentakt.ts --bundle --platform=node --outfile=/tmp/ladentakt.cjs --log-level=error && TZ=UTC node /tmp/ladentakt.cjs'
+run regeln_marktgeschichten bash -c 'npx esbuild tests/marktgeschichten.ts --bundle --platform=node --outfile=/tmp/marktgeschichten.cjs --log-level=error && TZ=UTC node /tmp/marktgeschichten.cjs'
+run regeln_mobilZeichnen49 bash -c 'npx esbuild tests/mobilZeichnen49.ts --bundle --platform=node --format=esm --outfile=/tmp/mobilZeichnen49.mjs --log-level=error && TZ=UTC node /tmp/mobilZeichnen49.mjs'
+run regeln_stadtbilanz21 bash -c 'npx esbuild tests/stadtbilanz21.ts --bundle --platform=node --outfile=/tmp/stadtbilanz21.cjs --log-level=error && TZ=UTC node /tmp/stadtbilanz21.cjs'
+run regeln_stadtschreiber bash -c 'npx esbuild tests/stadtschreiber.ts --bundle --platform=node --outfile=/tmp/stadtschreiber.cjs --log-level=error && TZ=UTC node /tmp/stadtschreiber.cjs'
+run regeln_standschutz_alt bash -c 'npx esbuild tests/standschutz.ts --bundle --platform=node --outfile=/tmp/standschutz_alt.cjs --log-level=error && TZ=UTC node /tmp/standschutz_alt.cjs alt'
+run regeln_standschutz_leer bash -c 'npx esbuild tests/standschutz.ts --bundle --platform=node --outfile=/tmp/standschutz_leer.cjs --log-level=error && TZ=UTC node /tmp/standschutz_leer.cjs leer'
+run regeln_standschutz_geloescht bash -c 'npx esbuild tests/standschutz.ts --bundle --platform=node --outfile=/tmp/standschutz_geloescht.cjs --log-level=error && TZ=UTC node /tmp/standschutz_geloescht.cjs geloescht'
+run regeln_standschutz_import bash -c 'npx esbuild tests/standschutz.ts --bundle --platform=node --outfile=/tmp/standschutz_import.cjs --log-level=error && TZ=UTC node /tmp/standschutz_import.cjs import'
+run regeln_standschutz_eigener_import bash -c 'npx esbuild tests/standschutz.ts --bundle --platform=node --outfile=/tmp/standschutz_eigener-import.cjs --log-level=error && TZ=UTC node /tmp/standschutz_eigener-import.cjs eigener-import'
+run regeln_standschutz_ungesehen bash -c 'npx esbuild tests/standschutz.ts --bundle --platform=node --outfile=/tmp/standschutz_ungesehen.cjs --log-level=error && TZ=UTC node /tmp/standschutz_ungesehen.cjs ungesehen'
+run regeln_standschutz_entfernen bash -c 'npx esbuild tests/standschutz.ts --bundle --platform=node --outfile=/tmp/standschutz_entfernen.cjs --log-level=error && TZ=UTC node /tmp/standschutz_entfernen.cjs entfernen'
+run regeln_standschutz_leeren bash -c 'npx esbuild tests/standschutz.ts --bundle --platform=node --outfile=/tmp/standschutz_leeren.cjs --log-level=error && TZ=UTC node /tmp/standschutz_leeren.cjs leeren'
+run regeln_standschutz_wechsel bash -c 'npx esbuild tests/standschutz.ts --bundle --platform=node --outfile=/tmp/standschutz_wechsel.cjs --log-level=error && TZ=UTC node /tmp/standschutz_wechsel.cjs wechsel'
+run regeln_stil bash -c 'npx esbuild tests/stil.ts --bundle --platform=node --outfile=/tmp/stil.cjs --log-level=error && TZ=UTC node /tmp/stil.cjs'
+run regeln_supermarkt39 bash -c 'npx esbuild tests/supermarkt39.ts --bundle --platform=node --outfile=/tmp/supermarkt39.cjs --log-level=error && TZ=UTC node /tmp/supermarkt39.cjs'
+run regeln_takt bash -c 'npx esbuild tests/takt.ts --bundle --platform=node --format=esm --outfile=/tmp/takt.mjs --log-level=error && TZ=UTC node /tmp/takt.mjs'
+run regeln_viertelhilfe bash -c 'npx esbuild tests/viertelhilfe.ts --bundle --platform=node --outfile=/tmp/viertelhilfe.cjs --log-level=error && TZ=UTC node /tmp/viertelhilfe.cjs'
+run regeln_viertelschutz bash -c 'npx esbuild tests/viertelschutz.ts --bundle --platform=node --outfile=/tmp/viertelschutz.cjs --log-level=error && TZ=UTC node /tmp/viertelschutz.cjs'
+run regeln_wachhilfe bash -c 'npx esbuild tests/wachhilfe.ts --bundle --platform=node --outfile=/tmp/wachhilfe.cjs --log-level=error && TZ=UTC node /tmp/wachhilfe.cjs'
+run regeln_wachlohn bash -c 'npx esbuild tests/wachlohn.ts --bundle --platform=node --outfile=/tmp/wachlohn.cjs --log-level=error && TZ=Europe/Berlin node /tmp/wachlohn.cjs'
+# Nachgezogen für 0.99.54: Kulisse, Bewegungen, Last und Tempo in Laden und Stadt (ruck und bauhof brauchen dist-bauhof: npx vite build -c vite.bauhof.config.ts)
+run regeln_kulisse bash -c 'npx esbuild tests/kulisse.ts --bundle --platform=node --outfile=/tmp/kulisse.cjs --log-level=error && TZ=UTC node /tmp/kulisse.cjs'
+run ausblick env URL=$U CHROME=$CH node tests/ausblick.mjs
+run produktion48 env URL=$U CHROME=$CH node tests/produktion48.mjs
+run vorspulen env URL=$U CHROME=$CH node tests/vorspulen.mjs
+run ladenanimation_land env URL=$U CHROME=$CH node tests/ladenanimation.mjs land
+run ladenanimation_port env URL=$U CHROME=$CH node tests/ladenanimation.mjs port
+run ladenlast env URL=$U CHROME=$CH node tests/ladenlast.mjs
+run ladenstil_land_hof env URL=$U CHROME=$CH node tests/ladenstil.mjs land hof
+run stadtleistung env URL=$U CHROME=$CH node tests/stadtleistung.mjs
+run ruck env CHROME=$CH node tests/ruck.mjs
+run ersterspieltag env URL=$U CHROME=$CH node tests/ersterspieltag.mjs land de
+run hofgarten env URL=$U CHROME=$CH node tests/hofgarten.mjs
+run regeln_dauer_neben bash -c 'npx esbuild tests/dauer_neben.ts --bundle --platform=node --outfile=/tmp/dauer_neben.cjs --log-level=error && TZ=UTC node /tmp/dauer_neben.cjs'
+# Zurück-Taste und Escape schließen zuerst die offene Tafel (seit 0.99.54)
+run regeln_zurueck bash -c 'npx esbuild tests/zurueck.ts --bundle --platform=node --outfile=/tmp/zurueck.cjs --log-level=error && TZ=UTC node /tmp/zurueck.cjs'
+for f in port land; do for l in de en es ru; do TMO=900 run zurueck_${f}_$l node tests/zurueck.mjs $f $l; done; done
+# Bilderpaket im 3D-Stil: Rahmen, Größe, Rückfall. Schriftbausteine, Schilder und Schwebetexte
+run stilpaket node tests/stilpaket.mjs
+for f in port land; do for l in de en es ru; do run schriftbausteine_${f}_$l node tests/schriftbausteine.mjs $f $l; done; done
+# Ein Stadtfest, Startgeld von Oma Hanne, Dorfladen am selben Abend
+run regeln_startgeld bash -c 'npx esbuild tests/startgeld.ts --bundle --platform=node --outfile=/tmp/startgeld.cjs --log-level=error && TZ=UTC node /tmp/startgeld.cjs'
+for f in port land; do for l in de en es ru; do TMO=900 run startgeld_${f}_$l node tests/startgeld.mjs $f $l; done; done
+for f in port land; do for l in de en es ru; do run grossfest_${f}_$l env URL=$U CHROME=$CH node tests/grossfest.mjs $f $l; done; done
+# Was erst später erscheint: Knöpfe der Ziel-Tafel, Wachplan, Investitionen. Ziel-Tafel, Übertrag, Wache in hoch und Russisch
+run spaeter_port_de node tests/spaeter.mjs port de; run spaeter_land_ru node tests/spaeter.mjs land ru
+for t in vorhaben wachplan leitung wachhilfe; do run ${t}_port_de env URL=$U CHROME=$CH node tests/$t.mjs port de; run ${t}_land_ru env URL=$U CHROME=$CH node tests/$t.mjs land ru; done
+# Strafen spürbar, eigene Griffe, Großandrang
+run regeln_strafen bash -c 'npx esbuild tests/strafen.ts --bundle --platform=node --outfile=/tmp/strafen.cjs --log-level=error && TZ=UTC node /tmp/strafen.cjs'
+for f in port land; do run schliessung_$f env URL=$U CHROME=$CH node tests/schliessung.mjs $f; done
+for f in land port lang; do run kontrolle_$f env URL=$U CHROME=$CH node tests/kontrolle.mjs $f; done
+for f in port land; do TMO=900 run handgriffe_${f}_a env URL=$U CHROME=$CH node tests/handgriffe.mjs $f a; run handgriffe_${f}_b env URL=$U CHROME=$CH node tests/handgriffe.mjs $f b; done
+run handgriffe_handy_b env URL=$U CHROME=$CH node tests/handgriffe.mjs handy b
+for f in port land; do for l in de en es ru; do run grossandrang_${f}_$l env URL=$U CHROME=$CH node tests/grossandrang.mjs $f $l; done; done
+run grossandrang_handy_de env URL=$U CHROME=$CH node tests/grossandrang.mjs handy de; run grossandrang_handy_ru env URL=$U CHROME=$CH node tests/grossandrang.mjs handy ru
+# Werkschicht: Regeln ohne Browser
+run regeln_werkschicht bash -c 'npx esbuild tests/werkschicht.ts --bundle --platform=node --outfile=/tmp/werkschicht.cjs --log-level=error && TZ=UTC node /tmp/werkschicht.cjs'
+# Foto der Stadt in Handy-Schärfe (das Bild zeigte dort nur zwei Drittel)
+TMO=600 run foto_port_de_handy node tests/foto.mjs port de handy; TMO=600 run foto_land_ru_handy node tests/foto.mjs land ru handy
+# Grundausbauten kommen in neue Märkte mit, 19 eigene Ausbauten je Markt (Regeln, Regal)
+run regeln_mitbringen bash -c 'npx esbuild tests/mitbringen.ts --bundle --platform=node --format=esm --outfile=/tmp/mitbringen.mjs --log-level=error && node /tmp/mitbringen.mjs'
+run regeln_eigenes bash -c 'node tests/zielstand.mjs tests/eigenes.ts'
+for f in port land; do for l in de en es ru; do TMO=700 run regal_eigene_${f}_$l node tests/regal.mjs $f $l eigene; done; done
+TMO=700 run regal_eigene_lang_de node tests/regal.mjs lang de eigene
+for l in de es ru; do TMO=700 run regal_eigene_land_${l}_hoch node tests/regal.mjs land $l eigene hoch; done
+TMO=700 run regal_eigene_port_ru_hoch node tests/regal.mjs port ru eigene hoch
+# Bitten der Kundschaft (seit 0.99.54): Regeln, dann die Tafel von Zettel, Notizbuch und Kassenbon aus
+run regeln_bitten bash -c 'npx esbuild tests/bitten.ts --bundle --platform=node --outfile=/tmp/bitten.cjs --log-level=error && node /tmp/bitten.cjs'
+run bitten_port_de node tests/bitten.mjs port de
+run bitten_land_ru node tests/bitten.mjs land ru
+run lesbar_tafeln_port_de node tests/lesbar.mjs port de tafeln
+run lesbar_tafeln_land_ru node tests/lesbar.mjs land ru tafeln
+run freiraum_tafeln_port_de node tests/freiraum.mjs port de tafeln
+# Baukasse und besondere Schichten (seit 0.99.54): Beträge, Griffe, Bauen, alte Spielstände
+run regeln_baukasse bash -c 'npx esbuild tests/baukasse.ts --bundle --platform=node --outfile=/tmp/baukasse.cjs --log-level=error && TZ=UTC node /tmp/baukasse.cjs'
+# Bauhof (seit 0.99.54): Feier nach dem Bauen, Schrift und Platz in allen Zuständen
+for f in port land; do for l in de en es ru; do TMO=600 run fertigfeier_${f}_$l node tests/fertigfeier.mjs $f $l; done; done
+for f in port kurz land; do TMO=900 run bauhofschrift_$f node tests/bauhofschrift.mjs $f alle; done
+for l in de en es ru; do run lesbar_bauhof_port_$l node tests/lesbar.mjs port $l bauhof; run lesbar_bauhof_land_$l node tests/lesbar.mjs land $l bauhof; done
+run freiraum_bauhof_port node tests/freiraum.mjs port de bauhof
+# Rand der Karte (seit 0.99.54): acht Flächen, Ersatzwege, Tippflächen
+for f in port land; do for l in de en es ru; do TMO=600 run rand_${f}_$l node tests/rand.mjs $f $l; done; done
+run rand_lang_es node tests/rand.mjs lang es
+run wortliste node tests/wortliste.mjs
+# Werkschicht, Versand (seit 0.99.54): Schritte einer Lieferung, Handelsnetz als Ziel, die Szene in allen Ausgängen
+run regeln_werkversand node tests/zielstand.mjs tests/werkversand.ts
+run regeln_ziele bash -c 'npx esbuild bausteine/ziele.test.mjs --bundle --platform=node --outfile=/tmp/ziele.cjs --log-level=error && node /tmp/ziele.cjs'
+for f in port land; do for l in de en es ru; do TMO=900 run werkversand_${f}_$l node tests/werkversand.mjs $f $l; done; done
+for l in de ru; do TMO=900 run werkversand_kurz_$l node tests/werkversand.mjs kurz $l; done
+TMO=900 run werkversand_gross_ru node tests/werkversand.mjs gross ru
+# Eigene Ausbauten und besondere Schichten im Spieltag (seit 0.99.54)
+for f in port land; do TMO=600 run eigenes_$f env URL=$U CHROME=$CH node tests/eigenes.mjs $f; done
+for f in port land; do for l in de en es ru; do TMO=600 run bautag_${f}_$l env URL=$U CHROME=$CH node tests/bautag.mjs $f $l; done; done
+TMO=600 run bautag_handy_ru env URL=$U CHROME=$CH node tests/bautag.mjs handy ru
+for f in port land; do for l in de en es ru; do TMO=600 run bauabend_${f}_$l env URL=$U CHROME=$CH node tests/bauabend.mjs $f $l; done; done
+TMO=600 run bauabend_kurz_es env URL=$U CHROME=$CH node tests/bauabend.mjs kurz es
+TMO=600 run bauabend_gross_de env URL=$U CHROME=$CH node tests/bauabend.mjs gross de
+# Die Werkschicht im Laden: die ganze Lieferung in festen Schritten, dazu drei Testspieler gegen die Zielwerte
+for l in de en es ru; do TMO=600 run werkspiel_port_$l env URL=$U CHROME=$CH node tests/werkspiel.mjs port $l; done
+for l in de en es ru; do TMO=600 run werkspiel_land_$l env URL=$U CHROME=$CH node tests/werkspiel.mjs land $l; done
+for l in de en es ru; do TMO=600 run werkspiel_handy_$l env URL=$U CHROME=$CH node tests/werkspiel.mjs handy $l; done
+TMO=900 run werkbilanz env URL=$U CHROME=$CH node tests/werkbilanz.mjs port
+# Der Laden in der Schicht (seit 0.99.54): lesbar, nichts verdeckt, kein Wort abgeschnitten, Schilder vor dem Regal
+for f in port gross kurz land; do TMO=900 run abgeschnitten_$f node tests/abgeschnitten.mjs $f alle; done
+for l in de en ru es; do TMO=600 run lesbar_laden_port_$l node tests/lesbar.mjs port $l laden; done
+for f in gross kurz land; do TMO=600 run lesbar_laden_${f}_de node tests/lesbar.mjs $f de laden; done
+TMO=600 run lesbar_laden_land_ru node tests/lesbar.mjs land ru laden
+for l in de ru; do TMO=900 run freiraum_laden_port_$l node tests/freiraum.mjs port $l laden; done
+TMO=900 run freiraum_laden_land_de node tests/freiraum.mjs land de laden
+# Abend und Milchwache (seit 0.99.54)
+for l in de ru; do TMO=600 run lesbar_abend_port_$l node tests/lesbar.mjs port $l abend,wache; done
+TMO=600 run lesbar_abend_land_ru node tests/lesbar.mjs land ru abend,wache
+TMO=600 run lesbar_abend_kurz_es node tests/lesbar.mjs kurz es abend,wache
+TMO=600 run lesbar_wache_land_de node tests/lesbar.mjs land de wache
+TMO=900 run freiraum_abend_port_de node tests/freiraum.mjs port de abend,wache rechtecke
+TMO=900 run freiraum_abend_land_ru node tests/freiraum.mjs land ru abend,wache rechtecke
+TMO=900 run freiraum_abend_tippen_port_de node tests/freiraum.mjs port de abend tippen
+# Karte: Schilder, Blasen, Bauleiste, Auftragsbrett, Eröffnung eines Markts
+for f in port land; do for l in de en es ru; do TMO=600 run eroeffnung_${f}_$l node tests/eroeffnung.mjs $f $l; done; done
+for l in de en es ru; do TMO=600 run lesbar_karte_port_$l node tests/lesbar.mjs port $l karte; TMO=600 run lesbar_karte_land_$l node tests/lesbar.mjs land $l karte; done
+for l in de es ru; do TMO=900 run freiraum_karte_port_$l node tests/freiraum.mjs port $l karte; done
+TMO=600 run regalbilder_kurz node tests/regalbilder.mjs kurz alle
+TMO=600 run regalbilder_port_es node tests/regalbilder.mjs port es
+for f in land port lang; do run ladenstil_vorn_$f env VORN=1 URL=$U CHROME=$CH node tests/ladenstil.mjs $f hof; done
+# Milchwerk auf der Karte (seit 0.99.54): Tafel, Werkschicht, Post, Ansagen nacheinander, alter Stand mit Generalprobe. landgross: quer mit „Große Schrift“
+TMO=900 run werkkarte_port_alle env URL=$U CHROME=$CH node tests/werkkarte.mjs port alle
+TMO=900 run werkkarte_land_alle env URL=$U CHROME=$CH node tests/werkkarte.mjs land alle
+TMO=900 run werkkarte_landgross_alle env URL=$U CHROME=$CH node tests/werkkarte.mjs landgross alle
+TMO=600 run werkkarte_kurz_ru env URL=$U CHROME=$CH node tests/werkkarte.mjs kurz ru
+TMO=600 run werkkarte_gross_es env URL=$U CHROME=$CH node tests/werkkarte.mjs gross es
 echo ALLDONE

@@ -58,10 +58,11 @@ await messe(URL,async p=>{
      if(!text('werk:bereit').includes('1/7') || text('werk:rest').includes('{'))throw Error('Übersetzung '+lang);
    }
    m.closeCard(false);
-   stadt.werkBau=0;sv.stadt+=300000;
+   stadt.werkBau=0;stadt.werkTag=true;sv.stadt+=300000; // Ist die besondere Schicht noch offen, steht hier ihr Knopf (tests/bautag.mjs).
    m.scene.start('Bauhof',{back:'Map',quiet:true});step(12,false);
    window.b=__game.scene.getScene('Bauhof');
    b.children.getByName('hof:bauen:milchwerk').emit('pointerdown');
+   stadt.werkTag=true;b.refresh();step(2,false);
    const stand=[b.children.getByName('werk:rest')?.text,b.children.getByName('werk:bereit')?.text];
    // Animationen wieder laufen lassen, ohne die Kartenzeit nachzuholen.
    const pause=spielzeit()-Date.now();Date.now=()=>spielzeit()-pause;step(28,false);
@@ -69,7 +70,9 @@ await messe(URL,async p=>{
    if(__game.scale.width < 1000 && !b.children.getByName('hof:alle'))throw Error('Alle Pläne fehlt');
    return stand;
  });
- assert.deepEqual(status,nach.slice(4));
+ // Seit 0.99.54 darf im Bauhof hochkant der Name der Etappe fehlen, dafür ist der Rest groß genug.
+ assert(status[0]===nach[4]||HOCH&&nach[4].endsWith(' · '+status[0]),JSON.stringify([status[0],nach[4]]));
+ assert.equal(status[1],nach[5]);
  await bild('Fundament');
  await p.evaluate(()=>step(125,false));
  await bild('Bauhof');

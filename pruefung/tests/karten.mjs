@@ -8,7 +8,7 @@
 // Die Regeln selbst prüft `tests/karten.ts`. Die Uhr steht auf Dienstag, 22.12.2026, 10 Uhr in Berlin.
 //   node tests/karten.mjs <port|land|handy> <de|en|es|ru> [a|b]     Bilder nach /tmp/t (Ka<p|l|h>_<sprache>_*.png). Endet mit „ALLES OK“.
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
-import { nachFeier } from './_feier.mjs';
+import { ausreden, nachFeier } from './_feier.mjs';
 import { laden } from './_laden.mjs';
 const [fmt = 'port', L = 'de', teil = 'ab'] = process.argv.slice(2);
 const [VW, VH] = { port: [720, 1280], land: [1280, 720], handy: [360, 780] }[fmt];
@@ -124,6 +124,8 @@ const bisAbend = async () => {
   await p.waitForTimeout(900);
 };
 const name = (id) => p.evaluate((id) => window.__karten.name(id), id);
+/** Auf dem Schild im Fenster steht der Name ganz oder, wo er sonst zu klein würde, in seiner kurzen Fassung. */
+const aufSchild = async (schild, id) => schild.includes(await name(id)) || schild.includes(await p.evaluate((id) => window.__karten.kurz(id), id));
 /** Wie breit der blaue Lieferbalken gemalt wird, wenn der Wagen noch so viele Sekunden braucht. */
 const balken = (rest) => p.evaluate((rest) => {
   // Seit 0.99.14 hat jeder Balken der Kopfleiste sein eigenes Bild und merkt sich seine Breite, die Lieferung ist der dritte.
@@ -187,7 +189,7 @@ if (teil.includes('a')) {
   g = await waitFor(async () => { const x = await G(); return x.talk && x.text ? x : null; }, 6000) ?? await G();
   const s1 = await sv();
   check(g.event === wahl && !g.event2 && g.karte === wahl && s1.eventId === wahl && s1.eventDay === 6 && g.geld > 1, 'Die gewählte Karte gilt für den Tag', { g, wahl });
-  check(!!g.schild && g.schild.includes(await name(wahl)), 'Das Schild im Fenster nennt sie', g.schild);
+  check(!!g.schild && await aufSchild(g.schild, wahl), 'Das Schild im Fenster nennt sie', g.schild);
   check(g.talk === 'ereignis' && g.text.includes(await name(wahl)) && !/\d/.test(g.text), 'Jacki spricht über die erste Karte und wiederholt nicht, was darauf steht', g);
   await waitFor(() => p.evaluate(() => { const s = window.__game.scene.getScene('Game'); return s.eventText?.visible && !s.children.list.some((o) => /^karte_/.test(o.name)); }), 4000);
   check(await p.evaluate(() => { const s = window.__game.scene.getScene('Game'); return s.eventText.visible && !s.children.list.some((o) => /^karte_/.test(o.name)); }), 'Die Karte ist ans Schild geflogen, der Tisch ist leer');
@@ -197,6 +199,8 @@ if (teil.includes('a')) {
   check(g2.event === wahl && g2.karte === wahl && g2.geld === g.geld && g2.schild === g.schild, 'Drehen mitten in der Schicht ändert nichts daran', { g2, g });
   await drehen(false); await p.waitForTimeout(400);
   await bisAbend();
+  // Hochkant liegt Frau Ilses Blase über dem Knopf, der erste Tipp gilt ihr.
+  await ausreden(p);
   await tap(await btn('Shop', T.alles), 800);
   const bon = await texts('Shop');
   const zeile = await p.evaluate((id) => window.__karten.zeile(id), wahl);
@@ -237,7 +241,7 @@ if (teil.includes('b')) {
   await p.waitForTimeout(700);
   let g = await G();
   const [e1, e2] = t[2].id.split('+');
-  check(g.event === e1 && g.event2 === e2 && g.schild.includes(await name(e1)) && g.schild.includes(await name(e2)) && g.geld > 1.2, 'Beide Ereignisse gelten, beide stehen auf dem Schild', g);
+  check(g.event === e1 && g.event2 === e2 && await aufSchild(g.schild, e1) && await aufSchild(g.schild, e2) && g.geld > 1.2, 'Beide Ereignisse gelten, beide stehen auf dem Schild', g);
   await shot('6_doppelschild');
 
   // Jede Karte wirkt: Der Stand von früher bestimmt, welche daliegt.

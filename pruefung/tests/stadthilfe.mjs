@@ -79,6 +79,8 @@ const knobs = (scene) => p.evaluate((sc) => {
 const knob = async (scene, id) => (await knobs(scene)).find((k) => k.id === id) ?? null;
 /** Tippt das „?“ an und prüft, dass die richtige Karte offen ist. Schließt danach mit „Fertig“. */
 const tryKnob = async (scene, id, name, after) => {
+  // Ein Erfolg steht nach dem Laden ein paar Sekunden oben im Bild. Auf dem kurzen Handy reicht das Auftragsbrett bis dorthin (seit 0.99.54).
+  await p.waitForFunction((sc) => !window.__game.scene.getScene(sc).children.list.some((o) => o.name === 'meldung'), scene, { timeout: 40000 }).catch(() => {});
   const k = await knob(scene, id);
   check(!!k, `${name}: „?“ für ${id}`);
   if (!k) return;

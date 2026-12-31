@@ -191,7 +191,7 @@ if (teil.includes('a')) {
     }
     return out;
   });
-  check(alle.length === 18 && alle.every((x) => x.bild && x.gross && x.passt && x.px >= 24), 'Alle 18 Lektionen: Bild da, Name passt auf die Tafel', alle.filter((x) => !(x.bild && x.gross && x.passt && x.px >= 24)));
+  check(alle.length === 20 && alle.every((x) => x.bild && x.gross && x.passt && x.px >= 24), 'Alle 20 Lektionen: Bild da, Name passt auf die Tafel', alle.filter((x) => !(x.bild && x.gross && x.passt && x.px >= 24)));
 }
 
 if (teil.includes('b')) {

@@ -51,4 +51,19 @@ await p.mouse.click(btn2.x, btn2.y); await p.waitForTimeout(800);
 await p.evaluate(`(() => { const s = ${S}; s.timeLeft = 0.2; })()`);
 await p.waitForTimeout(1600); await shot('ending');
 console.log(L, 'missing', await p.evaluate(`[...window.__i18n.missing]`), 'errors', errs);
+// Kurze Namen und Texte der aufgeräumten Optik (`config/kurz.ts`, seit 0.99.54): Tabelle vollständig, jede Zeile kommt in der gewählten Sprache an.
+const kurz = await p.evaluate((L) => {
+  const S = window.__schrift, i = ['de', 'en', 'es', 'ru'].indexOf(L);
+  const lose = Object.keys(S.WARE_KURZ).filter((id) => (S.wareKurz(id) ?? '') !== S.WARE_KURZ[id][i]);
+  // „{0}:{1} h“ heißt auf Englisch und Spanisch genauso: Nur Texte mit einem Wort zählen.
+  const deutsch = i ? S.kurzKeys().filter((k) => /\p{L}{2}/u.test(k) && S.kut(k) === k) : [];
+  return { n: S.kurzKeys().length, tabelle: S.checkKurzTable(), lose, deutsch };
+}, L);
+console.log(kurz.n < 12 || kurz.tabelle.length || kurz.lose.length || kurz.deutsch.length ? 'FEHLER' : 'ok    ', 'Kurze Texte in dieser Sprache', JSON.stringify(kurz));
+// Texte der Baukasse und der besonderen Schichten (`config/baukasseText.ts`, seit 0.99.54): Tabelle vollständig, keine Zeile bleibt deutsch.
+const bau = await p.evaluate((L) => {
+  const B = window.__baukasse;
+  return { n: B.keys().length, tabelle: B.checkTable(), deutsch: L === 'de' ? [] : B.keys().filter((k) => B.bkt(k) === k) };
+}, L);
+console.log(bau.n < 30 || bau.tabelle.length || bau.deutsch.length ? 'FEHLER' : 'ok    ', 'Texte der Baukasse in dieser Sprache', JSON.stringify(bau));
 await b.close();

@@ -1,5 +1,9 @@
 // Vom leeren Hof bis zur Eröffnung des Milchwerks. Für jeden Lauf ein neues Browserprofil.
 // REISE=normal URL=http://127.0.0.1:5366/ AUSGABE=/tmp/lauf node tests/schichtbilanz.mjs
+// EIGEN=0: ohne eigene Ausbauten. ANDRANG=0: nie Großandrang, sonst nehmen ihn nur flink und normal (beides seit 0.99.54, siehe schichtbilanz.mjs).
+// WAGEN=1: nach der Einkaufsliste auch den Lieferwagen und die zweite Stufe von Kühlmatte und Flinken Fingern.
+// ENDSPURT=1: am letzten Viertelziel nicht warten, sondern den Endspurt spielen (`endspurtprofil.mjs`, startet diese Reise selbst).
+// FRUEH=1: den Hofladen gleich nach dem 20. Stern verlassen, ohne Filialleitung (seit 0.99.54). BIS=dorf: nach diesem Markt aufhören.
 import {rolldown} from 'rolldown';
 import {resolve} from 'node:path';
 import {writeFileSync,appendFileSync} from 'node:fs';
@@ -25,7 +29,7 @@ export async function kampagne(page,out,version) {
  const {output}=await bundle.generate({format:'iife',name:'aufbau'});
  await bundle.close();
  await page.addScriptTag({content:output[0].code});
- await page.evaluate(({drag,fehlgriff,zwischenstand,art,alltag})=>{
+ await page.evaluate(({drag,fehlgriff,zwischenstand,art,alltag,wagen})=>{
    const g=__game,sv=__save(),c=__city,src=c.src,karte=__town.source,s=src.city,stadt=aufbau.town();
    if(!zwischenstand&&(sv.stars||sv.taler||sv.stadt||sv.mode!=='hof'||sv.day!==1||sv.miles.length))throw Error('Kein frischer Hof');
    Object.assign(sv,{tutDone:true,started:true,sound:0,music:0,calm:true});
@@ -36,6 +40,7 @@ export async function kampagne(page,out,version) {
    const plan=['u:glocke','u:kombo','u:regal','u:kuehl','u:glocke','h:kasse','t:milch','g:joghurt','h:molkerei','t:drinks','h:strom','h:korb','h:pfand','g:butter','t:kuehl','g:kaese','h:dispo','leitung'];
    if(art==='lernen')plan.splice(0,plan.length,'u:kuehl','u:regal','h:kasse','u:glocke','t:milch','u:kombo','g:joghurt','h:pfand','t:kuehl','h:korb','h:strom','g:butter','h:molkerei','g:kaese','t:drinks','h:dispo','leitung');
    if(art==='risiko')plan.splice(0,plan.length,'u:kombo','u:kombo','u:glocke','u:regal','t:milch','t:drinks','h:dispo','g:joghurt','u:kuehl','h:kasse','h:molkerei','t:kuehl','h:strom','h:korb','h:pfand','g:butter','g:kaese','leitung');
+   if(wagen)plan.push('u:laster','u:laster','u:kuehl','u:kombo');
    const kauf=()=>{
      const soll={},liste=[];
      tafel.sortiment();
@@ -55,6 +60,7 @@ export async function kampagne(page,out,version) {
        liste.push([key,a.preis]);
        if(art==='lernen'&&liste.length>=2)break;
      }
+     liste.push(...eigenerKauf(tafel));
      return liste;
    };
    let runde=0;
@@ -66,11 +72,12 @@ export async function kampagne(page,out,version) {
      const zug=drag-fort*.38,fehler=fehlgriff-fort*.065;
      runde++;
      const a=tag({id,drag:zug,fehlgriff:fehler,serve:alltag?zug*.44:drag>.6?.35:.22,gezielt:true,art},wert,-1);
+     const schuld=a.stats.bankrupt?window.ausgleichen?.(a.stats)??0:0;
      if(a.stats.bankrupt&&!bisZumMinus)throw Error('Zahlungsunfähig '+id+' '+sv.day+' '+sv.taler);
      const gekauft=a.stats.bankrupt?[]:kauf();
-     if(sv.taler!==vor+a.netto-gekauft.reduce((sum,z)=>sum+z[1],0))throw Error('Ladenkasse');
+     if(sv.taler!==vor+a.netto+schuld-gekauft.reduce((sum,z)=>sum+z[1],0))throw Error('Ladenkasse');
      const anStadt=a.stats.bankrupt?0:src.payout(id,false);
-     return {id,vor,tag:sv.day,netto:a.netto,stadt:a.stadtDelta,sterne:a.stats.stars,verkauft:a.stats.served,
+     return {id,vor,schuld,tag:sv.day,netto:a.netto,stadt:a.stadtDelta,sterne:a.stats.stars,verkauft:a.stats.served,
        karte:a.stats.karte||'',verpasst:a.stats.missed,fehler:a.stats.wrong,pausen:a.aktionen.pause??0,
        ausfall:a.stats.ausfall??0,sauer:a.stats.soured,zu:a.stats.closed,gekauft,anStadt,gesamt:sv.stars,leitung:src.lead(id),fertig:src.done(id),
        taler:sv.taler,stadtkasse:sv.stadt,sek:a.sek};
@@ -150,9 +157,9 @@ export async function kampagne(page,out,version) {
          }else throw Error('Bauhof '+b.art+' '+d.id);
        }
        const preis=c.bauPreis?.(s,d)??d.taler;
-       const stand=d.id==='milchwerk'&&s.werkBau===2 ? {...s.werkProbe} : undefined;
+       const letzte=d.id==='milchwerk'&&s.werkBau===2, kasse=s.werkKasse;
        if(!c.build(src,d))return false;
-       if(stand)eroeffnung={stand,preis};
+       if(letzte)eroeffnung={kasse,preis};
        bau+=preis;
        if(d.id==='milchwerk'&&!karte.werkBuilt()){
          gebaut.push('werk-'+s.werkBau);
@@ -167,7 +174,7 @@ export async function kampagne(page,out,version) {
      return {markt,vorher,woche,verkauf,kassen,auftraege,bau,handel,verbunden,gebaut,eroeffnung,naechstes:liste[0]??projekt.id,ziel:c.goalStatus(src,q),
        geschafft:!!geschafft,stadt:src.taler(),aufgestellt:s.town?.placed.length,werk:karte.werkBuilt(),feste:s.tally.feste};
    };
- },{drag,fehlgriff,art,alltag,zwischenstand:!!process.env.ZWISCHENSTAND});
+ },{drag,fehlgriff,art,alltag,wagen:!!process.env.WAGEN,zwischenstand:!!process.env.ZWISCHENSTAND});
  if(process.env.ZWISCHENSTAND&&process.env.SUPERMARKT){
    // Ab der erspielten Eröffnung. Jede Folge behält Lager, Einkäufe, Schließungen und die Kassen.
    assert.equal(art,'langsam');
@@ -181,7 +188,8 @@ export async function kampagne(page,out,version) {
      await page.evaluate(basis=>{
        Object.assign(__save(),JSON.parse(basis));
        const markt=__save().shops.markt;
-       if(!markt||markt.stars||markt.day!==1||Object.keys(markt.upgrades).length)throw Error('Kein neuer Supermarkt');
+       // Seit 0.99.54 kommen die Grundausbauten mit, höchstens bis zur Obergrenze. Sonst ist der Supermarkt leer.
+       if(!markt||markt.stars||markt.day!==1||Object.entries(markt.upgrades).some(([id,n])=>!(n<=__costs.MITBRINGEN[id])))throw Error('Kein neuer Supermarkt');
      },basis);
      for(let tag=1;tag<=(nachlauf===null?24:30);tag++){
        const wert=seed+i*6553+tag*137;
@@ -276,6 +284,8 @@ export async function kampagne(page,out,version) {
  const log=data=>{appendFileSync(datei,JSON.stringify(data)+'\n');};
  const bilanz=[];
  let tage=0;
+ const spurt=process.env.ENDSPURT?await import('./endspurtprofil.mjs'):null;
+ await spurt?.vorbereiten(page);
  // Auch eine leere Ladenkasse ist ein Ergebnis. Im Belastungstest endet die
  // Reise dann ausdrücklich ohne Zuschuss, alle anderen Fehler bleiben fatal.
  const bisMinus=process.env.BISMINUS==='1';
@@ -294,10 +304,11 @@ export async function kampagne(page,out,version) {
      log(a);schichten.push(a);tage++;
      if(abbruch(a))return;
      if(d===1||d%5===0)console.log(id,d,a.gesamt,a.taler,a.stadtkasse,a.leitung);
-     if(a.fertig&&a.leitung)break;
+     if(a.fertig&&(a.leitung||(q===0&&process.env.FRUEH)))break;
    }
-   assert.ok(schichten.at(-1).fertig&&schichten.at(-1).leitung,id+' festgefahren');
+   assert.ok(schichten.at(-1).fertig&&(schichten.at(-1).leitung||(q===0&&process.env.FRUEH)),id+' festgefahren');
    writeFileSync(out+'/'+id+'.json',await page.evaluate(()=>JSON.stringify(__save())));
+   if(spurt&&q===6)return spurt.endspurt(page,out,{art,seed,version,reise:tage});
    // In den beiden Alltagsszenarien werden auch in der Bauphase echte Zusatzschichten gespielt.
    // Freie Besuche am selben Zeitpunkt dienen der Prüfung nach Kauf oder Abführung.
    const zusatz=art==='lernen'?1:art==='risiko'?2:0;
@@ -331,6 +342,7 @@ export async function kampagne(page,out,version) {
    writeFileSync(out+'/kampagne.json',JSON.stringify({art,alltag,version,seed,tage,bilanz,rhythmus:rhythmus||undefined},null,2));
    await page.evaluate(()=>__city.src.persist());
    writeFileSync(out+'/'+id+'-stadt.json',await page.evaluate(()=>JSON.stringify(__save())));
+   if(id===process.env.BIS)return;
  }
  assert.equal(bilanz.at(-1).werk,true);
  console.log('Milchwerk eröffnet',tage);

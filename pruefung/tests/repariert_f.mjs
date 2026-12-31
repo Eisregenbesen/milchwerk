@@ -106,7 +106,7 @@ await run('boss', async () => {
 await run('woche', async () => {
   const now = um(2026, 12, 27, 23, 50);
   await auf(now, town(now, { city: { week: { id: '2026-12-21', days: ['2026-12-21', '2026-12-22', '2026-12-23'], claimed: 0 } } }));
-  await Z.los('woche');
+  await Z.los('geschenk');
   await until('window.__heute.wocheState.open', 'Wochenkarte offen');
   const ws = () => p.evaluate(() => JSON.parse(JSON.stringify(window.__heute.wocheState)));
   const holen = (await ws()).hits.find((x) => x.id === 'holen0');
@@ -160,8 +160,9 @@ await run('karten', async () => {
   await auf(now, town(now, { sammeln: { karte: 2, tag: 1000, bild: 'picknick', teile: { picknick: 16 }, gelegt: { picknick: 16 } } }));
   const vor = (await live()).stadt;
   await Z.los('geschenk');
-  await until('window.__sammeln.hub.open', 'Tagesgeschenk offen');
-  const hub = (id) => p.evaluate((id) => window.__sammeln.hub.hits.find((x) => x.id === id), id);
+  // Seit 0.99.54 liegen die Kärtchen mit der Stadt auf der Wochenkarte.
+  await until('window.__heute.wocheState.open', 'Kärtchen offen');
+  const hub = (id) => p.evaluate((id) => window.__heute.wocheState.hits.find((x) => x.id === id), id);
   await Z.tap(await hub('karte'), 1200);
   await bis('window.__save().sammeln.karte === 3');
   const s = await live();
@@ -171,7 +172,7 @@ await run('karten', async () => {
   const zahl = new RegExp(`^${String(plus).replace(/\B(?=(\d{3})+(?!\d))/g, '\\D?')}$`);
   const seh = async (was) => {
     await Z.los('geschenk');
-    await until('window.__sammeln.hub.open', 'Tagesgeschenk noch einmal offen');
+    await until('window.__heute.wocheState.open', 'Kärtchen noch einmal offen');
     const t = await texte();
     check(!t.includes(teil) && t.some((x) => zahl.test(x)), `${was}: Das Kärtchen zeigt weiter die Taler`, [plus, t]);
   };
@@ -319,7 +320,7 @@ await run('pleite', async () => {
   const s = await live();
   check(s.taler < 0 && await p.evaluate(() => window.__game.scene.getScene('Shop').stats.bankrupt), 'Pleite nach Mitternacht', s.taler);
   await shot('pleite');
-  const knopf = await p.evaluate((n) => window.__game.scene.getScene('Shop').children.list.filter((o) => o.type === 'Container' && o.input && (o.list ?? []).some((c) => c.text?.includes(`${n}`))).map((o) => ({ x: o.x, y: o.y }))[0] ?? null, -s.taler);
+  const knopf = await p.evaluate((n) => window.__game.scene.getScene('Shop').children.list.filter((o) => o.type === 'Container' && o.input && (o.list ?? []).some((c) => c.text?.replace(/\D/g, '').endsWith(`${n}`))).map((o) => ({ x: o.x, y: o.y }))[0] ?? null, -s.taler);
   await Z.tap(knopf, 300);
   await bis('window.__save().taler === 0');
   const t = await live();

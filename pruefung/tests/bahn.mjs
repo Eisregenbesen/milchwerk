@@ -49,6 +49,11 @@ const finish = async (served = 6, missed = 0) => {
   await p.waitForTimeout(1700);
 };
 // Die Stadtkarte ist mit der Software-Grafik im Test langsamer als auf einem Gerät: auf den Zustand warten statt auf die Uhr.
+/** Seit 0.99.54 wird ein neuer Markt erst groß gefeiert. „Laden ansehen“ führt danach auf sein Blatt. */
+const ansehen = async () => {
+  await p.waitForFunction(() => { const s = window.__game.scene.getScene('Map'); const w = (o) => o.type === 'Container' && (o.list.some((c) => c.type === 'Text' && /Laden ansehen|See the shop|Ver la tienda|Смотреть магазин/.test(c.text)) || o.list.some(w)); return s.children.list.some(w); }, null, { timeout: 15000 }).catch(() => console.log('FEIER NOT FOUND'));
+  await p.waitForTimeout(400); await click('Laden ansehen|See the shop|Ver la tienda|Смотреть магазин', 'Map'); await p.waitForTimeout(600);
+};
 const onMap = async () => { await p.waitForFunction(() => { const g = window.__game; return g.scene.isActive('Map') && g.scene.getScene('Map').sys.settings.status === 5; }, null, { timeout: 20000 }).catch(() => console.log('KARTE NOT FOUND')); await p.waitForTimeout(500); };
 const inShop = async () => { await p.waitForFunction(() => window.__game.scene.isActive('Shop'), null, { timeout: 20000 }).catch(() => console.log('LADEN NOT FOUND')); await p.waitForTimeout(600); };
 const tapHit = async (kind, id) => {
@@ -102,7 +107,7 @@ await seed(v3({ mode: 'feinkost', stars: 30, seen: 15, day: 16, stadt: 400000, m
 await click(T.map, 'Menu'); await onMap();
 check(await p.evaluate(`${M}.src.market('bahnhof').state`) === 'bereit', 'mit Feinkost-Sternen und Viertel-Ziel bereit');
 await tapHit('stop', 'bahnhof'); await shot('karte_bahn');
-await click(T.open, 'Map'); await p.waitForTimeout(300); await onMap();
+await click(T.open, 'Map'); await p.waitForTimeout(300); await onMap(); await ansehen();
 let s = await sv();
 check(!!s.shops.bahnhof && s.stadt === 200000, 'eröffnet für 200000', `stadt ${s.stadt}`);
 await click(T.enter, 'Map'); await inShop(); await shot('besuch');

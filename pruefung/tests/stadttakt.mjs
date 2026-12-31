@@ -25,6 +25,7 @@ try {
     Object.assign(sv, { started: true, day: 18, stars: 64, tutDone: true, music: 0, sound: 0,
       stadt: 1550, hubSeen: true, schoenSeen: true, heuteSeen: true, miles: ['hof-sterne'] });
     sv.story.handover = 99;
+    sv.zahl.startgeld = 1; // Oma Hannes Startgeld ist schon ausgegeben
     window.__town.storyOffer = null;
     sv.city.shipped = ['hof'];
     sv.city.plans = ['bauernhaus', 'kuhweide'];

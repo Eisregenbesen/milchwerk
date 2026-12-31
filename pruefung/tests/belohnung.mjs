@@ -93,7 +93,7 @@ const tapAt = async (x, y) => p.evaluate(([x, y]) => { const c = window.__game.c
 await p.waitForTimeout(250); await bild('bauhof');
 z = await stat();
 check(z.flug === a.flug + 1, 'Bauhof: Eine verkaufte Kiste lässt Münzen fliegen', { a, z });
-check(await until(() => { const s = window.__game.scene.getScene('Bauhof'); return s.talerText.text === String(Math.floor(s.src.taler())); }), 'Bauhof: Die Stadtkasse stimmt danach', bau.t);
+check(await until(() => { const s = window.__game.scene.getScene('Bauhof'); return s.talerText.text.replace(/\D/g, '') === String(Math.floor(s.src.taler())); }), 'Bauhof: Die Stadtkasse stimmt danach', bau.t);
 // ---------- 4. Milchwache ----------
 await go('Battle');
 a = await stat();

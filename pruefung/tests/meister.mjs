@@ -42,7 +42,9 @@ const active = () => p.evaluate(() => window.__game.scene.getScenes(true).map((s
 const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const btn = (scene, re) => p.evaluate(([sc, re]) => {
   const s = window.__game.scene.getScene(sc);
-  const hit = (o) => o.type === 'Container' && o.input && o.input.enabled && o.visible && o.list.some((t) => t.type === 'Text' && new RegExp(re).test(t.text));
+  // Ein langer Name steht auf zwei Zeilen („Tages-“ und „Challenge“).
+  const wort = (t) => t.text.replace(/-\n/g, '-').replace(/\n/g, ' ');
+  const hit = (o) => o.type === 'Container' && o.input && o.input.enabled && o.visible && o.list.some((t) => t.type === 'Text' && new RegExp(re).test(wort(t)));
   let found = null;
   const walk = (o, ox, oy) => { if (hit(o) && (!found || (o.depth ?? 0) >= found.d)) found = { x: ox + o.x, y: oy + o.y, d: o.depth ?? 0 }; if (o.type === 'Container') o.list.forEach((c) => walk(c, ox + o.x, oy + o.y)); };
   s.children.list.forEach((o) => walk(o, 0, 0));
@@ -183,7 +185,9 @@ await drehen(VP);
 // Saure Ware: Schild wird rot, der Tag läuft weiter
 await p.evaluate(() => window.__game.scene.getScene('Game').examFail());
 await p.waitForTimeout(300);
-check((await chip()) === (await mt('{0}: verpatzt', await mt('Frische-Prüfung'))) && (await p.evaluate(`${G}.running`)), 'verpatzt: Schild sagt es, der Tag läuft weiter', await chip());
+// Hängt im Fenster schon viel, steht nur „Verpatzt“ da (seit 0.99.54), nie ein abgeschnittener Satz.
+const verpatzt = [await mt('{0}: verpatzt', await mt('Frische-Prüfung')), await p.evaluate(() => window.__meister.sondertag.specialChipKurz(true))];
+check(verpatzt.every(Boolean) && verpatzt.includes(await chip()) && (await p.evaluate(`${G}.running`)), 'verpatzt: Schild sagt es, der Tag läuft weiter', await chip());
 await shot('6_verpatzt');
 await p.evaluate(() => { window.__game.scene.getScene('Game').examFailed = false; });
 await endExamDay({ served: 14, bonusSales: 3, soured: 0, missed: 0 });

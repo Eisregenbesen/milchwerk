@@ -1,5 +1,7 @@
 // Echte Schichten mit festem Zeitschritt, echten Verkäufen, Verderb, Ruf, Kontrolle und Feierabendbon.
 // URL=http://127.0.0.1:5182/ AUSGABE=/tmp/laden N=2 GRENZE=28 node tests/schichtbilanz.mjs
+// Reisen und Folgen (REISE, FOLGE) kaufen je Tag höchstens einen eigenen Ausbau, flinke und normale Spieler nehmen dazu jeden angebotenen
+// Großandrang (seit 0.99.54), alle anderen nie. EIGEN=0 oder ANDRANG=0 lässt das weg, zum Vergleich.
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync, mkdirSync, appendFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -24,7 +26,7 @@ const browser = await chromium.launch({
 });
 const fehler = [];
 try {
-  const hoch=(process.env.BON40 || process.env.BON42) && process.env.HOCH==='1';
+  const hoch=process.env.BON40 && process.env.HOCH==='1';
   const page = await browser.newPage({ viewport:hoch?{width:390,height:812}:{width:1280,height:720}, locale:'de-DE' });
   page.on('pageerror', e => { fehler.push(e.message); console.error(e); });
   await page.routeWebSocket('**', () => {});
@@ -51,7 +53,7 @@ try {
   if(process.env.PRUEFEN) assert.equal(version,VERSION);
   console.log('Menü',version??'ohne Versionsanzeige');
   const ort=process.env.ZUSATZ ? await (await import('./dauerstadt.mjs')).vollausbau() : null;
-  await page.evaluate(({ort,zug,reise,alltag,stau}) => {
+  await page.evaluate(({ort,zug,reise,alltag,stau,eigen,andrang}) => {
     const g = window.__game, sv = window.__save(), s = g.scene.getScene('Game');
     g.loop.stop();
     let t = performance.now(), jetzt = Date.now();
@@ -113,6 +115,17 @@ try {
       return earn.call(this,n,...args);
     };
     window.schritt=schritt;
+    // Der erste offene eigene Ausbau im Regal, höchstens einer am Tag. Er darf nie mehr als sechs Zehntel der Kasse kosten: Miete und Ware gehen vor.
+    window.eigenerKauf=tafel=>{
+      if(!eigen)return [];
+      tafel.sortiment();
+      const a=Object.values(tafel.angebote).flat().find(o=>o.key.startsWith('u:e_')&&o.offen&&!o.fertig&&o.preis<=sv.taler*.6);
+      const vor=sv.taler;
+      if(!a||!a.kaufen())return [];
+      if(vor-sv.taler!==a.preis)throw Error('Kaufpreis '+a.key);
+      return [[a.key,a.preis]];
+    };
+    const nimmtAndrang=profil=>andrang&&['flink','normal'].includes(profil.art??profil.id);
     window.stunden = h => { jetzt += h * 3600000; };
     window.tag = (profil,seed,d=0) => {
       if(d===0 || d===1) {
@@ -137,10 +150,6 @@ try {
             taler:0,stars:32,level:6,upgrades:{...profil.upgrades},stock:{},tillAt:Date.now()};
           sv.stadt=8000000;
         }
-        if(profil.werkSchicht){
-          sv.city.werkBau=2;
-          sv.city.werkProbe={ware:24,auftrag:3,gast:5};
-        }
         sv.story.prolog = 'gesehen';
         sv.lern.da = window.__lernen.LEKTIONEN.filter(l => l.rank <= profil.know).map(l => l.id);
         sv.story.moments = [...sv.lern.da,'tag1','kauf','helfer','sortierer','sortierer-greift','wache'];
@@ -159,7 +168,7 @@ try {
         sv.newSorts=[];
       }
       const vor = sv.taler, stadt = sv.stadt;
-      window.__botCfg = { alltag, rat:!!window.jackiRat, takt:seed^0x65ce7a, zug:profil.drag, kasse:profil.serve, drag:profil.drag, serve:profil.serve, on:!!profil.drag, gezielt:!!profil.gezielt, fehlgriff:profil.fehlgriff, griffSeed:seed^0x9e3779b9 };
+      window.__botCfg = { alltag, rat:!!window.jackiRat, ordnet:!!window.ordnet, takt:seed^0x65ce7a, zug:profil.drag, kasse:profil.serve, drag:profil.drag, serve:profil.serve, on:!!profil.drag, gezielt:!!profil.gezielt, fehlgriff:profil.fehlgriff, griffSeed:seed^0x9e3779b9 };
       window.__botStats.acts = {};
       s.__cd = profil.beginn ?? (alltag ? 1+(seed%19)/10 : 0.5);
       startwert=seed;
@@ -174,12 +183,13 @@ try {
         if (!knopf) break;
         if (d<0 && alltag && s.tisch && sv.eventDay!==sv.day) {
           const angebote=s.tisch.karten;
-          const aktiv=angebote.filter(k=>k.sicht.id);
-          // Nur angebotene Karten. Die Lernroute spielt häufiger einen ruhigen Tag.
+          // Nur angebotene Karten, ohne den Großandrang (nächster Schritt). Die Lernroute spielt häufiger einen ruhigen Tag.
+          const aktiv=angebote.filter(k=>k.sicht.id && k.sicht.id!=='grossandrang');
           const reiz=profil.art==='risiko' ? 85 : 35;
           const wahl=aktiv.length && seed%100<reiz ? aktiv[seed%aktiv.length] : angebote.find(k=>!k.sicht.id);
           wahl?.box.emit('pointerdown',g.input.activePointer);
         }
+        if (d && nimmtAndrang(profil)) s.tisch?.karten.find(k=>k.sicht.id==='grossandrang')?.box.emit('pointerdown',g.input.activePointer);
         knopf.emit('pointerdown',g.input.activePointer);
       }
       if (!s.running) throw Error(profil.id+' nicht gestartet '+s.startOpen+' '+s.talkNow);
@@ -190,12 +200,15 @@ try {
       for (let i=0;i<2800 && !s.ended;i++) schritt();
       if (!s.ended || window.__botErr) throw Error(profil.id+' '+s.talkNow+' '+s.timeLeft+' '+window.__botErr);
       const a = s.stats;
-      if(a.marktRuhig && (!a.closed || !a.karte || (sv.mode!=='markt' && !a.karte.split('+').includes('hitze')) || sv.hard || sv.eventDay!==sv.day || sv.eventId!=='')) {
+      // Seit 0.99.54 gilt die Vorauswahl nach einer Schließung in jedem Markt und für jede Karte, auch bei „Kniffelig“.
+      if(a.marktRuhig && (!a.closed || !a.karte || sv.eventDay!==sv.day || sv.eventId!=='')) {
         throw Error('Vorauswahl beim Wiederholen passt nicht zur gespielten Schicht');
       }
       if(a.marktNetto && (sv.mode!=='markt' || a.stadt!==Math.max(0,Math.round((sv.taler-vor)/10)))) {
         throw Error('Stadtanteil stimmt nicht mit der Änderung der Ladenkasse überein');
       }
+      // Den Großandrang spielt nur, wer ihn nehmen soll. Sonst steckt er im Vergleich ohne ihn trotzdem drin.
+      if(a.karte==='grossandrang' && !(d && nimmtAndrang(profil))) throw Error('Großandrang gespielt, der nicht vorgesehen war: '+(profil.art??profil.id));
       if(profil.bauplan){
         const teile=sv.city.progress.bauernhaus?.reduce((a,b)=>a+b,0);
         if(teile!==1||a.wachhilfe?.plan!=='bauernhaus') throw Error('Viertelhilfe fehlt oder doppelt: '+profil.id+' '+JSON.stringify(a.wachhilfe));
@@ -203,51 +216,14 @@ try {
       if(a.served!==verkauf.length)throw Error('Unvollständige Verkaufsliste');
       if(profil.stil && s.betrieb && s.betrieb.wahl!==profil.stil)throw Error('Falscher Teamstil');
       if (window.__feier.nettoVon(a) !== sv.taler-vor) throw Error('Bon stimmt nicht mit Kassenstand überein');
-      const extra = a.bonus + a.goalBonus + Math.max(0,a.seal) + Math.max(0,a.contract||0) + Math.max(0,a.ripePrize||0);
-      const abzug = (a.ausfall??0) + a.lost + a.rent + a.penalty + a.untidy + a.inspectCut;
+      const extra = a.bonus + a.goalBonus + Math.max(0,a.seal) + Math.max(0,a.contract||0) + Math.max(0,a.ripePrize||0) + Math.max(0,a.andrangLohn||0);
+      const abzug = (a.ausfall??0) + a.lost + a.rent + a.penalty + a.untidy + a.inspectCut + Math.max(0,-(a.andrangLohn||0));
       return {id:profil.id, seed, sek:Math.min(dauer,Math.round((dauer-s.timeLeft)*100)/100), netto:sv.taler-vor, stadtDelta:sv.stadt-stadt,
         extra,abzug,posten,verkauf,verpasst,...(stau?{stapel}:{}),einwohner:window.__city.cityBonus(sv.city).residents,
         cafes:s.cafes?.map(c=>[c.id,c.state]),aktionen:window.__botStats.acts,schutzRest:sv.city.kampf.schutz,stats:a};
     };
-  },{ort,stau:!!process.env.STAU42,zug:!!process.env.ZUG,reise:!!process.env.REISE,alltag:!!process.env.ALLTAG});
-  if(process.env.BON42){
-    const profil=profile.find(t=>t.id==='markt-klasse-hand');
-    assert(profil,'MATRIX=1 SUPERMARKT=1 SCHULPROBE=1 angeben');
-    const info=await page.evaluate(profil=>{
-      const start=i=>window.tag({...profil,werkSchicht:true},210021+73*i);
-      // Im Hochformat ergeben sich andere Laufwege. Beide Formate brauchen einen echten vorzeitigen Schluss.
-      let zu;
-      for(let i=1250;i<1270;i++){
-        zu=start(i);
-        if(zu.stats.closed&&zu.stats.served>0)break;
-      }
-      const gestoppt=__save().city.werkProbe.gast;
-      const t=start(1252),g=__game;
-      const stand=__save().city.werkProbe.gast;
-      const gespeichert=JSON.parse(localStorage.getItem('milchwerk-save-v2')).city.werkProbe.gast;
-      g.scene.stop('Game');
-      g.scene.start('Shop',t.stats);
-      for(let j=0;j<90;j++)schritt();
-      const shop=g.scene.getScene('Shop');
-      shop.feier.zeigeAlles();
-      for(let j=0;j<15;j++)schritt();
-      g.renderer.snapshot(()=>{});
-      g.scene.render(g.renderer);
-      const texte=shop.children.list.filter(o=>o.type==='Text' && o.depth===5002);
-      const zeile=texte.find(o=>o.text==='Generalprobe · Gäste');
-      const wert=texte.find(o=>o.text.includes('Baukosten'));
-      if(!zeile||!wert)throw Error('Zeile fehlt '+JSON.stringify(texte.map(o=>o.text)));
-      return {seed:zu.seed,zu:zu.stats.closed,bedient:zu.stats.served,gestoppt,offen:!t.stats.closed,gaeste:t.stats.served,
-        stand,gespeichert,bon:wert.text,abstand:wert.getBounds().left-zeile.getBounds().right};
-    },profil);
-    console.log(info);
-    assert(info.zu && info.bedient>0 && info.gestoppt===5);
-    assert(info.offen && info.gaeste>=10 && info.stand===15 && info.gespeichert===15);
-    assert.match(info.bon,/−15.000/);
-    assert(info.abstand>0);
-    assert.deepEqual(fehler,[]);
-    await page.screenshot({path:out+'/gaeste-'+(hoch?'hoch':'quer')+'.png'});
-  }else if(process.env.BON40){
+  },{ort,stau:!!process.env.STAU42,zug:!!process.env.ZUG,reise:!!process.env.REISE,alltag:!!process.env.ALLTAG,eigen:process.env.EIGEN!=='0',andrang:process.env.ANDRANG!=='0'});
+  if(process.env.BON40){
     const profil=profile.find(t=>t.id===(hoch?'markt-passiv':'markt-gezielt'));
     assert(profil,'MATRIX=1 und SUPERMARKT=1 angeben');
     const info=await page.evaluate(profil=>{
@@ -331,10 +307,19 @@ try {
       const t0 = Date.now();
       const tag = await page.evaluate(([profil,seed]) => window.tag(profil,seed),[profil,seed]);
       const a=tag.stats;
-      if(a.ausfall!==undefined) {
-        assert(a.closed && profil.mode==='bahnhof');
-        assert.equal(a.stadt,0);
-        assert.equal(a.ausfall,Math.floor(Math.max(0,tag.netto+a.ausfall)*.6));
+      // Seit 0.99.54: Kontrolle, Schließung und verfehlter Großandrang rechnen vom Tagesgewinn, und nur der höchste Satz zählt.
+      {
+        const SATZ={hof:0,dorf:20,markt:30,bio:40,gross:50,feinkost:50,bahnhof:60};
+        const lohn=a.andrangLohn??0, weg=a.inspectCut+(a.ausfall??0)+Math.max(0,-lohn);
+        const gewinn=tag.netto+weg-Math.max(0,lohn);
+        const hoch=Math.max(a.inspect<0?a.inspectRate??0:0,a.closed?a.ausfallProzent??0:0,lohn<0||(a.karte==='grossandrang'&&a.stars<3&&!a.closed)?50:0);
+        assert.equal(weg,Math.floor(Math.max(0,gewinn)*hoch/100));
+        assert.ok(weg<=Math.max(0,gewinn)*.6);
+        assert.ok(!(weg>0&&tag.netto<0),'kein Abzug führt in die Miesen');
+        if(a.closed&&SATZ[profil.mode]){
+          assert.ok([SATZ[profil.mode],SATZ[profil.mode]/2,50].includes(a.ausfallProzent));
+          if(profil.mode==='bahnhof')assert.equal(a.stadt,0);
+        } else assert.equal(a.ausfall,undefined);
       }
       if(!a.served){
         assert.equal(a.stars,0);
@@ -354,8 +339,9 @@ try {
           assert.equal(!!a.wachhilfe, a.wachart===profil.mode && a.stars>0 && !a.closed && !a.bankrupt);
           if(a.wachhilfe && !profil.bauplan) assert.equal(a.wachhilfe.minuten,5);
           if(a.inspect<0){
-            assert.equal(a.inspectRate, Math.min(30,10*a.inspectIssues));
-            assert.equal(a.inspectCut, Math.min(a.inspectCap,Math.floor(a.earned*a.inspectRate/100)));
+            const mild=['hof','dorf'].includes(profil.mode);
+            assert.equal(a.inspectRate, Math.min(mild?30:60,(mild?10:20)*a.inspectIssues));
+            assert.equal(a.inspectCap, undefined);
           } else assert.equal(a.inspectCut,0);
           const spaet = !['hof','dorf'].includes(profil.mode);
           const sortierer=['milch','drinks','kuehl'].filter(id=>profil.upgrades['s_'+id]).length;

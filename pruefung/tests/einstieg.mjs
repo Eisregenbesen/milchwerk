@@ -91,7 +91,9 @@ if (teil.includes('a')) {
   // Zuerst erklärt Jacki die Ausbauten („Tippen für weiter“ steht auch hier), so lange warten die Schilder.
   await p.waitForTimeout(700);
   await shot('1_abend');
-  for (let k = 0; k < 6 && (await texts('Shop', 5000)).length; k++) await tap(fmt === 'land' ? { x: 250, y: 250 } : { x: 360, y: 210 }, 500);
+  // Ihre Blase liegt je nach Höhe des Bildes woanders, deshalb trifft der Tipp das Wort selbst.
+  const weiter = () => p.evaluate(() => { for (const c of window.__game.scene.getScene('Shop').children.list) { const t = c.list?.find?.((o) => o.name === 'jacki-weiter'); if (t?.text) { const m = t.getWorldTransformMatrix(); return { x: m.tx + 20, y: m.ty }; } } return null; });
+  for (let k = 0; k < 6 && (await texts('Shop', 5000)).length; k++) await tap(await weiter() ?? (fmt === 'land' ? { x: 250, y: 250 } : { x: 360, y: 210 }), 500);
   // Wer weitertippt, solange „Erfolg geschafft“ noch steht (Kauf, Reiter: Der Laden baut sich neu auf), sieht die Belohnung trotzdem.
   const muster = await p.evaluate(() => window.__schmuck.tr('Musterladen'));
   const erfolg = await waitFor(() => p.evaluate((n) => { const c = window.__game.scene.getScene('Shop')?.children.getByName('meldung'); return !!c && c.alpha > 0.9 && c.list.some((o) => o.text === n); }, muster), 15000);

@@ -17,7 +17,8 @@ export function vorbereiten({city,maschinen,ton}) {
   Object.assign(sv.city,city,{name:'Lindenau',werkLevel:10});
   Object.assign(sv.city.kampf,{seen:true,stage:51,best:50,auto:false,fast:false,schutz:3});
   sv.story.prolog='gesehen';sv.story.handover=99;
-  sv.story.moments=['tag1','kauf','helfer','sortierer','sortierer-greift','ordnung','eil','joghurt','gross','ereignis','kh-uhr','kh-hanne','kh-regen','noergler','schnapper','stamm','pfand','kuehl','mittag','angebot','vor','kontrolle','doppel','wache','endspurt'];
+  sv.story.moments=['tag1','kauf','helfer','sortierer','sortierer-greift','ordnung','eil','joghurt','gross','ereignis','kh-uhr','kh-hanne','kh-regen','noergler','schnapper','stamm','pfand','kuehl','mittag','angebot','vor','kontrolle','doppel','wache','endspurt',
+    'hand','grossandrang','letztes-herz','kontrolle-streng']; // seit 0.99.54: Jedes Mal hält Jacki dafür einmal die Schicht an
   sv.lern.da=[...sv.story.moments];sv.erfolge=[...__schmuck.erfolgeIds];sv.look.peek=sv.look.told=99;
   sv.funde.waren=__funde.ALBUM_WAREN.map(w=>w.id);sv.funde.warenSeen=[...sv.funde.waren];
   sv.sammeln.blatt=__sammeln.BLAETTER.map(b=>b.id);

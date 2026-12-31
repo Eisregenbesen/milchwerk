@@ -50,6 +50,11 @@ const finish = async (served = 6, missed = 0) => {
   await p.waitForTimeout(1700);
 };
 // Die Stadtkarte ist mit der Software-Grafik im Test langsamer als auf einem Gerät: auf den Zustand warten statt auf die Uhr.
+/** Seit 0.99.54 wird ein neuer Markt erst groß gefeiert. „Laden ansehen“ führt danach auf sein Blatt. */
+const ansehen = async () => {
+  await p.waitForFunction(() => { const s = window.__game.scene.getScene('Map'); const w = (o) => o.type === 'Container' && (o.list.some((c) => c.type === 'Text' && /Laden ansehen|See the shop|Ver la tienda|Смотреть магазин/.test(c.text)) || o.list.some(w)); return s.children.list.some(w); }, null, { timeout: 15000 }).catch(() => console.log('FEIER NOT FOUND'));
+  await p.waitForTimeout(400); await click('Laden ansehen|See the shop|Ver la tienda|Смотреть магазин', 'Map'); await p.waitForTimeout(600);
+};
 const onMap = async () => { await p.waitForFunction(() => { const g = window.__game; return g.scene.isActive('Map') && g.scene.getScene('Map').sys.settings.status === 5; }, null, { timeout: 20000 }).catch(() => console.log('KARTE NOT FOUND')); await p.waitForTimeout(500); };
 const inShop = async () => { await p.waitForFunction(() => window.__game.scene.isActive('Shop'), null, { timeout: 20000 }).catch(() => console.log('LADEN NOT FOUND')); await p.waitForTimeout(600); };
 const tapHit = async (kind, id) => {
@@ -88,7 +93,7 @@ await seed(v3({ mode: 'gross', stars: 30, seen: 15, day: 16, stadt: 140000, mile
 await click(T.map, 'Menu'); await onMap();
 check(await p.evaluate(`${M}.src.market('feinkost').state`) === 'bereit', 'mit Großmarkt-Sternen und Viertel-Ziel bereit');
 await tapHit('stop', 'feinkost'); await shot('karte_fein');
-await click(T.open, 'Map'); await p.waitForTimeout(300); await onMap();
+await click(T.open, 'Map'); await p.waitForTimeout(300); await onMap(); await ansehen();
 let s = await sv();
 check(!!s.shops.feinkost && s.stadt === 10000, 'eröffnet für 130000', `stadt ${s.stadt}`);
 await click(T.enter, 'Map'); await inShop(); await shot('besuch');
@@ -110,7 +115,7 @@ for (let k = 0; k < 4; k++) { await g(`s.tick();`); await p.waitForTimeout(150);
 const after4 = await g(`return s.shelves.map(x => x.product.id + ':' + x.items.map(i => i.ripe).join(','));`);
 console.log('nach vier Stunden:', after4.join(' '));
 check(await g(`return s.shelves.every(x => x.items.every(i => x.product.ripens ? i.ripe === 4 : !i.ripe));`), 'nur Käse reift, vier Stunden', after4.join(' '));
-check(await g(`const it = s.shelves.find(x => x.product.ripens).items[0]; return it.ripeTag && it.ripeTag.text === '+20%';`), 'Käse zeigt +20%');
+check(await g(`const it = s.shelves.find(x => x.product.ripens).items[0]; return it.ripeTag && it.ripeTag.text === '+20';`), 'Käse zeigt +20');
 await shot('gereift');
 // Gleiche Bestellung einmal mit frischem, einmal mit gereiftem Käse: Der Unterschied ist der Aufschlag.
 const cid = await g(`return s.shelves.find(x => x.product.ripens).product.id;`);

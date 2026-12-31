@@ -92,7 +92,7 @@ for (const M of order) {
   })()`);
   check(!!tf, `${M}: die Tagesansage hängt als Tafel im Fenster`, JSON.stringify(tf));
   if (tf) {
-    check(/^kreide_\d+@/.test(tf.key), `${M}: die Tafel ist ein gebackenes Bild`, tf.key);
+    check(/^kreide_\d+_\d+@/.test(tf.key), `${M}: die Tafel ist ein gebackenes Bild`, tf.key);
     check(/^Pangolin/.test(tf.font), `${M}: die Ansage steht in Handschrift`, `${tf.font}: ${tf.text}`);
     check(tf.t[0] >= tf.a[0] - 1 && tf.t[2] <= tf.a[2] + 1 && tf.t[1] >= tf.a[1] - 1 && tf.t[3] <= tf.a[3] + 1, `${M}: die Schrift liegt auf der Tafel`, `Tafel ${tf.a} Schrift ${tf.t}`);
     check(tf.shown && tf.a[0] >= 0 && tf.a[2] <= tex.cw, `${M}: die Tafel passt aufs Bild`, `${tf.a}`);

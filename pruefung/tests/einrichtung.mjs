@@ -89,12 +89,15 @@ const ALL = ['hof', 'dorf', 'markt', 'bio', 'gross', 'feinkost', 'bahnhof'];
   check(seen.includes('jackistatue') && seen.some((id) => NEU.includes(id) && id !== 'jackistatue'), 'ganz hinten in der Leiste: neue Deko mit der Jacki-Statue', seen);
   const names = await allTexts('Map');
   const want = await p.evaluate((ids) => ids.map((id) => window.__game.scene.getScene('Map').houseName(id)), seen.filter((id) => NEU.includes(id)));
-  check(want.every((n) => names.includes(n) || names.some((t) => t.startsWith(n.slice(0, 6)))), 'Kärtchen mit den Namen der neuen Deko', want);
+  // Hochkant zeigen die Kärtchen seit 0.99.54 nur das Bild, der Name steht über der Leiste, sobald man eins nimmt.
+  if (!P) check(want.every((n) => names.includes(n) || names.some((t) => t.startsWith(n.slice(0, 6)))), 'Kärtchen mit den Namen der neuen Deko', want);
   check(!(await outside('Map')).length, 'Leiste: Text passt ins Bild', await outside('Map'));
   await shot('1_leiste');
   const statue = (await p.evaluate(`${M}.shopAt.find((x) => x.id === 'jackistatue')`));
   await tap(statue, 400);
   check(JSON.stringify(await p.evaluate(`${M}.probeBuild().pick`)) === JSON.stringify({ kind: 'buy', id: 'jackistatue' }), 'Tipp wählt die Jacki-Statue');
+  const hinweis = await allTexts('Map'), sie = await p.evaluate(() => window.__game.scene.getScene('Map').houseName('jackistatue'));
+  check(hinweis.some((t) => t.includes(sie)), 'Der Name der Statue steht da', [sie, hinweis]);
   const free = await p.evaluate(`${M}.probeBuild().free`);
   check(!!free, 'es gibt ein freies Feld', free);
   const before = await sv();

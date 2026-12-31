@@ -70,7 +70,7 @@ check('Verzug: Kundschaft vor der Lieferung', firstOrder > 0 && firstOrder < 6, 
 check('Verzug: Wagen kommt trotz Disponent erst spät', firstDelivery >= 14.5 && firstDelivery < 17, `erste Lieferung ${firstDelivery.toFixed(1)} s, Ware fehlte vorher: ${lackSeen}`);
 await shot('verzug1');
 
-// ---------- 2) Kontrolle vom Amt: 10 % je Mangel, bis zu 30 % und im Hofladen höchstens 1.000 Taler ----------
+// ---------- 2) Kontrolle vom Amt: im Hofladen 10 % vom Tagesgewinn je Mangel, bis zu 30 % (seit 0.99.54 ohne Talergrenze) ----------
 await p.evaluate(`(() => { const s = ${S}; s.setSpeed(1); s.inspectAt = 90 - s.timeLeft + 10.5; const it = s.shelves.flatMap(sh => sh.items)[0] || s.items[0]; s.makeSour(it); })()`);
 await p.waitForTimeout(1200);
 await shot('kontrolle0');
@@ -83,7 +83,7 @@ check('Kontrolle: durchgefallen', k1.inspect === -1, JSON.stringify(k1));
 await p.evaluate(`(() => { const s = ${S}; s.earn(1000); })()`);
 await p.waitForTimeout(3600);
 await shot('kontrolle2');
-const before = await p.evaluate(`(() => { const s = ${S}; return { taler: window.__save().taler, earned: s.stats.earned, stadt: window.__save().stadt }; })()`);
+const before = await p.evaluate(`(() => { const s = ${S}; return { taler: window.__save().taler, earned: s.stats.earned, stadt: window.__save().stadt, morgen: s.dayStart.taler }; })()`);
 // Bedient bis hierher noch niemand, gäbe es keinen Stern und damit keinen Bonus, der bleiben könnte. Der Tag zählt darum vier Gäste.
 await p.evaluate(`(() => { const s = ${S}; s.stats.served = Math.max(4, s.stats.served); s.timeLeft = 0.05; })()`);
 await p.waitForFunction(() => window.__game.scene.isActive('Shop'), null, { timeout: 15000 });
@@ -91,8 +91,9 @@ await p.waitForTimeout(1500);
 await shot('bon');
 const st = await p.evaluate(() => JSON.parse(JSON.stringify(window.__game.scene.getScene('Shop').stats)));
 const after = await p.evaluate(() => ({ taler: window.__save().taler, stadt: window.__save().stadt }));
-check('Kontrolle: richtige Stufe und Grenze im Hofladen', st.inspectIssues > 0 && st.inspectRate === Math.min(3, st.inspectIssues) * 10 && st.inspectCap === 1000);
-check('Kontrolle: Abzug entspricht dem Urteil', st.inspectCut === Math.min(1000, Math.floor(st.earned * st.inspectRate / 100)), `verdient ${st.earned}, Abzug ${st.inspectCut}`);
+check('Kontrolle: richtige Stufe im Hofladen, keine Talergrenze', st.inspectIssues > 0 && st.inspectRate === Math.min(3, st.inspectIssues) * 10 && st.inspectCap === undefined);
+const gewinn = after.taler + st.inspectCut - before.morgen;
+check('Kontrolle: Abzug entspricht dem Urteil, gerechnet vom Tagesgewinn', st.inspectCut > 0 && st.inspectCut === Math.floor(Math.max(0, gewinn) * st.inspectRate / 100), `Gewinn ${gewinn}, Abzug ${st.inspectCut}`);
 check('Kontrolle: Kasse stimmt', after.taler === before.taler + (st.earned - before.earned) + st.bonus - st.penalty - st.untidy - st.rent - st.inspectCut, `${before.taler} → ${after.taler}`);
 check('Kontrolle: Sterne-Bonus bleibt', st.stars > 0 && st.bonus > 0, `${st.stars} Sterne, Bonus ${st.bonus}`);
 // Der Anteil der Stadtkasse ist seit 0.63 10 % (vorher 15 %).

@@ -151,10 +151,10 @@ await mapReady();
 await p.waitForFunction(`${M}.time.now > 2500`, null, { timeout: 40000 }).catch(() => 0);
 check((await cardId()) === null && (await p.evaluate(() => window.__save().hubSeen)) === true, 'beim nächsten Start kommt der Hinweis nicht wieder');
 
-// Runde Knöpfe (seit 0.99.3): rechts der eigene Markt und die Übersicht, gleich groß. Nur mit der Maus stehen darüber „+“ und „−“, am Handy
+// Runde Knöpfe: rechts die Übersicht (seit 0.99.54 allein). Nur mit der Maus stehen darüber „+“ und „−“, am Handy
 // zoomt man mit zwei Fingern (das prüft zoom.mjs).
 const rund = await p.evaluate(`${M}.children.list.filter(o => o.type === 'Container' && o.input && o.visible && o.width === o.height && o.depth === 101 && o.x > ${M}.scale.width / 2).map(o => ({ y: Math.round(o.y), d: o.width, t: o.list.find(c => c.type === 'Text')?.text ?? '' })).sort((a, b) => b.y - a.y)`);
-check(rund.length === 4 && rund[0].d === rund[1].d && rund[2].d < rund[1].d && rund.map(o => o.t).join('') === '+−', 'rechts stehen zwei große runde Knöpfe, mit der Maus darüber „+“ und „−“', JSON.stringify(rund));
+check(rund.length === 3 && rund[1].d < rund[0].d && rund[1].d === rund[2].d && rund.map(o => o.t).join('') === '+−', 'rechts steht die Übersicht, mit der Maus darüber „+“ und „−“', JSON.stringify(rund));
 
 // 3. Das Menü der Karte: alles aus dem Titelbild.
 const at = await p.evaluate(`${M}.menuAt`);
@@ -293,6 +293,19 @@ const enge = breit.some((k, i) => breit.some((q, j) => j > i && q.y === k.y && M
 check(two.filter(x => x.kind === 'tor').length === 2 && breit.length === 9 && !enge && breit.every(k => k.t >= 0.55), 'zwei Eingänge passen mit allen Kacheln auf das Blatt', JSON.stringify(breit));
 await shot('10b_zwei_eingaenge');
 await p.evaluate(`(() => { delete window.__town.doors.baeckerei; ${M}.closeCard(false); })()`);
+// Die Werkschicht (seit 0.99.54): Der Schalter ist an. Ohne Milchwerk gibt es die Kachel nicht, mit fertigem Werk kommt sie dazu.
+const felder = `${M}.card.parts[1].list.filter(o => o.type === 'Container' && o.input && o.height > 100).map(o => ({ x: o.x, y: Math.round(o.y), w: o.width, t: o.list.find(c => c.type === 'Text').scaleX }))`;
+await tap(at); await p.waitForTimeout(500);
+const ohneWerk = { btns: await p.evaluate(`${M}.hubBtns`), felder: await p.evaluate(felder) };
+check(await p.evaluate(() => window.__werk.WERK_AN === true) && !ohneWerk.btns.some(x => x.id === 'werk'), 'ohne Milchwerk gibt es keine Kachel „Werkschicht“', ohneWerk.btns.map(x => x.id).join(','));
+await p.evaluate(`(() => { const s = window.__save(); s.city.built.milchwerk = 1; s.werk.gesehen = false; ${M}.closeCard(false); })()`);
+await tap(at); await p.waitForTimeout(500);
+const mitWerk = { btns: await p.evaluate(`${M}.hubBtns`), felder: await p.evaluate(felder) };
+const engeWerk = mitWerk.felder.some((k, i) => mitWerk.felder.some((q, j) => j > i && q.y === k.y && Math.abs(q.x - k.x) < (q.w + k.w) / 2));
+check(mitWerk.btns.some(x => x.kind === 'menu' && x.id === 'werk') && mitWerk.felder.length === ohneWerk.felder.length + 1 && !engeWerk && mitWerk.felder.every(k => k.t >= 0.55),
+  'mit fertigem Milchwerk steht eine Kachel mehr da, die Werkschicht, und keine liegt über einer anderen', JSON.stringify(mitWerk.felder));
+await shot('10c_werkschicht');
+await p.evaluate(`(() => { const s = window.__save(); delete s.city.built.milchwerk; s.werk.gesehen = false; ${M}.closeCard(false); })()`);
 await p.evaluate(`(() => { delete window.__town.doors.schreinerei; ${M}.buildTags(); ${M}.apply(); })()`);
 check((await p.evaluate(`${M}.tags.some(t => t.kind === 'tor')`)) === false, 'ohne Eingang gibt es kein Schild');
 // Im Bau-Modus beendet "Menü" erst das Bauen.

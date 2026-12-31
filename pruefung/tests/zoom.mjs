@@ -100,7 +100,7 @@ check(minZ >= 0.46 - 0.002 && minZ >= s.zMin * 0.85 - 0.002 && pinchLod === 'mit
 await shot('2klein');
 
 // 5. Der Knopf mit der Karte öffnet die Übersicht
-const kb = await roundBtn(1);
+const kb = await roundBtn(0);
 check(!!kb, 'Knopf mit der Karte unten rechts');
 await tap(kb); await p.waitForTimeout(900);
 check((await cardId()) === 'uebersicht', 'Der Knopf öffnet die Übersicht', String(await cardId()));
@@ -132,8 +132,8 @@ s = await probe();
 const wm = await p.evaluate(`${M}.t.werk.at`);
 check(Math.abs(s.view.x - wm.x) < 300 && Math.abs(s.view.y - wm.y) < 400, 'Hinfliegen zum Milchwerk', JSON.stringify([s.view, wm]));
 
-// 7b. Runde Knöpfe (seit 0.99.3): Mit den Fingern stehen rechts nur zwei. Mit der Maus kommen „+“ und „−“ dazu, das prüft menue.mjs.
-check(!!(await roundBtn(1)) && !(await roundBtn(2)), 'Am Handy stehen rechts nur zwei runde Knöpfe: eigener Markt und Übersicht');
+// 7b. Runde Knöpfe: Mit den Fingern steht rechts nur die Übersicht (seit 0.99.54). Mit der Maus kommen „+“ und „−“ dazu, das prüft menue.mjs.
+check(!!(await roundBtn(0)) && !(await roundBtn(1)), 'Am Handy steht rechts nur ein runder Knopf: die Übersicht');
 
 // 8. Die Übersicht in vier Sprachen: Kein Text ragt über das Blatt
 for (const L of ['de', 'en', 'es', 'ru']) {

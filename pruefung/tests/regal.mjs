@@ -4,14 +4,25 @@
 // 2. Später: Reiter mit goldenem Punkt. Ein Tipp wählt aus, ohne die Szene neu zu bauen, unten steht alles zur Sache. Kaufen geht nur mit dem Knopf,
 //    die Sache bleibt gewählt. Ein gekaufter Sortierer zeigt gleich seine Teile. Gesperrte Helfer sagen, ab wann es sie gibt. Filialleitung am Ende des Balkens.
 // 3. Alle sieben Märkte, dazu Pleite und Meisterprüfung: Kein Text stößt an einen anderen oder ragt aus dem Bild. 4. Dasselbe im alten Look.
-//   node tests/regal.mjs <port|land|lang> <de|en|es|ru>     Bilder nach /tmp/t (Rg<p|l|n>_<sprache>_*.png). Endet mit „ALLES OK“.
+// Mit „eigene“ als drittem Wert statt alledem: Grundausbauten kommen mit (seit 0.99.54), und mit eingeschaltetem Schalter stehen die eigenen
+// Ausbauten jedes Markts allein auf dem oberen Brett: lesbar groß, gesperrte mit Grund, kaufen geht. Ohne Bildpaket hat jeder ein vorhandenes Bild.
+// Bei allen fünf Grundausbauten steht „Kommt mit aus …“ dabei, auch knapp über der Miete und mit großer Schrift.
+// Mit „hoch“ dahinter ist jede Zeile zwei Punkte höher: So verschieden messen Browser und Handys dieselbe Schrift.
+//   node tests/regal.mjs <port|land|lang> <de|en|es|ru> [eigene [hoch]]     Bilder nach /tmp/t (Rg<p|l|n>_<sprache>_*.png). Endet mit „ALLES OK“.
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
 import { laden } from './_laden.mjs';
-const [fmt = 'port', L = 'de'] = process.argv.slice(2);
+const [fmt = 'port', L = 'de', TEIL = '', ZEILE = ''] = process.argv.slice(2);
 const VP = { port: { width: 720, height: 1280 }, land: { width: 1280, height: 720 }, lang: { width: 720, height: 1560 } }[fmt];
-const tag = `Rg${{ port: 'p', land: 'l', lang: 'n' }[fmt]}_${L}`;
+const tag = `Rg${{ port: 'p', land: 'l', lang: 'n' }[fmt]}${ZEILE && 'h'}_${L}`;
 const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
 const p = await (await b.newContext({ viewport: VP })).newPage();
+if (ZEILE === 'hoch') await p.addInitScript(() => {
+  const P = CanvasRenderingContext2D.prototype, messen = P.measureText;
+  P.measureText = function (t) {
+    const m = messen.call(this, t), auf = m.actualBoundingBoxAscent + 1, ab = m.actualBoundingBoxDescent + 1;
+    return Object.defineProperties(m, { actualBoundingBoxAscent: { value: auf }, actualBoundingBoxDescent: { value: ab } });
+  };
+});
 const errs = [];
 const fails = [];
 const check = (ok, what, info = '') => { console.log(ok ? 'ok    ' : 'FEHLER', what, typeof info === 'string' ? info : JSON.stringify(info)); if (!ok) fails.push(what); };
@@ -61,7 +72,119 @@ let T = {};
 /** Zählt, wie oft die Szene neu aufgebaut wird. */
 const zaehle = () => p.evaluate(() => { const s = window.__game.scene.getScene('Shop'); s.__bau = 0; if (!s.__horcht) { s.__horcht = true; s.sys.events.on('create', () => { s.__bau++; }); } });
 
-for (const look of ['', '?look=alt']) {
+// ---------- Mitgebracht und eigene Ausbauten, eigener Lauf ----------
+async function eigene() {
+  let v, vor, nach;
+  const mindest = fmt === 'land' ? 16 : 20.4;
+  /** Schilder auf dem Regal mit ihrer wirklichen Schriftgröße, dazu Name und Beschreibung im Feld. */
+  const schrift = () => p.evaluate(() => { const t = window.__game.scene.getScene('Shop').tafel; const px = (o) => ({ t: o.text, px: parseFloat(o.style.fontSize) * o.scaleX }); return [...t.regal.list.filter((o) => o.type === 'Text').map(px), ...t.feld.filter((o) => o.type === 'Text' && o.name !== 'miete:reserve').map(px)]; });
+  /** Jede Sache einmal wählen, mit `knapp` genau so viel Geld, dass danach die Miete fehlt: Steht die Herkunft da, bleibt alles im Feld und links vom Knopf? */
+  const herkunft = (knapp) => p.evaluate((knapp) => {
+    const s = window.__game.scene.getScene('Shop'), t = s.tafel, sv = window.__save(), [geld, wahl] = [sv.taler, s.wahl], aus = [];
+    const feld = { oben: t.unten, unten: 2 * t.kaufAt.y - t.unten };
+    for (const a of t.angebote.laden) {
+      if (knapp) sv.taler = a.preis + 1;
+      s.wahl = '';
+      t.waehlen(a.key);
+      const texte = t.feld.filter((o) => o.type === 'Text'), knopf = t.feld.find((o) => o.type === 'Container').getBounds();
+      aus.push({ key: a.key, her: texte.find((o) => o.name === 'herkunft')?.text ?? '', miete: texte.some((o) => o.name === 'miete:reserve'),
+        px: Math.min(...texte.filter((o) => o.name !== 'miete:reserve').map((o) => +(parseFloat(o.style.fontSize) * o.scaleX).toFixed(1))),
+        raus: texte.filter((o) => { const r = o.getBounds(); return r.top < feld.oben + 2 || r.bottom > feld.unten - 2 || r.right > knopf.left; }).map((o) => o.text) });
+    }
+    sv.taler = geld; s.wahl = ''; t.waehlen(wahl);
+    return aus;
+  }, knapp);
+  /** Der Laden malt seinen Hintergrund nur in Ausschnitten neu. Rund um das Feld muss er danach aussehen wie frisch gemalt, auch wenn es vorher höher war. */
+  const reste = async () => {
+    const lies = (merken) => p.evaluate((merken) => {
+      const s = window.__game.scene.getScene('Shop'), c = s.textures.get('bg_shop').getSourceImage(), k = c.width / s.scale.width, u = s.tafel.u;
+      const k2 = document.createElement('canvas'); k2.width = Math.round(u.w); k2.height = 260;
+      k2.getContext('2d').drawImage(c, u.x * k, (u.y + u.h - 260) * k, u.w * k, 260 * k, 0, 0, k2.width, 260);
+      const d = k2.getContext('2d').getImageData(0, 0, k2.width, 260).data;
+      if (merken) { window.__vorher = d; s.events.once('shutdown', () => s.textures.remove('bg_shop')); s.scene.restart(s.stats); return 0; }
+      let n = 0;
+      for (let i = 0; i < d.length; i++) if (Math.abs(d[i] - window.__vorher[i]) > 12) n++;
+      return n;
+    }, merken);
+    await lies(true);
+    await p.waitForTimeout(900);
+    return lies(false);
+  };
+  const EIGENE = await p.evaluate(() => window.__costs.EIGENES.map(({ id, markt, max }) => ({ id, markt, max })));
+  for (const mode of REIHE) {
+    const m = REIHE.indexOf(mode);
+    const davor = Object.fromEntries(REIHE.slice(0, m).map((id) => [id, shop({ stars: 90, upgrades: { glocke: 4, kombo: 2, regal: 1, kuehl: 3, laster: 2 } })]));
+    // Betreten wie auf der Karte: Dabei kommen die Grundausbauten mit.
+    await laden(p, KEY, stand({ mode, taler: 5e5, stars: 30, shops: davor, miles: ['hof-sterne', ...REIHE.slice(0, m).map((id) => `${id}-sterne`)], upgrades: mode === 'hof' ? { m_butter: 1 } : {} }), { url: URL0, ms: 1300 });
+    const hier = EIGENE.filter((e) => e.markt === mode);
+    for (const an of mode === 'dorf' ? [false, true] : [true]) {
+      await p.evaluate(([mode, an]) => { const w = window; w.__costs.schalteEigenes(an); w.__town.source.enter(mode); const s = w.__game.scene.getScene('Shop'); if (w.__game.scene.isActive('Shop')) s.scene.restart(s.stats); else w.__town.play(w.__game.scene.getScenes(true).find((x) => x.scene.key !== 'Cursor'), mode); }, [mode, an]);
+      await p.waitForFunction((n) => window.__game.scene.isActive('Shop') && Object.keys(window.__game.scene.getScene('Shop').spots).filter((k) => k.startsWith('u:')).length === n, 5 + (an ? hier.length : 0), { timeout: 30000 }).catch(() => {});
+      await p.waitForTimeout(900);
+      v = await passt(`${mode}, ${an ? 'mit' : 'ohne'} eigene Ausbauten`);
+      check(Object.keys(v.spots).filter((k) => k.startsWith('u:')).length === 5 + (an ? hier.length : 0), `${mode}: ${an ? `fünf Grundausbauten und ${hier.length} eigene` : 'Schalter aus, nur die fünf Grundausbauten'}`, Object.keys(v.spots));
+    }
+    const ups = (await sv()).upgrades;
+    check(mode === 'hof' ? !ups.glocke : ups.glocke === 2 && ups.kombo === 2 && ups.regal === 1 && ups.kuehl === 2 && !ups.laster, `${mode}: ${mode === 'hof' ? 'nichts mitgebracht' : 'Glocke 2, Finger 2, Fächer 1 und Matte 2 sind mitgekommen, der Wagen nicht'}`, ups);
+    const ys = [...hier.map((e) => v.spots[`u:${e.id}`]?.y), ...['regal', 'glocke', 'kombo', 'kuehl', 'laster'].map((k) => v.spots[`u:${k}`]?.y)];
+    check(Math.max(...ys.slice(0, hier.length)) < Math.min(...ys.slice(hier.length)), `${mode}: Die eigenen stehen allein oben`, ys.map(Math.round));
+    if (mode !== 'hof') {
+      await tap(v.spots['u:glocke']);
+      await passt(`${mode}: mitgebrachte Glocke`);
+    }
+    const her = m ? await tr({ dorf: 'Hofladen', markt: 'Dorfladen', bio: 'Supermarkt', gross: 'Biomarkt', feinkost: 'Großmarkt', bahnhof: 'Feinkost-Kaufhaus' }[mode]) : '';
+    for (const gross of [false, true]) {
+      if (gross) {
+        await p.evaluate(() => { const s = window.__game.scene.getScene('Shop'); window.__save().bigText = true; s.scene.restart(s.stats); });
+        await p.waitForTimeout(900);
+        v = await passt(`${mode}, große Schrift`);
+      }
+      for (const knapp of [false, true]) {
+        const f = await herkunft(knapp), wo = `${mode}${gross ? ', große Schrift' : ''}${knapp ? ', danach fehlt die Miete' : ''}`;
+        const fehlt = f.filter((x) => x.key.startsWith('u:e_') ? !x.her : her && x.key !== 'u:laster' ? !x.her.includes(her) : x.her);
+        check(f.length === 5 + hier.length && !fehlt.length, `${wo}: Bei jedem Ausbau steht, woher er kommt, beim Lieferwagen nichts`, fehlt);
+        check(!f.some((x) => x.raus.length || x.px < mindest - 0.05), `${wo}: alles im Feld und groß genug`, f.filter((x) => x.raus.length || x.px < mindest - 0.05));
+        if (knapp && m > 1) check(f.some((x) => x.miete), `${wo}: Der Hinweis auf die Miete steht da`);
+      }
+      if (gross) {
+        await tap(v.spots['u:kuehl']);
+        await shot(`9_gross_${mode}`);
+        await p.evaluate(() => { const s = window.__game.scene.getScene('Shop'); window.__save().bigText = false; s.scene.restart(s.stats); });
+        await p.waitForTimeout(900);
+        v = await bild();
+      }
+    }
+    await tap(v.spots['tab:helfer'], 900);
+    let rest = await reste();
+    check(!rest, `${mode}: Unter „Helfer“ bleibt vom höheren Feld nichts stehen`, rest);
+    await tap((await bild()).spots['tab:laden'], 900);
+    v = await bild();
+    rest = await reste();
+    check(!rest, `${mode}: Zurück unter „Ausbauen“ ist der Hintergrund ganz`, rest);
+    v = await bild();
+    let klein = (await schrift()).filter((t) => t.px < mindest - 0.05);
+    for (const e of hier) {
+      await tap(v.spots[`u:${e.id}`], 250);
+      const w2 = await passt(`${mode}: ${e.id}`);
+      klein.push(...(await schrift()).filter((t) => t.px < mindest - 0.05));
+      check(w2.wahl === `u:${e.id}` && kauf(w2).length === 1 && kauf(w2)[0].an, `${e.id}: ausgewählt, ein Kaufknopf`, kauf(w2));
+    }
+    check(!klein.length, `${mode}: Namen und Beschreibungen mindestens ${mindest} groß`, klein);
+    await tap(v.spots[`u:${hier[0].id}`], 250);
+    await shot(`9_eigene_${mode}`);
+    vor = await sv();
+    await tap((await bild()).spots.kauf, 900);
+    nach = await sv();
+    // Nach dem Kauf steht kurz ein Band wie „Ausbau geschafft“ auf der Fortschrittszeile, das zählt nicht.
+    v = await bild();
+    const stoss = v.stoss.filter((s) => !s.some((x) => /^(Ausbau geschafft|Upgrade complete|Mejora lista|Улучшение готово|Voll ausgebaut|Fully upgraded|Mejora máxima|Максимальный уровень)/.test(x)));
+    check(!stoss.length && !v.raus.length, `${mode}: ${hier[0].id} gekauft: alles lesbar, nichts stößt an`, { stoss, raus: v.raus });
+    check(nach.upgrades[hier[0].id] === 1 && nach.taler < vor.taler && v.wahl === `u:${hier[0].id}`, `${mode}: ${hier[0].id} lässt sich kaufen und bleibt gewählt`, { taler: [vor.taler, nach.taler], wahl: v.wahl });
+  }
+}
+
+if (TEIL === 'eigene') await eigene();
+else for (const look of ['', '?look=alt']) {
   const wo = look ? 'alter Look, ' : '';
   // ---------- 1. Ganz am Anfang ----------
   // Der erste Tag ist noch nicht geschafft (zum Beispiel „Laden geschlossen“): Es gibt nur die Ausbauten.
@@ -147,7 +270,10 @@ for (const look of ['', '?look=alt']) {
   check(['ev:gewohnt', 'ev:hof_stube', 'ev:hof_wiese'].every((k) => v.spots[k]), `${wo}Drei Bilder zum Einrichten`, Object.keys(v.spots));
   check(v.wahl === 'ev:hof_stube', `${wo}Die neue Einrichtung ist vorgewählt`, v.wahl);
   await shot(`5_einrichten${look ? '_alt' : ''}`);
-  if (look) break;
+  if (look) {
+    check((await p.evaluate(() => window.__costs.EIGENES.filter((e) => !window.__game.textures.exists(e.icon)).map((e) => e.id))).length === 0, 'Ohne Bildpaket hat jeder eigene Ausbau ein vorhandenes Bild');
+    break;
+  }
 
   // ---------- 5. Alle Märkte, Pleite, Meisterprüfung ----------
   for (const mode of REIHE.slice(1)) {

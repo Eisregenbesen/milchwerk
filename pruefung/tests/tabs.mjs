@@ -1,9 +1,21 @@
-// Mit frischem Browserprofil. Den Build lokal ausliefern und URL=http://127.0.0.1:5175/ node tests/tabs.mjs
+// Mit frischem Browserprofil. node tests/tabs.mjs, für einen laufenden Server URL=http://127.0.0.1:5175/ node tests/tabs.mjs
+// Zeigt URL auf eine Datei (oder fehlt sie), liefert der Test das fertige Spiel selbst über http aus, wie die Webseite. Unter file:// wechselt
+// Chrome beim Neuladen den Prozess (siehe repariert_c.mjs). Auf GitHub sah der zweite Tab danach 0 statt 2 Sterne, vermutlich deshalb.
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { chromium } from 'playwright-core';
 
-const url = process.env.URL || 'http://127.0.0.1:5175/';
+let url = process.env.URL || new URL('../dist-single/index.html', import.meta.url).href, server = null;
+if (url.startsWith('file:')) {
+  const seite = readFileSync(new URL(url));
+  server = createServer((frage, antwort) => {
+    const da = new URL(frage.url, 'http://x').pathname === '/';
+    antwort.writeHead(da ? 200 : 404, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }).end(da ? seite : '');
+  });
+  await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+  url = `http://127.0.0.1:${server.address().port}/`;
+}
 const browser = await chromium.launch({
   executablePath: process.env.CHROME || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : '/usr/bin/google-chrome'),
   args: [process.env.CANVAS ? '--disable-webgl' : '--enable-unsafe-swiftshader'],
@@ -45,7 +57,7 @@ try {
   await a.close();
   await b.getByRole('button', { name: 'Spielstand neu laden' }).click();
   await bereit(b);
-  assert.equal(await b.evaluate(() => window.__save().stars), 2);
+  assert.equal(await b.evaluate(() => window.__save().stars), 2, 'Im Speicher des zweiten Tabs: ' + JSON.stringify(await daten(b)).slice(0, 200));
   await speichern(b, 3);
   assert.equal((await daten(b)).stars, 3);
   console.log('ok    Nach Schließen und Neuladen spielt der zweite Tab am aktuellen Stand weiter');
@@ -72,4 +84,4 @@ try {
   assert.equal(await b.evaluate(() => window.__save().stars), 5);
   assert.deepEqual(errors, []);
   console.log('ALLES OK');
-} finally { await browser.close(); }
+} finally { await browser.close(); server?.closeAllConnections(); server?.close(); }

@@ -73,7 +73,18 @@ try {
       && s.tPower.getBounds().right < Math.min(s.tGuards.getBounds().left, s.tBuff.getBounds().left)
       && s.children.getByName('ausruestung').getBounds().bottom <= s.scale.height;
   }));
+  // Seit 0.99.54 entstehen manche Texte vor der Tafel, damit sie so hoch wird wie nötig. Auch sie stehen auf dem Blatt, nicht dahinter.
+  const aufDemBlatt = async (was, mindest) => {
+    const [n, dahinter] = await page.evaluate(() => {
+      const s = window.__battle, wo = o => s.children.getIndex(o), blatt = wo(s.sheetObjs[2]);
+      const texte = s.sheetObjs.filter(o => o.type === 'Text');
+      return [texte.length, texte.filter(o => wo(o) < blatt).map(o => o.text)];
+    });
+    assert.ok(n >= mindest, `${was}: ${n} Texte`);
+    assert.deepEqual(dahinter, [], `${was}: Text hinter dem Blatt`);
+  };
   await tap('kraft');
+  await aufDemBlatt('kraft', 14);
   await foto('kraft');
   await tap('sheetClose');
   await tap('daily');
@@ -81,6 +92,7 @@ try {
   await foto('tagesboss');
   await tap('sheetClose');
   await tap('ausruestung');
+  await aufDemBlatt('ausruestung', 10);
   await foto('waechter');
   await tap('name');
   await page.locator('input:visible').fill('Ella');

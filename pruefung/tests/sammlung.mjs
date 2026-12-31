@@ -124,6 +124,19 @@ if (n0 === 0) {
   await closeBook();
 }
 
+// ---------- Auszeichnungen: Jedes Ehrenband hat seinen Namen, auch quer ----------
+if (REAL.includes('auszeichnungen')) {
+  await openBook({ tab: 2, seite: 'auszeichnungen' });
+  // Ein langer Name darf in zwei Zeilen stehen („Handwerks-“ und „meister“), aber nicht abgeschnitten sein.
+  const glatt = (x) => x.replace(/-\n/g, '').replace(/\s+/g, ' ');
+  tx = (await bookTexts(SC)).map(glatt);
+  const baender = await p.evaluate(() => ['Perfekte Frische', 'Handwerksmeister', 'Bahnhofsexperte', 'Alte Zeiten', 'Stadt der kurzen Wege'].map((x) => window.__meister.mt(x)));
+  check(baender.every((x) => tx.includes(x)), 'Auszeichnungen: alle fünf Ehrenbänder mit Namen', [baender, tx]);
+  check((await outsideBook(SC)).length === 0, 'kein Text ragt heraus (Auszeichnungen)', await outsideBook(SC));
+  await shot('auszeichnungen');
+  await closeBook();
+}
+
 // ---------- 2. Vier Seiten melden sich an ----------
 const names = ['Gelernt', 'Geschichte', 'Sammlung', 'Zurück'];
 await p.evaluate((names) => {
@@ -159,8 +172,8 @@ h = await hits();
 const sel = h.filter((x) => x.id.startsWith('seite:'));
 check(sel.length === 5 + n0 && sel[0].id === 'seite:kundschaft' && sel[1 + n0].id === 'seite:probe', 'Seitenwahl: Kundschaft und vier Seiten', sel.map((x) => x.id));
 const rowsY = [...new Set(sel.map((x) => Math.round(x.y)))];
-// Hochkant drei Knöpfe je Reihe, quer sechs (mit den echten Seiten im Spiel also mehr Reihen)
-const wantRows = Math.ceil(sel.length / (fmt === 'port' ? 3 : 6));
+// Hochkant höchstens vier Knöpfe je Reihe (seit 0.99.54, vorher drei), quer sechs (mit den echten Seiten im Spiel also mehr Reihen)
+const wantRows = Math.ceil(sel.length / (fmt === 'port' ? 4 : 6));
 check(rowsY.length === wantRows, `Seitenwahl in ${wantRows} Reihe(n)`, rowsY);
 const k0 = (await hits()).find((x) => x.id === 'kunde:0');
 check(!!k0 && k0.y > Math.max(...sel.map((x) => x.y)) + 20, 'das Album steht unter der Seitenwahl', { k0y: k0 && k0.y, sel: Math.max(...sel.map((x) => x.y)) });

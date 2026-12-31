@@ -39,7 +39,8 @@ try {
       know:15,seen:15,newSorts:[],wishSeen:true, tutDone:true, sound:0,music:0,hubSeen:true,umgebung:0,
       miles:['hof-sterne'],calm:false,marktOpen:false,eventDay:19,eventId:''});
     sv.story.prolog='gesehen'; sv.story.handover=99;
-    sv.story.moments=['tag1','kauf','helfer','sortierer','sortierer-greift','ordnung','eil','joghurt','gross','ereignis','kh-uhr','kh-hanne','kh-regen','noergler','schnapper','stamm','pfand','kuehl','mittag','angebot','vor','kontrolle','doppel','wache'];
+    sv.story.moments=['tag1','kauf','helfer','sortierer','sortierer-greift','ordnung','eil','joghurt','gross','ereignis','kh-uhr','kh-hanne','kh-regen','noergler','schnapper','stamm','pfand','kuehl','mittag','angebot','vor','kontrolle','doppel','wache',
+      'hand','grossandrang']; // seit 0.99.54: Jacki erklärt beides einmal und hält dafür die Schicht an
     sv.lern.da=[...sv.story.moments];
     sv.erfolge=[...window.__schmuck.erfolgeIds];
     sv.funde.waren=window.__funde.ALBUM_WAREN.map(w=>w.id);

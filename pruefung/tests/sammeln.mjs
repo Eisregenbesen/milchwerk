@@ -67,7 +67,9 @@ const load = async (s, query = '') => {
 };
 const live = () => p.evaluate(() => JSON.parse(JSON.stringify(window.__save())));
 const stored = () => p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
-const zustand = (w) => p.evaluate((w) => JSON.parse(JSON.stringify(window.__sammeln[w])), w);
+const zustand = (w) => p.evaluate((w) => JSON.parse(JSON.stringify(w === 'hub' && window.__heute.wocheState.open ? window.__heute.wocheState : window.__sammeln[w])), w);
+/** Das Kärtchen des Tages liegt auf der Tafel „Tagesgeschenk“, mit der Stadt auf der Wochenkarte (seit 0.99.54). */
+const ort = () => p.evaluate(() => (window.__heute.wocheState.open ? 'woche' : 'hub'));
 const hub = () => zustand('hub'), puz = () => zustand('puzzle'), bl = () => zustand('blaetter');
 const hit = async (w, id) => (await zustand(w)).hits.find((h) => h.id === id);
 const sat = (de, ...a) => p.evaluate(([de, a]) => window.__sammeln.sat(de, ...a), [de, a]);
@@ -75,7 +77,7 @@ const karte = () => p.evaluate(() => { const m = window.__game.scene.getScene('M
 const Z = zettel(p);
 /** Texte der offenen Tafel, die über ihren Rand ragen, und solche, die kleiner als `min` Spielpunkte sind. */
 const lage = (w, min = tall ? 17 : 14) => p.evaluate(([w, min]) => {
-  const r = window.__sammeln[w].rahmen;
+  const r = (w === 'hub' && window.__heute.wocheState.open ? window.__heute.wocheState : window.__sammeln[w]).rahmen;
   const out = [], klein = [];
   const walk = (o, d, k) => {
     const dd = Math.max(d, o.depth || 0);
@@ -91,7 +93,7 @@ const lage = (w, min = tall ? 17 : 14) => p.evaluate(([w, min]) => {
   return { out, klein };
 }, [w, min]);
 const passt = async (w, was) => { const l = await lage(w); check(l.out.length === 0 && l.klein.length === 0, `Texte passen und sind groß genug: ${was}`, l); };
-/** Über den Zettel zum Tagesgeschenk. */
+/** Über den Zettel zum Kärtchen des Tages. */
 const oeffne = async () => {
   await Z.los('geschenk');
   if (!(await waitFor(async () => (await hub()).open, 2500))) check(false, 'Der Zettel führt zum Tagesgeschenk', await p.evaluate(() => { const m = window.__game.scene.getScene('Map'); return { card: m.card && m.card.id, busy: m.busy, building: !!m.building, blasen: window.__story.bubbles().length, szenen: window.__game.scene.getScenes(true).map((s) => s.scene.key) }; }));
@@ -168,8 +170,9 @@ await load(town({ sammeln: sm() }));
 check(!(await bl()).open && !(await Z.stand()).open && !!(await Z.knopf()), 'Karte: keine Tafel von selbst, der Knopf ist da');
 await shot('04_karte');
 h = await Z.auf();
-check(['los:geschenk', 'puzzle', 'woche'].every((x) => h.hits.some((y) => y.id === x)), 'Tagesgeschenk, Puzzle und Wochenkarte hinter einem Knopf', h.hits);
+check(['los:geschenk', 'puzzle'].every((x) => h.hits.some((y) => y.id === x)) && !h.hits.some((y) => y.id === 'woche') && h.zeilen[0].bild === 'woche', 'Kärtchen und Wochenkarte sind eine Zeile, darunter das Puzzle', h.hits);
 await oeffne();
+check((await ort()) === 'woche', 'Mit der Stadt liegen die Kärtchen auf der Wochenkarte');
 await passt('hub', 'Tafel auf der Karte');
 await shot('05_tagesgeschenk');
 // Zweimal schnell hintereinander getippt: Es geht trotzdem nur ein Kärtchen auf.

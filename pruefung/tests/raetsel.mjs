@@ -5,6 +5,7 @@
 //    zeigt einen gültigen Zug), Drehen mittendrin (steht genauso da), „Neu mischen“. Eine Uhr gibt es nicht.
 // 4. Geschafft: Taler sind sofort in der Stadtkasse, das Schlussbild zeigt sie, ein Tipp überspringt die Feier. Drehen auf dem Schlussbild
 //    zahlt nichts doppelt.
+//    Zwei Rätsel zahlen je Kalendertag. Danach geht alles weiter, nur Taler gibt es erst morgen wieder.
 // 5. Rätsel 10 bringt das erste Geschenk, Rätsel 11 die Ablage, Rätsel 21 die zweite Reihe (Verkauf und Vorrücken). Neu laden mitten im Rätsel.
 // 6. Alles liegt im Bild, Schrift mindestens 20 Spielpunkte (hochkant), auch bei 360 × 780. „Weniger Bewegung“ geht. Mit `?titel` kein Knopf.
 //    Keine fehlenden Übersetzungen, keine Seitenfehler.
@@ -62,7 +63,14 @@ const layout = async (what) => {
   });
   check(!r.aus.length && !r.uebereinander, `${what}: alles im Bild, nichts übereinander`, r);
   check(!r.klein.length, `${what}: Schrift groß genug`, r.klein);
+  // Der Satz zum Lohn hält die Grenzen für neue Schrift ein: hochkant 20,4, quer 16.
+  const lohn = await p.evaluate((ks) => {
+    const s = window.__raetsel.szene().pruef(); const g = window.__game.scale; const saetze = ks.map((k) => window.__raetsel.rt(k));
+    return s.texte.filter((t) => saetze.includes(t.t.replace(/\s+/g, ' ')) && t.px < (g.height > g.width ? 20.4 : 16)).map((t) => `${t.t} ${t.px.toFixed(1)}`);
+  }, LOHN);
+  check(!lohn.length, `${what}: Satz zum Lohn groß genug`, lohn);
 };
+const LOHN = ['Zwei Rätsel bringen heute Stadttaler.', 'Ein Rätsel bringt heute noch Stadttaler.', 'Stadttaler gibt es morgen wieder. Sterne zählen immer.'];
 const drehen = async (v) => { await p.setViewportSize(v); await p.waitForTimeout(700); };
 
 // ---------- 1. Alter Stand, Knopf im Titelbild ----------
@@ -187,15 +195,53 @@ check(s.nr === 6 && s.zuege === 0 && !s.ende, '„Nochmal“ stellt dasselbe Reg
 await loesen();
 await waitFor(async () => !!(await hit('uebersicht')), 6000);
 check((await stored()).stadt === st.stadt, 'Noch einmal gelöst: keine Taler doppelt');
-check(!await hit('weiter') && !await hit('nochmal'), 'Nach zwei Abschlüssen ist nur die Übersicht erreichbar');
-await press('uebersicht', 450);
-check(!(await hit('los')).on && !(await hit('nr6')).on, 'Start und Einzelkiste gesperrt');
-await tap(await hit('nr6'), 200);
-check((await pruef()).nr === 0, 'Kein Start über die Einzelkiste');
-await p.evaluate(() => { const ab = __save().raetsel.vollAb; __town.clock = () => new Date(ab - __raetsel.LADEZEIT); });
-await waitFor(async () => (await hit('los'))?.on);
+// Lohn: zwei Rätsel am Tag. Die Wiederholung eben hat nichts verbraucht.
+const satz = (k) => p.evaluate((k) => window.__raetsel.rt(k), k);
+const zeigt = async (k) => { const t = await satz(k); return (await pruef()).texte.some((x) => x.t.replace(/\s+/g, ' ') === t); };
+const fertig = async () => { await waitFor(async () => !!(await hit('weiter')), 8000); await waitFor(async () => (await pruef()).feier === 0, 8000); };
+await fertig();
+check((await stored()).raetsel.bezahlt === 1 && !!(await hit('nochmal')), 'Wiederholen verbraucht nichts');
+check(await zeigt('Ein Rätsel bringt heute noch Stadttaler.') && await zeigt('Deine Sterne hattest du schon.'), 'Schlussbild: ein Rätsel zahlt noch', (await pruef()).texte.map((t) => t.t));
+await press('weiter', 700);
+await loesen();
+await fertig();
+const nachZwei = (await stored()).stadt;
+check(nachZwei === st.stadt + 15 && (await stored()).raetsel.bezahlt === 2, 'Das zweite Rätsel zahlt', [st.stadt, nachZwei]);
+check(!!(await hit('nochmal')) && !!(await hit('uebersicht')), 'Nach zwei Zahlungen sind „Weiter“ und „Nochmal“ da');
+await press('weiter', 700);
+await loesen();
+await fertig();
+check((await stored()).stadt === nachZwei && (await stored()).raetsel.st.length === 8, 'Das dritte zählt für die Sterne und zahlt nichts', await stored().then((x) => [x.stadt, x.raetsel]));
+check(await zeigt('Deine neuen Sterne zählen.') && await zeigt('Stadttaler gibt es morgen wieder. Sterne zählen immer.') && !!(await hit('weiter')) && !!(await hit('nochmal')), 'Schlussbild sagt: neue Sterne zählen, Taler morgen', (await pruef()).texte.map((t) => t.t));
+await layout('Schlussbild ohne Taler');
+await shot('5ohnetaler');
+await drehen(VR);
+await layout('Schlussbild ohne Taler gedreht');
+await shot('5ohnetalerg');
+await drehen(VP);
+await press('uebersicht', 800);
+check((await hit('los')).on && (await hit('nr6')).on && await zeigt('Stadttaler gibt es morgen wieder. Sterne zählen immer.'), 'Start und Kisten bleiben offen', (await pruef()).texte.map((t) => t.t));
+await layout('Übersicht ohne Taler');
+await shot('5uebersicht');
+await drehen(VR);
+await layout('Übersicht ohne Taler gedreht');
+await shot('5uebersichtg');
+await drehen(VP);
+await tap(await hit('nr6'), 700);
+check((await pruef()).nr === 6, 'Auch die Einzelkiste startet');
+await press('zurueck', 700);
+// Über Mitternacht liegen gelassen: Beim Zurückkommen in die App stimmt der Satz wieder.
+await p.evaluate(() => { __town.clock = () => new Date(Date.now() + 86400000); document.dispatchEvent(new Event('visibilitychange')); });
+await waitFor(() => zeigt('Zwei Rätsel bringen heute Stadttaler.'));
+check(await zeigt('Zwei Rätsel bringen heute Stadttaler.'), 'Neuer Tag, zurück in der App: Der Satz ist neu', (await pruef()).texte.map((t) => t.t));
+await tap(await hit('nr6'), 700);
+await press('zurueck', 700);
+check(await zeigt('Zwei Rätsel bringen heute Stadttaler.'), 'Am nächsten Tag zahlen wieder zwei', (await pruef()).texte.map((t) => t.t));
 await press('los', 700);
-check((await pruef()).nr === 7, 'Nach dem Auffüllen geht es zum nächsten Rätsel');
+check((await pruef()).nr === 9, '„Los“ geht zum nächsten Rätsel');
+await loesen();
+await fertig();
+check((await stored()).stadt === nachZwei + 15 && (await stored()).raetsel.bezahlt === 1, 'Morgen zahlt es wieder', await stored().then((x) => [x.stadt, x.raetsel]));
 await p.evaluate(() => { __town.clock = () => new Date(); });
 
 // ---------- 5. Geschenk, Ablage, zweite Reihe ----------

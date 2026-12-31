@@ -40,6 +40,7 @@ try {
     sv.lern.da = [...sv.story.moments];
     Object.assign(sv,{hubSeen:true,schoenSeen:true,heuteSeen:true,miles:['hof-sterne'],stars:64});
     sv.story.handover=99;
+    sv.zahl.startgeld=1; // Oma Hannes Startgeld ist schon ausgegeben
     window.__town.storyOffer = null;
     Object.assign(sv.city.built,{bauernhaus:1,kuhweide:1,wachhaus:1});
     Object.assign(sv.city.kampf,{schutz:2,seen:true});
@@ -72,7 +73,8 @@ try {
   };
   await bild(200);
   assert.equal(await p.evaluate(() => stadt.card?.id), undefined);
-  assert.equal(await p.evaluate(() => !!stadt.children.getByName('stadt:wache')), true);
+  // Seit 0.99.54 steht unten nur noch, was man ständig braucht (genau prüft das rand.mjs).
+  assert.deepEqual(await p.evaluate(() => ['bauhof', 'wache', 'picknick', 'uebersicht'].map(n => !!stadt.children.getByName('stadt:' + n))), [false, false, false, true]);
   await foto('stadt');
   // Korbautomatik unabhängig von der Pause des Helfers, mit echtem Maus- bzw. Touch-Ereignis.
   {
@@ -97,7 +99,7 @@ try {
       bild(20);
     });
   }
-  await tap('stadt:picknick');
+  await p.evaluate(() => { stadt.openPicknick(); bild(16); }); // der Weg vom Zettel „Heute“
   assert.equal(await p.evaluate(() => stadt.card?.id), 'picknick');
   await foto('picknick');
   await p.evaluate(() => { stadt.closeCard(false); bild(6); });
@@ -107,7 +109,10 @@ try {
   await tap(await p.evaluate(() => stadt.hubBtns.filter(o => o.kind === 'ware').at(-1)));
   assert.equal(await p.evaluate(() => stadt.card?.id), 'haus');
   await p.evaluate(() => { stadt.closeCard(false); bild(6); });
-  await tap('stadt:bauhof');
+  // Zum Bauhof geht es über die Übersicht.
+  await tap('stadt:uebersicht');
+  assert.equal(await p.evaluate(() => stadt.card?.id), 'uebersicht');
+  await tap(await p.evaluate(() => stadt.overviewBtns.find(b => b.kind === 'bauhof')));
   assert.equal(await p.evaluate(() => __game.scene.isActive('Bauhof')), true);
   await foto('hof');
   await tap('hof:verbinden');
@@ -168,11 +173,27 @@ try {
     await p.mouse.move(...pos(nach), {steps: 6}); await p.mouse.up();
     await bild(24);
   };
+  /** Die Knöpfe der Feier nach dem Bauen (seit 0.99.54), leer ohne Feier. */
+  const feier = () => p.evaluate(() => hof.listObjs.filter(o => o.scene && /^feier:/.test(o.name)).map(o => ({ name: o.name, x: o.x, y: o.y })));
   for (const [folge, id, preis] of [[4, 'kuhweide', 200], [9, 'wachhaus', 250]]) {
     const geld = await p.evaluate(() => __save().stadt);
     await p.evaluate(n => { __save().story.handover = n; bild(36); }, folge);
     const schritte = new Set();
+    let gefeiert = 0;
     for (let i=0; i<26; i++) {
+      const knoepfe = await feier();
+      if (knoepfe.length) {
+        // Solange Jacki führt, hat die Feier nur „Weiter“, und Jacki schweigt. Danach spricht sie gleich weiter.
+        assert.deepEqual([knoepfe.map(k => k.name), await p.evaluate(() => hof.guideNow?.key ?? null), schritte.has(id+':bauen')], [['feier:weiter'], null, true]);
+        assert.equal(++gefeiert, 1, id + ' feiert einmal');
+        await foto('feier-' + id);
+        await bild(20); // in der ersten halben Sekunde nimmt der Knopf noch nichts an
+        await tap(knoepfe[0]);
+        await bild(24);
+        assert.deepEqual(await feier(), [], '„Weiter“ schließt die Feier');
+        assert.match(await p.evaluate(() => hof.guide?.open ? hof.guideNow?.key ?? '' : ''), /:zurueck$/, 'Jacki spricht nach „Weiter“ weiter');
+        continue;
+      }
       const j = await p.evaluate(() => {
         const g = hof.guide;
         return { key: hof.guideNow?.key, from: g?.source, to: g?.target, box: g?.text?.getBounds() };
@@ -193,7 +214,8 @@ try {
       else await tap(j.to);
       await bild(25);
     }
-    assert.ok(schritte.has(id+':bauen') && schritte.has(id+':liefern'), [...schritte].join(', '));
+    assert.ok(schritte.has(id+':bauen') && schritte.has(id+':liefern') && [...schritte].at(-1).endsWith(':zurueck'), [...schritte].join(', '));
+    assert.equal(gefeiert, 1, id + ' wird gefeiert');
     if (folge===4) assert.ok(schritte.has('bauhof:merge') && schritte.has('bauhof:rampe'));
     assert.equal(await p.evaluate(() => __save().stadt), geld - preis);
     assert.equal(await p.evaluate(id => __save().city.built[id], id), 1);

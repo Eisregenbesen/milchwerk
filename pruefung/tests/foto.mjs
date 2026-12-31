@@ -5,23 +5,26 @@
 // 3. Auslöser: Eine Tafel zeigt die Postkarte (Foto ohne Knöpfe, Rahmen, „Grüße aus …!“, Datum, Briefmarke mit Jacki).
 //    Im Browser gibt es „Speichern“ (Download), mit Teilen-Weg der App auch „Teilen“ (Bild als Base64, Text mit Link).
 // 4. „Noch ein Foto“ führt zurück in den Fotomodus, „Fertig“ zurück zur gewöhnlichen Karte: Alles ist wieder da.
-//   node tests/foto.mjs <port|land> <de|en|es|ru>     Bilder nach /tmp/t (Fo<p|l>_<sprache>_*.png). Endet mit „ALLES OK“.
+// Mit „handy“ läuft alles in der Schärfe eines A54: Das Foto muss dann die ganze Karte zeigen, nicht nur zwei Drittel (seit 0.99.54).
+//   node tests/foto.mjs <port|land> <de|en|es|ru> [handy]     Bilder nach /tmp/t (Fo<p|l>_<sprache>_*.png). Endet mit „ALLES OK“.
 import fs from 'node:fs';
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
 import { laden } from './_laden.mjs';
-const [fmt = 'port', L = 'de'] = process.argv.slice(2);
-const VP = fmt === 'port' ? { width: 720, height: 1280 } : { width: 1280, height: 720 };
-const tag = `Fo${fmt[0]}_${L}`;
+const [fmt = 'port', L = 'de', art = ''] = process.argv.slice(2);
+const HANDY = art === 'handy';
+const MASS = HANDY ? [412, 891] : [720, 1280];
+const VP = fmt === 'port' ? { width: MASS[0], height: MASS[1] } : { width: MASS[1], height: MASS[0] };
+const tag = `Fo${fmt[0]}_${L}${HANDY ? '_handy' : ''}`;
 fs.mkdirSync('/tmp/t', { recursive: true });
 const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
-const ctx = await b.newContext({ viewport: VP, acceptDownloads: true });
+const ctx = await b.newContext({ viewport: VP, acceptDownloads: true, ...(HANDY ? { deviceScaleFactor: 2.625, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (Linux; Android 14; SM-A546B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36' } : {}) });
 const p = await ctx.newPage();
 const errs = [];
 const fails = [];
 const check = (ok, what, info = '') => { console.log(ok ? 'ok    ' : 'FEHLER', what, typeof info === 'string' ? info : JSON.stringify(info)); if (!ok) fails.push(what); };
 p.on('pageerror', (e) => { errs.push(String(e)); console.log('PAGEERROR', (e.stack || '').split('\n').slice(0, 6).join(' | ').slice(0, 900)); });
 p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
-const URLT = 'file:///home/user/milchwerk/dist-single/index.html?titel&jacki';
+const URLT = 'file:///home/user/milchwerk/dist-single/index.html?titel&jacki' + (HANDY ? '&grafik=webgl' : ''); // Ohne echte Grafikkarte zeichnet das Spiel sonst ohne WebGL, dann gibt es keine Handy-Schärfe
 await p.goto(URLT);
 await p.waitForTimeout(800);
 const KEY = 'milchwerk-save-v2';
@@ -99,24 +102,29 @@ check((await p.evaluate(`${M}.view.z`)) > z0 + 0.05 || z0 > 1.7, 'Mit „+“ zo
 
 // ---------- 3. Auslöser und Postkarte ----------
 const shutter = await p.evaluate(() => { const m = window.__game.scene.getScene('Map'); const s = m.photo.ui.find((o) => o.name === 'ausloeser'); return { x: s.x, y: s.y }; });
+// Die echte Fläche ist auf dem Handy feiner als die Spielpunkte, die Phaser unter `canvas.width` sieht. Auf einem langsamen Rechner stellt das
+// Spiel sie gröber, auch mitten im Foto: Hier bleibt sie fest, wie auf einem Handy, das mitkommt.
+if (HANDY) { await p.evaluate(() => window.__hidpi.set(1.5)); await p.waitForTimeout(400); }
+const flaeche = () => p.evaluate(() => ['width', 'height'].map((k) => Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, k).get.call(window.__game.canvas)));
+const cv = await flaeche();
 await tap(shutter, 100);
 await p.waitForFunction(() => window.__foto.isOpen(), null, { timeout: 10000 }).catch(() => 0);
 check(await p.evaluate(() => window.__foto.isOpen()), 'Nach dem Auslösen zeigt die Tafel die Postkarte');
 await p.waitForTimeout(500);
 const last = await p.evaluate(() => ({ ...window.__foto.last }));
-const cv = await p.evaluate(() => [window.__game.canvas.width, window.__game.canvas.height]);
-check(last.w > cv[0] && last.h > cv[1] && last.h - cv[1] > last.w - cv[0], 'Die Karte ist das ganze Bild mit Rand und Leiste unten', { last, cv });
+const rand = Math.round(Math.min(cv[0], cv[1]) * 0.045) * 2;
+check(!HANDY || cv[0] > GW * 1.2, 'In Handy-Schärfe ist die Zeichenfläche feiner als die Spielpunkte', { cv, GW });
+check(last.w === cv[0] + rand && last.h > cv[1] && last.h - cv[1] > rand, 'Die Karte ist das ganze Bild mit Rand und Leiste unten', { last, cv });
 await p.waitForFunction(() => window.__foto.last.bytes > 0, null, { timeout: 5000 }).catch(() => 0);
 last.bytes = await p.evaluate(() => window.__foto.last.bytes);
 check(/^milchwerk-postkarte-\d{4}-\d\d-\d\d-\d{4}\.jpg$/.test(last.name) && last.bytes > 20000, 'Dateiname und Größe passen', last);
 const img = await p.evaluate(() => { const i = document.querySelector('.mw-postkarte img'); const r = i.getBoundingClientRect(); return { nw: i.naturalWidth, nh: i.naturalHeight, x: r.left, y: r.top, r: r.right, b: r.bottom, h: r.height }; });
 check(img.nw === last.w && img.x >= -4 && img.y >= -4 && img.r <= VP.width + 4 && img.b <= VP.height + 4 && img.h > VP.height * 0.3, 'Die Tafel zeigt die Karte ganz und groß genug', img);
 // Was ist auf dem Foto? Kein Auslöser, keine Leiste, aber Farbe.
-const px = await p.evaluate(([shx, shy, gw]) => {
+const px = await p.evaluate(([shx, shy, gw, cw, ch]) => {
   const i = document.querySelector('.mw-postkarte img');
   const c = document.createElement('canvas'); c.width = i.naturalWidth; c.height = i.naturalHeight;
   const g = c.getContext('2d'); g.drawImage(i, 0, 0);
-  const cw = window.__game.canvas.width; const ch = window.__game.canvas.height;
   const pad = Math.round(Math.min(cw, ch) * 0.045);
   const k = cw / gw;
   const at = (x, y) => Array.from(g.getImageData(Math.round(pad + x * k), Math.round(pad + y * k), 1, 1).data).slice(0, 3);
@@ -128,7 +136,7 @@ const px = await p.evaluate(([shx, shy, gw]) => {
   const set = new Set();
   for (let y = 0; y < ch / k; y += 23) for (let x = 0; x < gw; x += 23) set.add(at(x, y).map((v) => v >> 4).join(','));
   return { pink: near(at(shx, shy), [0xf0, 0x6c, 0x9b]), brown: brown / n, colors: set.size, corner: Array.from(g.getImageData(4, 4, 1, 1).data).slice(0, 3) };
-}, [shutter.x, shutter.y, GW]);
+}, [shutter.x, shutter.y, GW, ...cv]);
 check(!px.pink && px.brown < 0.3 && px.colors > 40, 'Auf dem Foto: Karte ohne Auslöser und ohne Leiste', px);
 check(px.corner[0] > 230 && px.corner[1] > 230 && px.corner[2] > 210, 'Cremefarbener Rand', px.corner);
 fs.writeFileSync(`/tmp/t/${tag}_karte.jpg`, Buffer.from((await p.evaluate(() => document.querySelector('.mw-postkarte img').src)).split(',')[1], 'base64'));

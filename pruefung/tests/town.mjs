@@ -40,12 +40,12 @@ check(s.lod === 'mittel', 'Start in der Viertel-Ansicht');
 check(s.tags.some((t) => t.kind === 'nadel'), 'Stecknadel über dem eigenen Markt');
 
 // 2. Ganze Karte über den Knopf
-const clickRound = async (n) => { // n: 0 = eigener Markt, 1 = ganze Karte, 2 = plus, 3 = minus (von unten)
+const clickRound = async (n) => { // n: 0 = ganze Karte, 1 = plus, 2 = minus (von unten)
   const pos = await p.evaluate(([n]) => { const s = window.__game.scene.getScene('Town'); const list = s.children.list.filter((o) => o.type === 'Container' && o.input && o.width === o.height && o.depth === 101 && o.x > s.scale.width / 2); list.sort((a, b) => b.y - a.y); const o = list[n]; return o ? { x: o.x, y: o.y } : null; }, [n]);
   if (!pos) { console.log('KNOPF FEHLT', n); bad++; return; }
   await p.mouse.click(pos.x, pos.y);
 };
-await clickRound(1); await p.waitForTimeout(800);
+await clickRound(0); await p.waitForTimeout(800);
 s = await probe();
 await shot('2uebersicht');
 // Seit 0.51 zeigt die Vorschau wie das Spiel keinen Weitblick mehr: Der Knopf öffnet die Übersicht.

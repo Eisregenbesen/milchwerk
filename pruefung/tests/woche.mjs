@@ -127,7 +127,7 @@ let tabs = btns.filter(x => x.kind === 'tab');
 check(tabs.length === 5 && !tabs.some(x => x.id === 'woche'), 'Das Auftragsbrett hat fünf Reiter, die Woche ist auf den Zettel umgezogen', tabs.map(x => x.id).join());
 const tabBtns = await p.evaluate(`(() => { const out = []; const walk = (o, ox, oy) => { if (o.type !== 'Container') return; const t = o.list.find(c => c.type === 'Text'); if (o.input && t) out.push({ text: t.text, x: ox + o.x, w: o.width, k: +t.scaleX.toFixed(2), tw: Math.round(t.displayWidth) }); o.list.forEach(c => walk(c, ox + o.x, oy + o.y)); }; (${M}.card.parts || []).forEach(o => walk(o, 0, 0)); return out; })()`);
 // Der Hilfe-Knopf „?“ (seit 0.66) ist kein Reiter.
-const five = tabBtns.filter(x => x.text !== '?' && x.w < 150).slice(0, 5);
+const five = tabBtns.filter(x => x.text !== '?' && x.w < 200).slice(0, 5);
 check(five.length === 5 && five.every(x => x.tw <= x.w - 8 && x.k >= 0.55) && five.every((x, i) => i === 0 || x.x - five[i - 1].x >= (x.w + five[i - 1].w) / 2), 'Alle fünf Reiter sind lesbar und überdecken sich nicht', JSON.stringify(five.map(x => [x.text, x.k])));
 let tx = await s.cardTexts();
 // Seit 0.63 bringt die Saisonware 30 % mehr (vorher 50 %).
@@ -138,8 +138,8 @@ await s.shot('1_wuensche');
 await p.evaluate(`${M}.closeCard(false)`); await p.waitForTimeout(300);
 // Zur Wochenkarte geht es über den Zettel „Heute“, zurück auch.
 const ze = await s.z.auf();
-check(ze.texts.includes(T.card) && ze.texts.includes('0 / 7') && ze.hits.some(x => x.id === 'woche'), 'Auf dem Zettel steht die Wochenkarte mit 0 von 7', JSON.stringify(ze.texts.slice(-6)));
-await s.z.los('woche');
+check(ze.zeilen[0].id === 'geschenk' && ze.zeilen[0].titel === T.card && /\b0\D+7$/.test(ze.zeilen[0].unter) && !ze.hits.some(x => x.id === 'woche'), 'Auf dem Zettel steht die Wochenkarte mit 0 von 7, zusammen mit dem Kärtchen des Tages (seit 0.99.54)', JSON.stringify(ze.texts.slice(-6)));
+await s.z.los('geschenk');
 let wk = await s.woche();
 check(wk.open && !(await s.z.stand()).open && has(wk.texts, T.card) && T.days.every(d => wk.texts.includes(d)) && [3, 5, 7].every(n => wk.texts.includes(T.stamps(n))) && wk.texts.includes(T.of(0, 3)), 'Sieben Tage, drei Belohnungen, noch kein Stempel', JSON.stringify(wk.texts));
 check(has(wk.texts, T.silver), 'Mit Wachhaus liegt bei der zweiten Belohnung eine Silbertruhe dabei');
@@ -166,7 +166,7 @@ tx = await s.cardTexts();
 check(tx.includes('+20') && tx.includes('+30'), 'Frühling: Der Auftrag mit Rohmilch bringt 30 % mehr Taler, der mit Brot nicht', JSON.stringify(tx.filter(x => x.startsWith('+'))));
 await p.evaluate(`${M}.closeCard(false)`); await p.waitForTimeout(300);
 check((await s.z.knopf()).rot, 'Eine Belohnung wartet: Die Zahl am Knopf „Heute“ ist rot');
-await s.z.los('woche');
+await s.z.los('geschenk');
 wk = await s.woche();
 const go = wk.hits.find(x => x.id === 'holen0');
 check(!!go && wk.hits.filter(x => x.id.startsWith('holen')).length === 1 && wk.texts.includes(T.of(4, 5)) && wk.texts.includes(T.of(4, 7)), 'Vier Stempel: Die erste Belohnung lässt sich abholen, die anderen zeigen den Stand', JSON.stringify(wk.texts.filter(x => /\d/.test(x))));
@@ -276,7 +276,7 @@ await s.mapReady();
 live = await s.live();
 check(live.city.week.id === '2026-12-14' && live.city.week.days.length === 0 && live.city.week.claimed === 0 && live.city.kampf.chests[2] === 1 && live.stadt === 5000 + 4000 && live.city.tally.weekFull === 1,
   'Am Montag beginnt eine neue Karte, die dritte Belohnung der alten Woche ist ausgezahlt (Goldtruhe, seit 0.63 2.000 Taler mal Preisfaktor)', JSON.stringify([live.city.week, live.city.kampf.chests, live.stadt]));
-await s.z.los('woche');
+await s.z.los('geschenk');
 wk = await s.woche();
 check(wk.open && wk.texts.includes(T.of(0, 3)) && !wk.hits.some(x => x.id.startsWith('holen')), 'Die neue Karte ist leer');
 await s.shot('8_neue_woche');

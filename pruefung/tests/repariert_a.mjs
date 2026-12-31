@@ -232,8 +232,9 @@ await run('tages', async () => {
   await p.keyboard.press('Escape');
   await s.until(`return window.__game.scene.getScene('Game').children.list.some((o) => o.name === 'sehen');`, 'Pause ist offen');
   await p.waitForTimeout(300);
-  // Musik auf Stufe 3: die Felder liegen neben dem Feld für die Art der Musik.
-  const feld = await p.evaluate(() => { const l = window.__game.scene.getScene('Game').children.list; const m = l.find((o) => o.name === 'musikart'); return l.filter((o) => o.type === 'Zone' && o.width === 34 && o.height === 48 && Math.abs(o.y - m.y) < 12).sort((a, b) => a.x - b.x).map((o) => ({ x: o.x, y: o.y }))[3]; });
+  // Musik auf Stufe 3: die oberste Reihe mit elf schmalen Tippflächen (seit 0.99.54 hochkant 38 × 74, quer 34 × 48).
+  const feld = await p.evaluate(() => { const z = window.__game.scene.getScene('Game').children.list.filter((o) => o.type === 'Zone' && o.width >= 30 && o.width <= 40 && o.height >= 48); const oben = Math.min(...z.map((o) => o.y)); const reihe = z.filter((o) => Math.abs(o.y - oben) < 2).sort((a, b) => a.x - b.x); return reihe.length === 11 ? { x: reihe[3].x, y: reihe[3].y, h: reihe[3].height } : null; });
+  check(feld && feld.h >= (fmt === 'port' ? 74 : 48), 'Elf Stufen für die Musik, hoch genug zum Tippen', feld);
   const q = await s.page(feld); await p.mouse.click(q.x, q.y); await p.waitForTimeout(300);
   check((await s.live()).music === 0.3 && (await s.lager()).music === 0.3, 'Die neue Lautstärke ist gleich gespeichert', [(await s.live()).music, (await s.lager()).music]);
   check((await s.lager()).taler === 900 && (await s.lager()).mode === 'dorf', 'Gespeichert bleibt der eigene Stand', (await s.lager()).taler);

@@ -45,7 +45,7 @@ globalThis.__ladenBild = new Proxy({
 }, { get:(t,k)=>t[k]??leer });
 
 // Aus der echten Szene alle Regelmodule laden. Zeichen- und Audioimporte bleiben im Testprozess stumm.
-const echt = new Set(['molkerei','kulisse','config','helpers','state','tagesende','story','lernen','karten','sondertag','zufall','fest','ausgaben','art/shop','art/freshBadge','art/figures','i18n']);
+const echt = new Set(['molkerei','kulisse','config','helpers','state','eigenes','tagesende','story','lernen','karten','sondertag','zufall','fest','ausgaben','art/shop','art/freshBadge','art/figures','i18n']);
 const moduleNamen=['scenes/GameScene','molkerei','config','state','config/lehrplan','lernen','ausgaben','helpers','config/ausgaben','sondertag','config/tages','config/city'];
 const eingang=new URL('schichtEingang.ts',import.meta.url).pathname;
 const paket=await rolldown({
@@ -190,9 +190,11 @@ try {
     assert.equal(save.city.kampf.schutz,0);
     const extra=a.bonus+a.goalBonus+Math.max(0,a.seal)+Math.max(0,a.contract||0)+Math.max(0,a.ripePrize||0);
     if (a.inspect < 0) {
-      assert.equal(a.inspectRate, Math.min(cfg.INSPECT.maxPct, cfg.INSPECT.perIssue * a.inspectIssues));
-      assert.equal(a.inspectCap, Math.round(cfg.INSPECT.cap * cfg.MODES[save.mode].scale));
-      assert.equal(a.inspectCut, Math.min(a.inspectCap, Math.floor(a.earned * a.inspectRate / 100)));
+      // Seit 0.99.54: Satz je Markt, keine Talergrenze, gerechnet vom Tagesgewinn (Kasse am Abend minus Kasse am Morgen).
+      const mild = ['hof', 'dorf'].includes(save.mode);
+      assert.equal(a.inspectRate, Math.min(mild ? 30 : 60, (mild ? 10 : 20) * a.inspectIssues));
+      assert.equal(a.inspectCap, undefined);
+      if (!a.closed) assert.equal(a.inspectCut, Math.floor(Math.max(0, save.taler - vor + a.inspectCut) * a.inspectRate / 100));
     } else assert.equal(a.inspectCut,0);
     const abzug=a.lost+a.rent+a.penalty+a.untidy+a.inspectCut;
     assert.ok(s.ended);

@@ -96,8 +96,10 @@ for(const l of [altSerie,serie]){
 for(const x of [...jetzt,...zusatz,...zug,...team,...hand,...serie]){
   const a=x.stats;
   if(a.inspect<0){
-    assert.equal(a.inspectRate,Math.min(30,10*a.inspectIssues));
-    assert.equal(a.inspectCut,Math.min(a.inspectCap,Math.floor(a.earned*a.inspectRate/100)));
+    // Seit 0.99.54: Hof und Dorf 10 % je Mangel bis 30 %, sonst 20 % bis 60 %, vom Tagesgewinn und ohne Talergrenze.
+    const mild=/^(hof|dorf|ersterTag)/.test(x.id);
+    assert.equal(a.inspectRate,Math.min(mild?30:60,(mild?10:20)*a.inspectIssues));
+    if(!a.closed)assert.equal(a.inspectCut,Math.floor(Math.max(0,x.netto+a.inspectCut)*a.inspectRate/100));
   }
   if(art(x)==='bauplan') assert.equal(a.wachhilfe?.plan,'bauernhaus');
   if(art(x).startsWith('stadt-'))assert.equal(x.einwohner,9603);
@@ -109,7 +111,7 @@ function daten(l) {
     zu:gesamt(l,'closed'),minus:l.filter(x=>x.netto<0).length,sauer:gesamt(l,'soured'),sterne:gesamt(l,'stars'),
     netto:gesamt(l,'netto'),mittel:Math.round(gesamt(l,'netto')/l.length),stadt:gesamt(l,'stadtDelta'),
     amt:gesamt(l,'inspectCut'),durchgefallen:l.filter(x=>x.stats.inspect<0).length,max:Math.max(...amt),
-    grenze:l.filter(x=>x.stats.inspectCut>0 && x.stats.inspectCut===x.stats.inspectCap).length,
+    hoechstsatz:l.filter(x=>x.stats.inspectCut>0 && x.stats.inspectRate>=60).length,
     trinkgeldExtra:gesamt(l,'mehrTrinkgeld'),teile:l.filter(x=>x.stats.wachhilfe?.plan).length,minuten:sum(l,x=>x.stats.wachhilfe?.minuten??0)};
 }
 function je(l,f=art){
@@ -270,10 +272,10 @@ if(aktuell){
     }
   }
 }
-const csv=[['Reihe','Profil','Startwert','Tag','Sekunden','Netto Laden','Stadtanteil','Verdienst','Extras','Abzug','Kontrolle','Abzug Amt','Mängel','Satz %','Grenze','Bedient','Kassenkraft','Verpasst','Sauer','Fehler','Sterne','Geschlossen','Wachgeld','Bauplan','Teil','Stufe','Produktionsminuten extra','Zuschlag %','Geduld %','Mehr Trinkgeld','Einwohner','Bio Geduld min %','Bio Geduld max %','Feinkost Geduld %','Hergestellt','Hausgemacht verkauft']];
+const csv=[['Reihe','Profil','Startwert','Tag','Sekunden','Netto Laden','Stadtanteil','Verdienst','Extras','Abzug','Kontrolle','Abzug Amt','Mängel','Satz %','Schließung %','Bedient','Kassenkraft','Verpasst','Sauer','Fehler','Sterne','Geschlossen','Wachgeld','Bauplan','Teil','Stufe','Produktionsminuten extra','Zuschlag %','Geduld %','Mehr Trinkgeld','Einwohner','Bio Geduld min %','Bio Geduld max %','Feinkost Geduld %','Hergestellt','Hausgemacht verkauft']];
 for(const [k,l] of Object.entries(reihen)) for(const x of l){
   const a=x.stats,h=a.wachhilfe;
-  csv.push([k,x.id,x.seed,x.d,x.sek,x.netto,x.stadtDelta,a.earned,x.extra,x.abzug,a.inspect,a.inspectCut,a.inspectIssues,a.inspectRate,a.inspectCap,a.served,a.kasse,a.missed,a.soured,a.wrong,a.stars,+a.closed,a.wachgeld,h?.plan,h?.chain,h?.tier,h?.minuten,a.kartenPlus===undefined?'':Math.round(a.kartenPlus*100),a.handZeit,a.mehrTrinkgeld,x.einwohner,a.bioZeit?.[0],a.bioZeit?.[1],a.feinZeit,a.made,a.homemadeSold]);
+  csv.push([k,x.id,x.seed,x.d,x.sek,x.netto,x.stadtDelta,a.earned,x.extra,x.abzug,a.inspect,a.inspectCut,a.inspectIssues,a.inspectRate,a.ausfallProzent??'',a.served,a.kasse,a.missed,a.soured,a.wrong,a.stars,+a.closed,a.wachgeld,h?.plan,h?.chain,h?.tier,h?.minuten,a.kartenPlus===undefined?'':Math.round(a.kartenPlus*100),a.handZeit,a.mehrTrinkgeld,x.einwohner,a.bioZeit?.[0],a.bioZeit?.[1],a.feinZeit,a.made,a.homemadeSold]);
 }
 assert.equal(csv.length-1,Object.values(ergebnis.anzahl).reduce((a,b)=>a+b,0));
 writeFileSync(join(root,'schichten.csv'),'\ufeff'+csv.map(r=>r.join(';').replace(/(\d)\.(\d)/g,'$1,$2')).join('\r\n')+'\r\n');

@@ -271,10 +271,11 @@ const bk = await p.evaluate(() => { const c = window.__city; const s = window.__
 check(bk.built === 1 && bk.waren.includes('stadt_brot'), 'Bäckerei gebaut: Brot steht im Album', bk);
 check((await stored()).funde.waren.includes('stadt_brot'), 'und ist gespeichert');
 const brotLine = await F(`return F.fdt('Neu im Waren-Album: {0}', F.goodName('brot'));`);
-const banners = () => p.evaluate(() => window.__game.scene.getScene('Bauhof').children.list.filter((o) => o.type === 'Container' && o.depth === 7000).flatMap((c) => c.list.filter((o) => o.type === 'Text').map((o) => o.text)));
-const seen = await waitFor(async () => (await banners()).includes(brotLine), 5000);
-check(!!seen, `Meldung im Bauhof: „${brotLine}“`, await banners());
-await p.waitForTimeout(2400); // die zweite Meldung fährt nach 1,9 s herein
+// Seit 0.99.54 steht die Zeile auf dem Papier der Feier, vorher fuhr sie als Meldung herein.
+const papier = () => p.evaluate(() => window.__game.scene.getScene('Bauhof').listObjs.filter((o) => o.type === 'Container' && o.depth > 6000 && !o.name).flatMap((c) => c.list.filter((o) => o.type === 'Text').map((o) => o.text)));
+const seen = await waitFor(async () => (await papier()).includes(brotLine), 5000);
+check(!!seen, `Die Feier im Bauhof sagt „${brotLine}“`, await papier());
+await p.waitForTimeout(800);
 await shot('3bauhof');
 await p.evaluate((k) => window.__game.scene.getScene('Bauhof').scene.start(k), SCb);
 await waitFor(async () => (await active()).includes(SCb), 6000);

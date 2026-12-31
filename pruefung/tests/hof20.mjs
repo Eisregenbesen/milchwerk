@@ -1,13 +1,14 @@
 // Hofladen mit 20 Sternen (0.55): Der Hofladen ist mit 20 statt 30 Sternen geschafft, die anderen Märkte bleiben bei 30.
 // 1. Kurz vor dem Ziel: „Endspurt!“ hinter den Sternen auf den letzten vier Sternen (seit 0.99.4, vorher eine eigene Zeile), „★ 18 / 20“, letzter Tag, Glückwunsch mit 20 Sternen,
 //    Meilenstein und Sahne-Punkte, Erfolg „Vom Hof in die Welt“, Karte mit erschlossenem Hofviertel und Abschluss-Lieferung.
-// 2. Alter Stand mit 24 Sternen im Hofladen: gilt beim Laden als geschafft, Sahne-Punkte genau einmal (auch nach erneutem Laden).
+//    Dazu einmal 3.000 Taler Startgeld von Oma Hanne (seit 0.99.54): Stadtkasse, Glückwunsch, eigene Zeile im ganzen Kassenbon.
+// 2. Alter Stand mit 24 Sternen im Hofladen: gilt beim Laden als geschafft, Sahne-Punkte und Startgeld genau einmal (auch nach erneutem Laden).
 // 3. Weiterspielen im Hofladen bis Stufe 15: Neues der Stufen 11 bis 14 kommt dort, eins je Tag, kein Endspurt mehr, Sterne ohne „/ 20“.
 // 4. Mit `?titel` steht der Endspurt des Hofladens als Seite auf der alten Morgentafel.
 //   node tests/hof20.mjs <port|land> <de|en|es|ru>     Bilder nach /tmp/t (H20<p|l>_<sprache>_*.png). Endet mit „ALLES OK“.
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
 import { laden } from './_laden.mjs';
-import { nachFeier } from './_feier.mjs';
+import { nachFeier, ganzerBon } from './_feier.mjs';
 const [fmt = 'port', L = 'de'] = process.argv.slice(2);
 const VP = fmt === 'port' ? { width: 720, height: 1280 } : { width: 1280, height: 720 };
 const tag = `H20${fmt[0]}_${L}`;
@@ -34,8 +35,11 @@ const T = {
   bleiben: { de: '^Im Laden bleiben$', en: '^Stay in the shop$', es: '^Quedarme en la tienda$', ru: '^Остаться в лавке$' }[L],
   land: { de: 'Neues Bauland: Hofviertel!', en: 'New building land: Farm quarter!', es: '¡Nuevo suelo edificable: Barrio de la granja!', ru: 'Новая земля для стройки: Фермерский квартал!' }[L],
   spurt: { de: 'Endspurt!', en: 'Final sprint!', es: '¡Recta final!', ru: 'Финишная прямая!' }[L],
+  hanne: { de: 'Oma Hanne legt', en: 'Grandma Hanne adds', es: 'La abuela Hanne pone', ru: 'Бабушка Ханне кладёт' }[L],
+  startgeld: { de: 'Startgeld von Oma Hanne', en: 'Starting money from Grandma Hanne', es: 'Dinero de la abuela Hanne para empezar', ru: 'Деньги на старт от бабушки Ханне' }[L],
   quarter: { de: 'Viertel-Ziel', en: 'quarter goal', es: 'meta del barrio', ru: 'цель квартала' }[L],
 };
+const DREI = /3[.,\s\u00a0\u202f]?000/;
 const page = (o) => p.evaluate((o) => { const r = window.__game.canvas.getBoundingClientRect(); const k = r.width / window.__game.scale.width; return { x: r.left + o.x * k, y: r.top + o.y * k }; }, o);
 const tap = async (o, ms = 350) => { const q = await page(o); await p.mouse.click(q.x, q.y); await p.waitForTimeout(ms); };
 const active = () => p.evaluate(() => window.__game.scene.getScenes(true).map((s) => s.scene.key).filter((k) => k !== 'Cursor'));
@@ -113,18 +117,22 @@ check(panel.some((t) => t.includes('★ 18 / 20') && t.includes(T.spurt)), 'Morg
 await shot('2_endspurt');
 await press('Game', T.shift);
 await p.waitForTimeout(400);
+const kasseVor = (await sv()).stadt;
 s = await sv();
 check(s.news === 10 && s.seen === 10 && !s.story.notes.includes('endspurt'), 'Tafel gemerkt; die Karte „Endspurt“ (30 Sterne) bleibt für später', { news: s.news, seen: s.seen, notes: s.story.notes });
 await finish();
 s = await sv();
 check(s.stars === 21 && s.miles.includes('hof-sterne') && s.sahne === 5, 'Mit dem 20. Stern geschafft: Meilenstein und 5 Sahne-Punkte', { stars: s.stars, miles: s.miles, sahne: s.sahne });
+const letzterTag = await p.evaluate(() => { const x = window.__game.scene.getScene('Shop').stats; return { startgeld: x.startgeld, stadt: x.stadt }; });
+check(letzterTag.startgeld === 3000 && s.stadt === kasseVor + letzterTag.stadt + 3000 && s.zahl.startgeld === 1, 'Oma Hanne legt 3.000 Taler in die Stadtkasse', { ...letzterTag, vor: kasseVor, nach: s.stadt });
 check(s.erfolge.includes('hof30'), 'Erfolg „Vom Hof in die Welt“', s.erfolge);
 const done = await texts('Shop', 6000);
 check(done.length > 0 && done.some((t) => /\b20\b/.test(t)), 'Glückwunsch nennt 20 Sterne', done.map((t) => t.slice(0, 80)));
+check(done.some((t) => t.includes(T.hanne) && DREI.test(t)), 'Glückwunsch nennt Oma Hanne und 3.000 Taler', done);
 await shot('3_glueckwunsch');
 // Zuerst steht da, was als Nächstes kommt, dann die Sahne-Punkte, und der grüne Knopf führt in die Stadt (Idee 8 aus der Durchsicht nach 0.99.5).
 const wo = (re) => done.findIndex((t) => re.test(t));
-check(wo(/\b30\b/) >= 0 && done.indexOf(T.land) >= 0 && done.indexOf(T.land) < wo(/\b30\b/) && wo(/\b30\b/) < wo(/\b20\b/), 'Glückwunsch: erst Bauland und 30 Kisten, dann die Sahne-Punkte', done);
+check(wo(/\b40\b/) >= 0 && done.indexOf(T.land) >= 0 && done.indexOf(T.land) < wo(/\b40\b/) && wo(/\b40\b/) < wo(/\b20\b/), 'Glückwunsch: erst Bauland und 40 Kisten, dann die Sahne-Punkte', done);
 /** Die Tafel „geschafft!“: passt alles hinein, berührt sich nichts, wird keine Schrift zu klein? */
 const tafel = () => p.evaluate(() => {
   const s = window.__game.scene.getScene('Shop'), W = s.scale.width, H = s.scale.height, w = Math.min(800, W - 24);
@@ -141,6 +149,9 @@ const [kb, ks] = [tf.k.find((q) => new RegExp(T.bleiben).test(q.text)), tf.k.fin
 check(!!kb && !!ks && /43a047/.test(ks.farbe) && !/43a047/.test(kb.farbe) && !done.some((t) => new RegExp(T.weiter).test(t)), 'Grün ist „In die Stadt“, leiser daneben „Im Laden bleiben“', tf.k);
 await tap({ x: kb.x - kb.w / 2 + 8, y: kb.y + kb.h / 2 - 6 });
 check(!(await texts('Shop', 6000)).length && (await active()).includes('Shop'), 'Ein Tipp an den Rand von „Im Laden bleiben“ schließt nur die Tafel');
+const bon = await ganzerBon(p);
+const zeile = bon.indexOf(T.startgeld);
+check(zeile >= 0 && [bon[zeile - 1], bon[zeile + 1]].some((t) => t?.startsWith('+') && DREI.test(t)), 'Der ganze Kassenbon hat dafür eine eigene Zeile', bon);
 // Beim letzten Markt führt derselbe Weg zum Bauplan für das Milchwerk.
 await p.evaluate(() => { const s = window.__save(); s.mode = 'bahnhof'; window.__game.scene.getScene('Shop').showDone(); s.mode = 'hof'; });
 const letzt = await texts('Shop', 6000);
@@ -153,6 +164,8 @@ check(!!(await btn('Shop', T.next)), 'Weiterspielen im Hofladen geht („Nächst
 await press('Shop', T.quarter);
 await waitFor(() => p.evaluate(() => window.__game.scene.isActive('Map') && window.__game.scene.getScene('Map').sys.settings.status === 5), 20000);
 await p.waitForTimeout(1200);
+// Auf langsamen Rechnern baut sich die Karte erst nach ihren Bildern auf.
+await waitFor(() => p.evaluate(() => window.__game.scene.getScene('Map').open.length > 0), 20000);
 const map = await p.evaluate(() => { const m = window.__game.scene.getScene('Map'); const s = window.__save(); return { open: m.open, shipped: s.city.shipped, ramp: s.city.ramp, home: window.__game.scene.isActive('Map') }; });
 check(map.home && map.open && map.open[0] === true && !map.open[1], 'Karte: Hofviertel ist Bauland, das nächste noch nicht', map.open);
 check(map.shipped.includes('hof') && (map.ramp.holz ?? 0) > 0, 'Abschluss-Lieferung ist im Bauhof', { shipped: map.shipped, ramp: map.ramp });
@@ -169,11 +182,13 @@ await waitFor(() => p.evaluate(() => window.__game.scene.isActive('Map') && wind
 await p.waitForTimeout(1500);
 s = await sv();
 check(s.city.shipped.includes('hof'), 'Die Karte schickt die Abschluss-Lieferung', s.city.shipped);
+check(s.zahl.startgeld === 1 && s.stadt === 3000, 'Der alte Stand bekommt beim ersten Blick auf die Karte sein Startgeld', { stadt: s.stadt, zahl: s.zahl });
 await shot('5_alter_stand');
 await p.reload();
 await p.waitForTimeout(2500);
 s = await sv();
 check(s.sahne === 5 && s.miles.filter((m) => m === 'hof-sterne').length === 1, 'Nach erneutem Laden: Sahne-Punkte nicht doppelt', { sahne: s.sahne, miles: s.miles });
+check(s.stadt === 3000 && s.zahl.startgeld === 1, 'Nach erneutem Laden: Startgeld nicht doppelt', s.stadt);
 // Ein Stand mit 19 Sternen ist noch nicht geschafft.
 await seed(v3({ stars: 19, know: 10, news: 10, seen: 10, day: 11 }));
 s = await sv();
@@ -215,7 +230,14 @@ for (let k = 0; k < 3; k++) {
   reihe.push((await startNew())[0] ?? '');
   await losGehts();
 }
-check(new Set(reihe).size === 4 && reihe[3] === '' && (await sv()).lern.da.slice(-3).join() === 'vor,kontrolle,doppel', 'Jeden Morgen genau eine, dann ist alles gelernt', reihe);
+// Seit 0.99.54: Das waren drei Drei-Sterne-Tage am Stück. Am vierten Morgen sagt Jacki deshalb den Großandrang an, sonst nichts mehr.
+const gelernt = (await sv()).lern.da;
+check(new Set(reihe).size === 4 && reihe[3] !== '' && !reihe.slice(0, 3).includes(reihe[3]) && gelernt.slice(-4).join() === 'vor,kontrolle,doppel,grossandrang', 'Jeden Morgen genau eine, zuletzt der verdiente Großandrang', { reihe, gelernt: gelernt.slice(-5) });
+await finish();
+await press('Shop', T.next);
+await waitFor(() => p.evaluate(() => !!window.__game.scene.getScene('Game').startOpen), 5000);
+await p.waitForTimeout(500);
+check(((await startNew())[0] ?? '') === '', 'Danach ist alles gelernt', await startNew());
 
 // ---------- 4. Alte Morgentafel mit ?titel ----------
 await seed(v3({ stars: 16, know: 9, news: 9, seen: 8, day: 10, story: undefined }), `${URL0}?titel`);

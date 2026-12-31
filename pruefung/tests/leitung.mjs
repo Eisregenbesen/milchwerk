@@ -139,11 +139,24 @@ try {
   });
   assert.deepEqual(bon,[1,0,1,'dorf',1,false]);
   await p.evaluate(()=>bild(215));
+  // Hochkant liegt Jackis Erklärung über den Zahlen des Bons: Erst zu Ende tippen, dann ist die Zeile darunter frei.
+  for(let k=0;k<6;k++){
+    const offen=await p.evaluate(()=>{
+      const t=shop.children.list.flatMap(o=>o.list??[]).find(o=>o.name==='jacki-weiter'&&o.text);
+      if(!t) return null;
+      const m=t.getWorldTransformMatrix(),r=g.canvas.getBoundingClientRect();
+      return [r.x+(m.tx+20)*r.width/g.scale.width,r.y+m.ty*r.height/g.scale.height];
+    });
+    if(!offen) break;
+    if(width<height) await p.touchscreen.tap(...offen);
+    else await p.mouse.click(...offen);
+    await p.evaluate(()=>bild(30));
+  }
   await foto('bon');
   const abrechnung=()=>p.evaluate(()=>[sv.taler,sv.stadt,sv.totalEarned,sv.city.kampf.schutz,sv.zahl.tage,sv.day]);
   const vorher=await abrechnung();
   await tap('bon-ziel');
-  assert.ok(await p.evaluate(()=>!!shop.children.getByName('vorhaben-wechsel')?.active));
+  assert.ok(await p.evaluate(()=>!!shop.children.getByName('vorhaben-zu')?.active));
   await foto('bon-ziel');
   await tap('vorhaben-zu');
   assert.equal(await p.evaluate(()=>!!shop.children.getByName('vorhaben-zu')?.active),false);

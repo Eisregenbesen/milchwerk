@@ -1,7 +1,9 @@
 // Sprechblasen der Wünsche verdecken sich nie (0.40): Stehen Leute mit Wunsch dicht beieinander, bleibt die vordere Blase an ihrem
-// Platz, die hintere rückt darüber und bekommt einen längeren Zipfel. Jeder Tipp trifft genau die Blase, auf die er zielt.
+// Platz, die hintere rückt darüber. Jeder Tipp trifft genau die Blase, auf die er zielt.
+// Seit 0.99.54 (große Schrift) ist der Schritt 52 statt 46, und Blasen weichen auch den Schildern der Märkte, des Baulands und der Häuser aus.
 // node tests/blasen.mjs <port|land>   (URL= für einen anderen Build)
 import { chromium } from '/home/user/milchwerk/node_modules/playwright-core/index.mjs';
+import { readFileSync } from 'node:fs';
 import { laden } from './_laden.mjs';
 const [fmt = 'port', L = 'de'] = process.argv.slice(2);
 const VW = fmt === 'port' ? 720 : 1280, VH = fmt === 'port' ? 1280 : 720;
@@ -78,6 +80,9 @@ const steals = (list) => list.filter((a) => list.some((c) => c.id !== a.id && Ma
 
 // ---------- 1. Drei Wünsche, die Leute stehen weit auseinander: Keine Blase rückt ----------
 await C(`city.wishes = [{ id: 900, kind: 'bewohner', items: { rohmilch: 2 } }, { id: 901, kind: 'bewohner', items: { rohmilch: 3 } }, { id: 902, kind: 'besucher', items: { rohmilch: 4 }, crate: { chain: 'holz', tier: 2 } }]; city.wishId = 903;`);
+// Bis Teil 4 geht es nur um die Blasen untereinander: Die Schilder zählen so lange nicht (`__schilder`).
+await p.evaluate(`(() => { const m = ${M}; window.__schilder = false; for (const k of ['marktSchilder', 'baulandSchilder', 'hausSchilder']) { let da = m[k]; Object.defineProperty(m, k, { configurable: true, get: () => (window.__schilder || window.__baut ? da : []), set: (v) => { da = v; } }); }
+  const bau = m.buildTags.bind(m); m.buildTags = () => { window.__baut = true; try { bau(); } finally { window.__baut = false; } }; })()`);
 await tick();
 let who = await carriers();
 check(who.length === 3, 'Drei Leute tragen einen Wunsch', JSON.stringify(who.map((w) => [w.wish, w.guest])));
@@ -93,7 +98,7 @@ for (const z of [0.6, 0.9, 1.4]) {
   await lookAt(900, z);
   bs = await bubbles();
   const ups = bs.map((x) => x.up).sort((a, c) => a - c);
-  check(bs.length === 3 && !clash(bs).length && !steals(bs).length && JSON.stringify(ups) === '[0,46,92]', `Derselbe Fleck, Zoom ${z}: drei Blasen übereinander, keine verdeckt eine andere`, JSON.stringify(bs));
+  check(bs.length === 3 && !clash(bs).length && !steals(bs).length && JSON.stringify(ups) === '[0,52,104]', `Derselbe Fleck, Zoom ${z}: drei Blasen übereinander, keine verdeckt eine andere`, JSON.stringify(bs));
   if (z === 0.6) {
     check(!!free && bs.some((x) => x.up === 0 && x.x === free.x && x.y === free.y), 'Die vorderste Blase sitzt dort, wo sie auch allein säße', JSON.stringify([free, bs]));
     await shot('2stapel');
@@ -105,7 +110,9 @@ for (const z of [0.6, 0.9, 1.4]) {
 }
 
 // ---------- 3. Dicht nebeneinander: nur wer wirklich überlappt, rückt nach oben ----------
-await stand([0, 50, 420]);
+// Die dritte Person steht wirklich abseits: Biegt die Straße dort ab, stünde sie sonst unter der gerückten Blase.
+const abseits = await p.evaluate(`(() => { const m = ${M}, a = m.walkers.find((w) => w.wish === 900), x = m.roadAt(a.s).x; return [420, -420, 700, -700, 1000, -1000].find((d) => Math.abs(m.roadAt(a.s + d).x - x) * 0.6 > 140) ?? 420; })()`);
+await stand([0, 50, abseits]);
 await lookAt(900, 0.6);
 bs = await bubbles();
 let near2 = bs.filter((x) => x.id !== 902);
@@ -135,6 +142,168 @@ for (const id of [902, 901, 900]) {
 }
 bs = await bubbles();
 check(!bs.some((x) => x.id >= 900 && x.id <= 902), 'Alle drei Wünsche sind erfüllt');
+
+// ---------- 5. Mit Schildern (seit 0.99.54): Keine Blase liegt auf dem Namen eines Markts, seinem Stand, dem Schild vom Bauland, vom Bauhof oder vom Wachhaus ----------
+await C(`city.wishes = [{ id: 910, kind: 'bewohner', items: { rohmilch: 2 } }, { id: 911, kind: 'bewohner', items: { rohmilch: 3, brot: 2 } }, { id: 912, kind: 'besucher', items: { rohmilch: 4 } }]; city.wishId = 913; window.__schilder = true;`);
+await tick();
+// Alle drei stehen nacheinander genau hinter jedem sichtbaren Schild, in drei Zoomstufen.
+const hinterSchildern = () => p.evaluate(`(() => {
+  const m = ${M}, faul = []; let blicke = 0, gerueckt = 0;
+  for (const z of [m.zMin, 0.6, 0.9, 1.4]) for (const name of [...m.marktSchilder.map((q) => q[0]), ...m.hausSchilder]) for (const [dx, dy] of [[0, 0], [-60, 20], [70, 40], [0, 90]]) {
+    m.setView(name.wx, name.wy, z); m.apply();
+    if (!name.box.visible) continue;
+    m.followers.forEach((t, i) => { const w = m.toWorld(name.box.x + dx + i * 24, name.box.y + dy + 46); t.follow.fx = w.x; t.follow.fy = w.y; });
+    m.apply(); blicke++;
+    const da = [...m.marktSchilder.flat(), ...m.baulandSchilder, ...m.hausSchilder].filter((t) => t.box.visible && t.box.alpha > 0.5);
+    for (const t of m.followers.filter((t) => t.box.visible)) {
+      if (t.up) gerueckt++;
+      const b = Object.values(t.wunsch).find((f) => f.visible), y = t.box.y - 29;
+      for (const s of da) {
+        const x = s.box.x + (s.hit.ox ?? 0), sy = s.box.y + s.hit.oy;
+        if (Math.abs(t.box.x - x) < (b.width + s.hit.w) / 2 - 4 && Math.abs(y - sy) < 20 + s.hit.h / 2 - 4) faul.push([z.toFixed(2), name.id, dx, dy, t.id, s.kind, s.id].join(' '));
+      }
+    }
+  }
+  return { blicke, gerueckt, faul };
+})()`);
+const auf = await hinterSchildern();
+check(auf.blicke > 20 && auf.gerueckt > 20 && !auf.faul.length, 'Keine Blase liegt auf einem Schild, auch nicht hinter jedem Namen in vier Zoomstufen', JSON.stringify({ ...auf, faul: auf.faul.slice(0, 8), n: auf.faul.length }));
+await shot('5schilder');
+
+// ---------- 6. Bauhof und Wachhaus Wand an Wand (seit 0.99.54): Ihre Schilder decken sich nicht zu, jedes lässt sich antippen ----------
+await p.evaluate(`(() => {
+  const l = window.__save().city.town, y = l.placed.find((q) => q.id === 'bauhof'), weg = (f) => Math.hypot(f.c - y.c, f.r - y.r);
+  l.placed = l.placed.filter((q) => q.id !== 'wachhaus');
+  const f = ${M}.t.quarters[0].fields.filter((f) => !l.placed.some((q) => q.c === f.c && q.r === f.r) && !${M}.open.locked?.has(f.c + ',' + f.r)).sort((a, b) => weg(a) - weg(b))[0];
+  l.placed.push({ uid: 99001, id: 'wachhaus', level: 1, c: f.c, r: f.r });
+  window.__save().city.built.wachhaus = 1;
+})()`);
+await toMap(); await p.waitForTimeout(900);
+const paar = await p.evaluate(`(() => {
+  const m = ${M}, [a, b] = ['bauhof', 'wachhaus'].map((id) => m.hausSchilder.find((t) => t.id === id)), faul = []; let blicke = 0, gerueckt = 0;
+  if (!a || !b) return { fehlt: m.hausSchilder.map((t) => t.id), steht: window.__town.layout.placed.filter((q) => ['bauhof', 'wachhaus'].includes(q.id)), tueren: Object.keys(window.__town.doors) };
+  // Der Zettel mit Kampfkraft und Tagesboss macht das Schild am Wachhaus hoch, wie im Spiel nach der Übergabe.
+  // Gemessen wird das sichtbare Schild ohne den Schatten.
+  const rechteck = (t) => t.box.list.filter((o) => o.type === 'Container').reduce((r, o) => ({
+    l: Math.min(r.l, t.box.x + o.x - o.width / 2), r: Math.max(r.r, t.box.x + o.x + o.width / 2),
+    o: Math.min(r.o, t.box.y + o.y - o.height / 2), u: Math.max(r.u, t.box.y + o.y + o.height / 2),
+  }), { l: 1e9, r: -1e9, o: 1e9, u: -1e9 });
+  const auf = m.openHouse; let was = '';
+  m.openHouse = (q) => { was = q.id; };
+  const start = { ...b.anker };
+  for (const z of [0.6, 0.9, 1.4]) for (const dx of [-120, -60, -10, 0, 10, 60, 120]) for (const dy of [-60, -30, 0, 30, 60]) {
+    b.anker = { x: a.anker.x + dx / z, y: a.anker.y + dy / z };
+    m.setView(a.wx, a.wy, z); m.apply();
+    // Hier zählen nur die zwei Häuser. Steht gerade jemand mit einem Wunsch davor, bekommt seine Blase den Tipp, und das ist richtig so.
+    for (const t of m.followers) t.box.setVisible(false);
+    if (!a.box.visible || !b.box.visible) continue;
+    blicke++;
+    if (Math.abs(b.box.x - a.box.x - dx) > 2 || Math.abs(b.box.y - a.box.y - dy) > 2) gerueckt++;
+    const A = rechteck(a), B = rechteck(b), quer = Math.min(A.r, B.r) - Math.max(A.l, B.l), hoch = Math.min(A.u, B.u) - Math.max(A.o, B.o);
+    if (quer > 3 && hoch > 3) faul.push(['deckt', z, dx, dy, Math.round(quer), Math.round(hoch)].join(' '));
+    for (const [t, r] of [[a, A], [b, B]]) { was = ''; m.tap((r.l + r.r) / 2, (r.o + r.u) / 2); if (was !== t.id) faul.push(['Tipp', z, dx, dy, t.id, was].join(' ')); }
+  }
+  b.anker = start; m.apply();
+  m.openHouse = auf;
+  return { blicke, gerueckt, hoehe: b.hit.h, faul };
+})()`);
+check(paar.blicke > 60 && paar.gerueckt > 20 && !paar.faul.length, 'Bauhof und Wachhaus: Kein Schild deckt das andere, jeder Tipp trifft sein Haus', JSON.stringify({ ...paar, faul: paar.faul?.slice(0, 8), n: paar.faul?.length }));
+await shot('6haeuser');
+// Auch die Blasen der Wünsche lassen beide Schilder frei.
+await tick();
+const amHof = await hinterSchildern();
+check(amHof.blicke > 24 && amHof.gerueckt > 20 && !amHof.faul.length, 'Keine Blase liegt auf dem Schild vom Bauhof oder vom Wachhaus', JSON.stringify({ ...amHof, faul: amHof.faul.slice(0, 8), n: amHof.faul.length }));
+
+// ---------- 7. Jede Kasse lässt sich abholen (seit 0.99.54), auch unter dem Schild des Markts dahinter ----------
+const shops = (hier) => Object.fromEntries(ALL.filter((id) => id !== hier).map((id) => [id, shop({ taler: 3000, tillAt: Date.now() - 6 * 3600e3 })]));
+const stadt7 = (hier, lang = L) => v3({ mode: hier, lang, stadt: 40000, miles: ALL.map((id) => id + '-sterne'), shops: shops(hier), city: { ...cityA, goals: goals(6), made: { kuhweide: 6, baeckerei: 3 },
+  wishes: [{ id: 920, kind: 'bewohner', items: { rohmilch: 2 } }, { id: 921, kind: 'bewohner', items: { rohmilch: 3 } }, { id: 922, kind: 'besucher', items: { rohmilch: 4 } }], wishId: 923 } });
+for (const hier of ['hof', 'gross']) {
+  await seed(stadt7(hier)); await toMap();
+  await p.waitForFunction(`${M}.tags.some((t) => t.kind === 'voll') && !${M}.card`, null, { timeout: 20000 }).catch(() => check(false, 'Die vollen Kassen stehen auf der Karte'));
+  // Gerechnet: Über den ganzen Zoom liegt kein Schild auf Münze oder Zettel, und beim Zoomen springt nichts.
+  const lage = await p.evaluate(`(() => {
+    const m = ${M}, deckt = [], sprung = [], fremd = []; let paare = 0, tipps = 0;
+    const schilder = () => m.tags.filter((t) => ['name', 'stand', 'bauhof', 'tor'].includes(t.kind) && t.box.visible && t.box.alpha > 0.5);
+    const mass = (t) => { const c = t.box.list[0]; return t.kind === 'blase' ? [t.box.x, t.box.y - 42, 70, 84] : [t.box.x + c.x, t.box.y + c.y, c.width, c.height]; };
+    const zeit = m.time.now;
+    for (const id of ${JSON.stringify(ALL)}) {
+      const q = m.t.quarters.find((q) => q.market === id); let vor = null;
+      for (let z = 1.5; z >= m.zMin; z *= 0.98) {
+        m.setView(q.mid.x, q.mid.y, z);
+        const da = m.tags.filter((t) => ['blase', 'voll'].includes(t.kind) && t.id === id && t.box.visible && t.box.alpha > 0.5);
+        for (const t of da) for (const s of schilder()) {
+          paare++;
+          const a = mass(t), b = mass(s), quer = (a[2] + b[2]) / 2 - Math.abs(a[0] - b[0]), hoch = (a[3] + b[3]) / 2 - Math.abs(a[1] - b[1]);
+          // Im letzten Stück vor der Grenze darf es eng werden, dort liegt die Münze vorn.
+          if (quer > 8 && hoch > 4 && z > 0.54) deckt.push([z.toFixed(2), t.kind, id, s.kind, s.id, Math.round(quer) + 'x' + Math.round(hoch)].join(' '));
+        }
+        const blase = da.find((t) => t.kind === 'blase'), nun = blase && blase.box.y - m.toScreen(blase.wx, blase.wy).y + blase.lift * z;
+        if (blase && vor !== null && Math.abs(nun - vor) > 14) sprung.push([z.toFixed(2), id, Math.round(nun - vor)].join(' '));
+        vor = blase ? nun : null;
+      }
+    }
+    // Und getippt: Auf jeder Kasse und jeder Ware gewinnt nie ein Schild.
+    let was = null;
+    const fns = m.tags.filter((t) => t.hit).map((t) => [t, t.hit.fn]);
+    for (const [t] of fns) t.hit.fn = () => { was = t; };
+    for (const q of m.t.quarters) for (const z of [m.zMin, m.quarterZoom(), 1.2]) {
+      m.setView(q.mid.x, q.mid.y, z);
+      for (const t of m.tags.filter((t) => ['blase', 'ware'].includes(t.kind) && t.box.visible && t.box.alpha > 0.5 && t.box.x > 40 && t.box.x < ${VW} - 40 && t.box.y > 160 && t.box.y < ${VH} - 40)) for (const [x, y] of [[0, -42], [-20, -50], [20, -50], [0, -20], [0, -70]]) {
+        was = null; tipps++;
+        m.tap(t.box.x + x, t.box.y + y);
+        if (!was || ['name', 'stand', 'bauhof', 'tor', 'schild'].includes(was.kind)) fremd.push([z.toFixed(2), t.kind, t.id, x, y, 'trifft', was?.kind, was?.id].join(' '));
+      }
+    }
+    for (const [t, fn] of fns) t.hit.fn = fn;
+    return { paare, tipps, deckt, sprung, fremd };
+  })()`);
+  check(lage.paare > 500 && !lage.deckt.length, `Kassen (${hier}): Kein Schild liegt auf einer Münze oder ihrem Zettel`, JSON.stringify([lage.paare, lage.deckt.length, lage.deckt.slice(0, 8)]));
+  check(!lage.sprung.length, `Kassen (${hier}): Beim Zoomen springt keine Münze`, JSON.stringify(lage.sprung.slice(0, 8)));
+  check(lage.tipps > 100 && !lage.fremd.length, `Kassen (${hier}): Kein Schild fängt den Tipp auf Münze oder Ware ab`, JSON.stringify([lage.tipps, lage.fremd.length, lage.fremd.slice(0, 8)]));
+  // Mit dem Finger: Jede Kasse, ganz herausgezoomt und im gewohnten Blick auf das Viertel, an drei Stellen der Münze.
+  const daneben = []; let geholt = 0;
+  for (const id of ALL.filter((id) => id !== hier)) for (const blick of ['zMin', 'viertel']) for (const [dx, dy] of blick === 'viertel' ? [[0, -42], [-18, -56], [16, -24]] : [[0, -42], [0, -62]]) {
+    const o = await p.evaluate(`(() => { const m = ${M}; if (m.card) m.closeCard(false); window.__save().shops['${id}'].tillAt = Date.now() - 6 * 3600e3; m.buildTags();
+      const q = m.t.quarters.find((q) => q.market === '${id}'); m.setView(q.mid.x, q.mid.y, '${blick}' === 'zMin' ? m.zMin : m.quarterZoom());
+      const t = m.tags.find((t) => t.kind === 'blase' && t.id === '${id}' && t.box.visible); window.__vor = window.__save().stadt; return t && { x: t.box.x + ${dx}, y: t.box.y + ${dy} }; })()`);
+    if (!o) { daneben.push(`${id} ${blick}: keine Münze`); continue; }
+    await tap(o); await p.waitForTimeout(120);
+    const r = await p.evaluate(`(() => ({ geld: window.__save().stadt - window.__vor, blatt: ${M}.card ? ${M}.card.id : null }))()`);
+    if (r.geld > 0 && !r.blatt) geholt++; else daneben.push(`${id} ${blick} ${dx},${dy}: ${JSON.stringify(r)}`);
+  }
+  check(geholt === 30 && !daneben.length, `Kassen (${hier}): Jeder Tipp auf eine Münze bringt das Geld in die Stadtkasse`, JSON.stringify([geholt, daneben]));
+  await p.evaluate(`(() => { const m = ${M}; for (const s of Object.values(window.__save().shops)) s.tillAt = Date.now() - 6 * 3600e3; m.buildTags(); const q = m.t.quarters.find((q) => q.market === '${hier === 'gross' ? 'feinkost' : 'gross'}'); m.setView(q.mid.x, q.mid.y, m.quarterZoom()); })()`);
+  await p.waitForTimeout(300); await shot('7kassen_' + hier);
+}
+
+// ---------- 8. Preise im Bau-Modus (seit 0.99.54): Keiner liegt auf einem Namen, auf „Bauland“ oder auf der Nadel ----------
+// Der Stand mit sechs Märkten: Das Schild „Bauland“ vom Bahnhofsviertel steht genau bei den Grundstücken am Feinkostladen.
+for (const lang of ['de', 'es']) {
+  await seed({ ...JSON.parse(readFileSync(new URL('./staende/feinkost.json', import.meta.url), 'utf8')), lang }); await toMap();
+  await p.evaluate(`${M}.enterBuild()`); await p.waitForTimeout(400);
+  const preise = await p.evaluate(`(() => {
+    const m = ${M}, auf = []; let paare = 0;
+    const mass = (t) => {
+      if (t.kind === 'nadel') return [t.box.x, t.box.y - 32, 40, 62];
+      if (t.kind === 'schild') return [t.box.x + t.hit.ox, t.box.y + t.hit.oy, t.hit.w, t.hit.h];
+      const c = t.box.list[0]; return [t.box.x + c.x, t.box.y + c.y, c.width, c.height];
+    };
+    for (const q of m.t.quarters) for (const z of [m.zMin, 0.6, 0.75, 0.9, 1.1, 1.4]) {
+      m.setView(q.mid.x, q.mid.y, z);
+      const da = m.tags.filter((t) => t.box.visible && t.box.alpha > 0.3);
+      for (const g of da.filter((t) => t.kind === 'grund')) for (const s of da.filter((t) => ['name', 'schild', 'nadel', 'bauhof', 'tor'].includes(t.kind))) {
+        paare++;
+        const a = mass(g), b = mass(s), quer = (a[2] + b[2]) / 2 - Math.abs(a[0] - b[0]), hoch = (a[3] + b[3]) / 2 - Math.abs(a[1] - b[1]);
+        if (quer > 3 && hoch > 3) auf.push([z.toFixed(2), g.id, s.kind, s.id ?? '', Math.round(quer) + 'x' + Math.round(hoch)].join(' '));
+      }
+    }
+    return { paare, auf };
+  })()`);
+  check(preise.paare > 100 && !preise.auf.length, `Bau-Modus ${lang}: Kein Preis liegt auf einem Namen, auf dem Bauland oder auf der Nadel`, JSON.stringify([preise.paare, preise.auf.length, preise.auf.slice(0, 8)]));
+  await p.evaluate(`(() => { const m = ${M}, q = m.t.quarters.find((q) => q.market === 'feinkost'); m.setView(q.mid.x, q.mid.y, m.quarterZoom()); })()`);
+  await p.waitForTimeout(300); await shot('8preise_' + lang);
+}
 
 console.log('errors', errs);
 check(!errs.length, 'Keine Fehler in der Konsole');
