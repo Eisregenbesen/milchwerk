@@ -125,7 +125,7 @@ async function eigene() {
       check(Object.keys(v.spots).filter((k) => k.startsWith('u:')).length === 5 + (an ? hier.length : 0), `${mode}: ${an ? `fünf Grundausbauten und ${hier.length} eigene` : 'Schalter aus, nur die fünf Grundausbauten'}`, Object.keys(v.spots));
     }
     const ups = (await sv()).upgrades;
-    check(mode === 'hof' ? !ups.glocke : ups.glocke === 2 && ups.kombo === 2 && ups.regal === 1 && ups.kuehl === 2 && ups.laster === 1, `${mode}: ${mode === 'hof' ? 'nichts mitgebracht' : 'Glocke 2, Finger 2, Fächer 1, Matte 2 und Wagen 1 sind mitgekommen'}`, ups);
+    check(mode === 'hof' ? !ups.glocke : ups.glocke === 2 && ups.kombo === 2 && ups.regal === 1 && ups.kuehl === 2 && !ups.laster, `${mode}: ${mode === 'hof' ? 'nichts mitgebracht' : 'Glocke 2, Finger 2, Fächer 1 und Matte 2 sind mitgekommen, der Wagen nicht'}`, ups);
     const ys = [...hier.map((e) => v.spots[`u:${e.id}`]?.y), ...['regal', 'glocke', 'kombo', 'kuehl', 'laster'].map((k) => v.spots[`u:${k}`]?.y)];
     check(Math.max(...ys.slice(0, hier.length)) < Math.min(...ys.slice(hier.length)), `${mode}: Die eigenen stehen allein oben`, ys.map(Math.round));
     if (mode !== 'hof') {
@@ -141,13 +141,13 @@ async function eigene() {
       }
       for (const knapp of [false, true]) {
         const f = await herkunft(knapp), wo = `${mode}${gross ? ', große Schrift' : ''}${knapp ? ', danach fehlt die Miete' : ''}`;
-        const fehlt = f.filter((x) => x.key.startsWith('u:e_') ? !x.her : her ? !x.her.includes(her) : x.her);
-        check(f.length === 5 + hier.length && !fehlt.length, `${wo}: Bei jedem Ausbau steht, woher er kommt`, fehlt);
+        const fehlt = f.filter((x) => x.key.startsWith('u:e_') ? !x.her : her && x.key !== 'u:laster' ? !x.her.includes(her) : x.her);
+        check(f.length === 5 + hier.length && !fehlt.length, `${wo}: Bei jedem Ausbau steht, woher er kommt, beim Lieferwagen nichts`, fehlt);
         check(!f.some((x) => x.raus.length || x.px < mindest - 0.05), `${wo}: alles im Feld und groß genug`, f.filter((x) => x.raus.length || x.px < mindest - 0.05));
         if (knapp && m > 1) check(f.some((x) => x.miete), `${wo}: Der Hinweis auf die Miete steht da`);
       }
       if (gross) {
-        await tap(v.spots['u:laster']);
+        await tap(v.spots['u:kuehl']);
         await shot(`9_gross_${mode}`);
         await p.evaluate(() => { const s = window.__game.scene.getScene('Shop'); window.__save().bigText = false; s.scene.restart(s.stats); });
         await p.waitForTimeout(900);

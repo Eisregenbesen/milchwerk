@@ -124,7 +124,7 @@ const named = pr.kunden.filter((k) => k.wish !== null);
 check(named.length >= 1 && named.every((k) => wer[String(k.wish)] === k.face), 'manche Wünsche hat jemand aus dem Album (fest gespeichert)', { wer, named: named.map((k) => [k.face, k.wish]) });
 // Wünsche mit Namen: Name vorn in der Blase
 const names = await p.evaluate(() => window.__album.KUNDEN.map((k) => window.__album.st(k.name)));
-const bubbles = await p.evaluate(`${M}.followers.map((t) => ({ id: t.id, texts: t.box.list.flatMap((o) => o.list ? o.list : [o]).flatMap((o) => o.list ? o.list : [o]).filter((o) => o.type === 'Text').map((o) => o.text) }))`);
+const bubbles = await p.evaluate(`${M}.followers.map((t) => ({ id: t.id, texts: (function tief(o) { return o.type === 'Text' ? [o.text] : (o.list ?? []).flatMap(tief); })(t.box) }))`);
 for (const k of named) {
   const bb = bubbles.find((x) => x.id === String(k.wish));
   check(!!bb && bb.texts.includes(names[k.face]), `Blase des Wunschs ${k.wish} beginnt mit ${names[k.face]}`, bb);
@@ -215,7 +215,8 @@ const x0 = (await probe()).tiere.find((t) => t.id === 'igel').wx;
 await p.waitForTimeout(1200);
 const x1 = (await probe()).tiere.find((t) => t.id === 'igel').wx;
 check(Math.abs(x1 - x0) > 3, 'er läuft herum', { x0, x1 });
-// Echter Tipp auf den Igel
+// Echter Tipp auf den Igel. Ist die Rohmilch inzwischen fertig, hängt ihre Blase vor ihm und bekäme den Tipp: Die Weide fängt neu an.
+await p.evaluate(`(() => { window.__save().city.made.kuhweide = 0; ${M}.goodsTick(); })()`);
 await tap(await unbedeckt(async () => { ig = (await probe()).tiere.find((t) => t.id === 'igel'); return { x: ig.x, y: ig.y - 10 }; }), 30);
 const hop = await p.evaluate(`(() => { const b = ${M}.leben.beasts.find((x) => x.tier.id === 'igel'); return { hop: b.hop, y: b.img.y }; })()`);
 check(hop.hop > 0 || hop.y < 0, 'er hüpft', hop);

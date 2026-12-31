@@ -1,5 +1,7 @@
 // Vom leeren Hof bis zur Eröffnung des Milchwerks. Für jeden Lauf ein neues Browserprofil.
 // REISE=normal URL=http://127.0.0.1:5366/ AUSGABE=/tmp/lauf node tests/schichtbilanz.mjs
+// EIGEN=0: ohne eigene Ausbauten. ANDRANG=0: nie Großandrang, sonst nehmen ihn nur flink und normal (beides seit 0.99.54, siehe schichtbilanz.mjs).
+// WAGEN=1: nach der Einkaufsliste auch den Lieferwagen und die zweite Stufe von Kühlmatte und Flinken Fingern.
 // FRUEH=1: den Hofladen gleich nach dem 20. Stern verlassen, ohne Filialleitung (seit 0.99.54). BIS=dorf: nach diesem Markt aufhören.
 import {rolldown} from 'rolldown';
 import {resolve} from 'node:path';
@@ -26,7 +28,7 @@ export async function kampagne(page,out,version) {
  const {output}=await bundle.generate({format:'iife',name:'aufbau'});
  await bundle.close();
  await page.addScriptTag({content:output[0].code});
- await page.evaluate(({drag,fehlgriff,zwischenstand,art,alltag})=>{
+ await page.evaluate(({drag,fehlgriff,zwischenstand,art,alltag,wagen})=>{
    const g=__game,sv=__save(),c=__city,src=c.src,karte=__town.source,s=src.city,stadt=aufbau.town();
    if(!zwischenstand&&(sv.stars||sv.taler||sv.stadt||sv.mode!=='hof'||sv.day!==1||sv.miles.length))throw Error('Kein frischer Hof');
    Object.assign(sv,{tutDone:true,started:true,sound:0,music:0,calm:true});
@@ -37,6 +39,7 @@ export async function kampagne(page,out,version) {
    const plan=['u:glocke','u:kombo','u:regal','u:kuehl','u:glocke','h:kasse','t:milch','g:joghurt','h:molkerei','t:drinks','h:strom','h:korb','h:pfand','g:butter','t:kuehl','g:kaese','h:dispo','leitung'];
    if(art==='lernen')plan.splice(0,plan.length,'u:kuehl','u:regal','h:kasse','u:glocke','t:milch','u:kombo','g:joghurt','h:pfand','t:kuehl','h:korb','h:strom','g:butter','h:molkerei','g:kaese','t:drinks','h:dispo','leitung');
    if(art==='risiko')plan.splice(0,plan.length,'u:kombo','u:kombo','u:glocke','u:regal','t:milch','t:drinks','h:dispo','g:joghurt','u:kuehl','h:kasse','h:molkerei','t:kuehl','h:strom','h:korb','h:pfand','g:butter','g:kaese','leitung');
+   if(wagen)plan.push('u:laster','u:laster','u:kuehl','u:kombo');
    const kauf=()=>{
      const soll={},liste=[];
      tafel.sortiment();
@@ -56,6 +59,7 @@ export async function kampagne(page,out,version) {
        liste.push([key,a.preis]);
        if(art==='lernen'&&liste.length>=2)break;
      }
+     liste.push(...eigenerKauf(tafel));
      return liste;
    };
    let runde=0;
@@ -168,7 +172,7 @@ export async function kampagne(page,out,version) {
      return {markt,vorher,woche,verkauf,kassen,auftraege,bau,handel,verbunden,gebaut,eroeffnung,naechstes:liste[0]??projekt.id,ziel:c.goalStatus(src,q),
        geschafft:!!geschafft,stadt:src.taler(),aufgestellt:s.town?.placed.length,werk:karte.werkBuilt(),feste:s.tally.feste};
    };
- },{drag,fehlgriff,art,alltag,zwischenstand:!!process.env.ZWISCHENSTAND});
+ },{drag,fehlgriff,art,alltag,wagen:!!process.env.WAGEN,zwischenstand:!!process.env.ZWISCHENSTAND});
  if(process.env.ZWISCHENSTAND&&process.env.SUPERMARKT){
    // Ab der erspielten Eröffnung. Jede Folge behält Lager, Einkäufe, Schließungen und die Kassen.
    assert.equal(art,'langsam');

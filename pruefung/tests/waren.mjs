@@ -171,7 +171,7 @@ const rezept = () => p.evaluate(`(() => {
   const btns = s.hubBtns.filter((b) => b.kind === 'haus').map((b) => b.y);
   if (!r) return { name: null, top: bb.top, btns, H: s.scale.height };
   const text = [], bild = [], k = [];
-  r.list.forEach((c) => { if (c.type === 'Container') { k.push(c.scaleX); c.list.forEach((o) => { if (o.type === 'Text') text.push(o.text.replace(/\u00a0/g, ' ')); if (o.type === 'Image') bild.push(o.texture.key); }); } });
+  r.list.forEach((c) => { if (c.type === 'Container') { k.push(c.scaleX); c.list.forEach((o) => { if (o.type === 'Text') text.push(o.text.replace(/\u00a0/g, ' ')); if (o.name === 'fehlt') text.push('!'); if (o.type === 'Image') bild.push(o.texture.key); }); } });
   const b = r.list.filter((c) => c.type === 'Container').map((c) => c.getBounds());
   return { name: r.name, text, bild, k: Math.min(...k), top: bb.top, btns, H: s.scale.height, frei: b.length < 2 || b[0].right <= b[1].x, drin: b.every((q) => q.x >= sheet.x + r.x && q.right <= sheet.x + r.x + r.width) };
 })()`);

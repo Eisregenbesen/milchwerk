@@ -1,8 +1,9 @@
 // Die Feier nach dem Bauen im Bauhof (seit 0.99.54), `fertigFeier` in BauhofScene.ts:
 // 1. Bauen: Titel, echtes Haus, beide Knöpfe. Bezahlt und gezählt wird genau einmal. In der ersten halben Sekunde zählt kein Tipp.
-// 2. „Im Bauhof bleiben“ und die Zurück-Taste schließen nur. „Jetzt aufstellen“ geht auf die Karte und merkt sich das Haus.
-//    Die Karte öffnet dabei kein fremdes Blatt und sagt neue Tiere an wie bei jedem Besuch. War es die letzte Aufgabe des Viertels,
-//    feiert die Karte zuerst das Viertelfest.
+// 2. „Im Bauhof bleiben“ und die Zurück-Taste schließen nur. „Jetzt aufstellen“ geht auf die Karte: Dort liegt das Haus in der Hand,
+//    und ein freies Feld ist im Bild. Auch nach dem Drehen. Ein Tipp stellt es auf. Passt es nirgends, steht der Hinweis da.
+//    Die Karte öffnet dabei kein fremdes Blatt und sagt neue Tiere danach an wie bei jedem Besuch. War es die letzte Aufgabe des
+//    Viertels, feiert die Karte zuerst das Viertelfest, dann liegt das Haus in der Hand. Ein offenes Blatt geht ebenso vor.
 // 3. Ein Markt führt ohne Ziel zur Karte. Während der Übergabe gibt es nur „Weiter“. Das Milchwerk behält seine eigenen Schilder.
 // 4. „Weniger Bewegung“: kein Konfetti, das Haus steht sofort groß da.
 // 5. Drehen mitten in der Feier: Sie steht gleich wieder da, einmal angemeldet, ohne zweites Bezahlen.
@@ -65,6 +66,26 @@ async function drehe(b, hoch) {
   await h.g(() => __mess.schritt(3));
 }
 const weiter = (n) => h.g((n) => __mess.schritt(n), n);
+/** Was auf der Karte in der Hand liegt, und ob das erste freie Feld dafür im Bild ist. */
+const hand = () => h.g(() => {
+  const s = __mess.szene(), b = s.probeBuild();
+  const at = b.free && s.toScreen((b.free.c + 0.5) * 96, (b.free.r + 0.5) * 96);
+  return { bauen: b.building, art: b.pick?.kind ?? null, id: b.id, frei: b.free, at, blatt: s.card?.id ?? null, fest: !!s.festBox, warten: s.platz, stock: b.stock, placed: b.placed, B: __game.scale.width, H: __game.scale.height,
+    schrift: __mess.texte().map((t) => t.text.replace(/\n/g, ' ')) };
+});
+/** Wartet, bis das Haus in der Hand liegt und die Karte steht. */
+async function inDerHand(id, was) {
+  const da = await h.bis(() => __mess.szene().building && !__mess.szene().fly, null, was).then(() => true, () => false);
+  const x = await hand();
+  pruefe(da && x.art === 'stock' && x.id === id && x.blatt === null && x.warten === null, was, x);
+  pruefe(!!x.frei && x.at.x > 0 && x.at.x < x.B && x.at.y > 0 && x.at.y < x.H, `${was}: Ein freies Feld ist im Bild`, x);
+  return x;
+}
+/** Dreht das Gerät auf der Karte. */
+async function dreheKarte(b, hoch) {
+  await h.p.setViewportSize({ width: b, height: hoch });
+  await h.bis(([b, hoch]) => { const r = __game.canvas.getBoundingClientRect(), s = __mess.szene(); return (r.width < r.height) === (b < hoch) && Math.max(r.width / b, r.height / hoch) > 0.95 && s?.scene.key === 'Map' && s.tags?.length > 0 && Math.abs(s.zFitNow() - s.zFit) < 1e-6; }, [b, hoch], 'Karte gedreht');
+}
 const helfer = () => h.g(() => { __mess.finde = (name) => __mess.alles().find((o) => o.name === name); });
 
 for (const lang of sprachen) {
@@ -133,9 +154,49 @@ for (const lang of sprachen) {
   await tipp('feier:los');
   await tipp('feier:los');
   await h.bis(() => __mess.szene()?.scene.key === 'Map' && __mess.szene().tags?.length > 0, null, 'die Karte');
+  await inDerHand('schule', '„Jetzt aufstellen“: Das Haus liegt in der Hand');
   await weiter(60);
   l = await lage();
   pruefe(l.szene === 'Map' && l.blatt === null && !l.offen, '„Jetzt aufstellen“ führt auf die Karte, kein fremdes Blatt geht auf', l);
+  await h.luft();
+  await h.foto(`${form}_${lang}_in_der_hand`);
+  await dreheKarte(FORMEN[form].h, FORMEN[form].w);
+  await inDerHand('schule', 'Nach dem Drehen liegt es noch in der Hand');
+  await dreheKarte(FORMEN[form].w, FORMEN[form].h);
+  const vorher = await inDerHand('schule', 'Zurückgedreht ebenso');
+  // Die Preisschilder der Grundstücke sind fingergroß. Wo das Haus hinpasst, geht trotzdem das Feld vor.
+  const schilder = await h.g(() => {
+    const s = __mess.szene(), blick = { x: s.view.x, y: s.view.y, z: s.view.z }, r = { punkte: 0, feld: 0, schild: 0, falsch: [] };
+    const plan = s.tapBuild, blatt = s.openPlot;
+    let was = '';
+    s.tapBuild = () => { was = 'feld'; };
+    s.openPlot = () => { was = 'schild'; };
+    for (const z of [0.6, 0.9, 1.3]) for (const id of s.tags.filter((t) => t.kind === 'grund').map((t) => t.id)) {
+      const t = s.tags.find((x) => x.kind === 'grund' && x.id === id);
+      s.setView(t.wx, t.wy, z);
+      __mess.schritt(2);
+      if (!t.box.visible || t.box.alpha < 0.5) continue;
+      for (const fx of [-0.45, 0, 0.45]) for (const fy of [-0.45, -0.2, 0, 0.2, 0.45]) {
+        const x = t.box.x + fx * t.hit.w, y = t.box.y + fy * t.hit.h, w = s.toWorld(x, y);
+        const c = Math.floor(w.x / 96), f = Math.floor(w.y / 96);
+        const passt = s.kindUnder(x, y) === 'bauland' && s.t.quarters.some((q) => s.open[q.n] && q.fields.some((g) => g.c === c && g.r === f)) && !s.open.locked?.has(`${c},${f}`) && !s.houseAt(w);
+        was = '';
+        s.tap(x, y);
+        r.punkte++;
+        r[passt ? 'feld' : 'schild']++;
+        if (was !== (passt ? 'feld' : 'schild')) r.falsch.push([id, z, fx, fy, passt, was]);
+      }
+    }
+    s.tapBuild = plan; s.openPlot = blatt; s.view = blick; s.apply();
+    __mess.schritt(2);
+    return r;
+  });
+  pruefe(schilder.feld > 0 && schilder.schild > 0 && !schilder.falsch.length, 'Neben und unter einem Preisschild zählt das freie Feld, sonst das Grundstück', { ...schilder, falsch: schilder.falsch.slice(0, 6) });
+  await h.g((at) => { const s = __mess.szene(); s.tap(at.x, at.y); }, vorher.at);
+  await weiter(4);
+  const nachher = await hand();
+  pruefe(nachher.placed === vorher.placed + 1 && nachher.stock === vorher.stock - 1, 'Ein Tipp auf das freie Feld stellt es auf', { vorher, nachher });
+  await h.g(() => { const s = __mess.szene(); if (s.building) s.exitBuild(); });
   const ansage = await h.bis(() => !!__mess.szene().children.getByName('lebenNews'), null, 'das neue Tier').then(() => true, () => false);
   pruefe(ansage, 'Die Karte sagt danach das neue Tier an');
 
@@ -146,6 +207,45 @@ for (const lang of sprachen) {
   await h.bis(() => __mess.szene()?.scene.key === 'Map' && __mess.szene().tags?.length > 0, null, 'die Karte mit dem Viertelfest');
   const fest = await h.bis(() => !!__mess.szene().festBox, null, 'das Viertelfest').then(() => true, () => false);
   pruefe(fest, 'War es die letzte Aufgabe des Viertels, feiert die Karte zuerst das Viertel');
+  await weiter(40);
+  let x = await hand();
+  pruefe(!x.bauen && x.warten === 'kaeserei', 'Solange gefeiert wird, wartet das Haus', x);
+  await dreheKarte(FORMEN[form].h, FORMEN[form].w);
+  await h.bis(() => !!__mess.szene().festBox, null, 'das Viertelfest nach dem Drehen');
+  await dreheKarte(FORMEN[form].w, FORMEN[form].h);
+  await h.bis(() => !!__mess.szene().festBox, null, 'das Viertelfest zurückgedreht');
+  await weiter(20);
+  await h.g(() => __mess.szene().endFest());
+  await inDerHand('kaeserei', 'Nach dem Viertelfest liegt das Haus in der Hand');
+  await h.g(() => __zurueck());
+  await weiter(20);
+  x = await hand();
+  pruefe(!x.bauen && x.blatt === null, 'Die Zurück-Taste legt es weg, danach kommt es nicht von selbst wieder', x);
+
+  h.ort(`Blatt offen ${lang}`);
+  await baue('bauernhaus');
+  await weiter(15);
+  await tipp('feier:los');
+  await h.bis(() => __mess.szene()?.scene.key === 'Map' && __mess.szene().tags?.length > 0, null, 'die Karte');
+  await h.g(() => __mess.szene().openOverview(false));
+  await weiter(30);
+  x = await hand();
+  pruefe(!x.bauen && x.blatt === 'uebersicht' && x.warten === 'bauernhaus', 'Ein offenes Blatt geht vor', x);
+  await h.g(() => __mess.szene().closeCard());
+  await inDerHand('bauernhaus', 'Ist das Blatt zu, liegt das Haus in der Hand');
+
+  h.ort(`Kein Platz ${lang}`);
+  await baue('hochhaus');
+  await weiter(15);
+  // Ohne freies Feld: Alles Bauland ist mit Büschen zugestellt.
+  await h.g(() => { const s = __town.layout; const t = __mess.szene().scene.manager.getScene('Map').t; let uid = 90000; s.placed = s.placed.filter((p) => p.id === 'bauhof'); s.stock = s.stock.filter((p) => p.id === 'hochhaus'); window.__voll = t.quarters.flatMap((q) => q.fields.map((f) => ({ uid: uid++, id: 'baum', level: 1, c: f.c, r: f.r }))); s.placed.push(...__voll); __save().city.built.baum = __voll.length; });
+  await tipp('feier:los');
+  await h.bis(() => __mess.szene()?.scene.key === 'Map' && __mess.szene().tags?.length > 0 && __mess.szene().building, null, 'der Bau-Modus ohne Platz');
+  await weiter(10);
+  x = await hand();
+  pruefe(x.bauen && x.id === 'hochhaus' && !x.frei && x.blatt === null, 'Ohne freies Feld geht der Bau-Modus auf', { ...x, schrift: 0 });
+  await h.luft();
+  await h.foto(`${form}_${lang}_kein_platz`);
 
   h.ort(`Markt ${lang}`);
   await h.g(() => { delete __save().shops.bahnhof; });

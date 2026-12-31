@@ -63,6 +63,8 @@ const T = {
   locked: { de: 'Erst erschließen:', en: 'Open up first:', es: 'Primero urbaniza:', ru: 'Сначала освой:' }[L],
   top: { de: 'Höchste Stufe', en: 'Top level', es: 'Nivel máximo', ru: 'Высший уровень' }[L],
   bio: { de: 'Gartenviertel', en: 'Garden quarter', es: 'Barrio de los jardines', ru: 'Садовый квартал' }[L],
+  // Passt die Zeile neben den anderen Texten nicht, steht seit 0.99.54 die kurze Fassung da statt kleinerer Schrift.
+  stockKurz: (n) => ({ de: `Stadtlager (bis ${n})`, en: `Warehouse (up to ${n})`, es: `Almacén (hasta ${n})`, ru: `Склад (до ${n})` }[L]),
   stock: (n) => ({ de: `Stadtlager (je Ware bis ${n})`, en: `Town warehouse (up to ${n} of each)`, es: `Almacén de la ciudad (hasta ${n} de cada)`, ru: `Городской склад (каждого товара до ${n})` }[L]),
   page: (n, of) => ({ de: `Seite ${n} von ${of}`, en: `Page ${n} of ${of}`, es: `Página ${n} de ${of}`, ru: `Страница ${n} из ${of}` }[L]),
   done: { de: 'Fertig', en: 'Done', es: 'Listo', ru: 'Готово' }[L],
@@ -97,7 +99,7 @@ await hub('auftraege');
 let hb = await btns();
 let ct = await cardTexts();
 check((await cardId()) === 'brett' && hb.filter((x) => x.kind === 'tab').map((x) => x.id).join() === 'auftraege,liefern,wuensche,helfer,projekte' && T.tabs.every((x) => ct.includes(x)), 'Das Auftragsbrett hat fünf Reiter: Aufträge, Märkte, Wünsche, Helfer, Projekte', JSON.stringify(hb.filter((x) => x.kind === 'tab').map((x) => x.id)));
-check(has(ct, T.stock(50)), 'Das Stadtlager fasst 50 Stück je Ware', JSON.stringify(ct.filter((x) => /50/.test(x))));
+check(has(ct, T.stock(50)) || has(ct, T.stockKurz(50)), 'Das Stadtlager fasst 50 Stück je Ware', JSON.stringify(ct.filter((x) => /50/.test(x))));
 await hubTap('tab', 'helfer');
 ct = await cardTexts();
 hb = await btns();
@@ -134,7 +136,8 @@ await hubTap('helfer', 'lagermeisterin');
 s = await live();
 check(s.stadt === 30000 && s.city.crew.lagermeisterin === 1 && (await C(`return c.stockMax(city);`)) === 75 && !(await btn('pause', 'lagermeisterin')), 'Lagermeisterin für 1.000 Taler: Das Stadtlager fasst 75 Stück, eine Pause braucht sie nicht', JSON.stringify([s.stadt, s.city.crew]));
 await hubTap('tab', 'auftraege');
-check(has(await cardTexts(), T.stock(75)), 'Das Brett nennt das größere Stadtlager');
+ct = await cardTexts();
+check(has(ct, T.stock(75)) || has(ct, T.stockKurz(75)), 'Das Brett nennt das größere Stadtlager');
 await hubTap('tab', 'helfer');
 // Stadtschreiber, Stufe 1: füllt den Lieferkorb, sobald kein Hochbetrieb läuft. Der Hofladen bekommt 12 Rohmilch.
 await hubTap('helfer', 'stadtschreiber');

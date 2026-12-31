@@ -106,9 +106,11 @@ try {
       assert.ok(a.x >= 0 && a.y >= 0 && a.x + a.w <= W && a.y + a.h <= H, `${was}: ${a.n} ragt aus dem Bild`);
       for (const b of f) if (a !== b) assert.ok(a.x + a.w <= b.x + .5 || b.x + b.w <= a.x + .5 || a.y + a.h <= b.y + .5 || b.y + b.h <= a.y + .5, `${was}: ${a.n} liegt auf ${b.n}`);
     }
-    // Das Wegschild steht auf einer Höhe mit dem Hammer, die Übersicht gegenüber.
-    const y = n => { const o = f.find(o => o.n === n); return Math.round(o.y + o.h / 2); };
-    assert.deepEqual([y('stadt:weg'), y('stadt:uebersicht')], [y('stadt:bauen'), y('stadt:bauen')], was);
+    // Das Wegschild steht auf einer Höhe mit dem Hammer, die Übersicht gegenüber. Mit drei Zeilen ist das Schild höher als der Hammer,
+    // dann stehen beide unten gleich (seit 0.99.54).
+    const flaeche = n => f.find(o => o.n === n), y = n => { const o = flaeche(n); return Math.round(o.y + o.h / 2); };
+    const drei = Math.max(0, flaeche('stadt:weg').h - 74) && (flaeche('stadt:weg').h - flaeche('stadt:bauen').h) / 2;
+    assert.deepEqual([y('stadt:weg') + Math.round(drei), y('stadt:uebersicht')], [y('stadt:bauen'), y('stadt:bauen')], was);
     assert.deepEqual(await lies(`return ${JSON.stringify(WEG)}.filter(n => stadt.children.getByName(n))`), [], was);
   };
   await pruefeFlaechen('Dorf mit Wachhaus, Kisten und vollem Picknick');
@@ -140,7 +142,6 @@ try {
     assert.ok(a.h >= (format === 'land' ? 46 : GREIF), `Übersicht: ${a.n} ist nur ${a.h} hoch`);
     assert.equal(a.auf, 0, `Übersicht: ${a.n} liegt auf einem anderen Knopf`);
   }
-  const name = await lies(`return stadt.card.parts.flatMap(o => o.list ?? []).find(k => k.name === 'karte:bauhof').list.find(k => k.type === 'Text').text`);
   // Hochkant zählt auch ein Tipp knapp über dem Bild des Knopfs.
   await tap(await lies(`const b = stadt.overviewBtns.find(b => b.kind === 'bauhof'); return { x: b.x, y: b.y - ${format === 'land' ? 0 : 34} }`));
   assert.equal(await szene(), 'Bauhof', 'Übersicht');
@@ -150,7 +151,7 @@ try {
   assert.equal(await szene(), 'Bauhof', 'Haus auf der Karte');
   await zurKarte();
   await tap('stadt:bauen');
-  await tap(await lies(`const k = stadt.barParts.find(o => o.visible && o.list?.some(t => t.type === 'Text' && t.text === ${JSON.stringify(name)})); return { x: k.x, y: k.y }`));
+  await tap(await lies(`const k = stadt.barParts.find(o => o.visible && o.name === 'leiste:bauhof'); return { x: k.x, y: k.y }`));
   assert.equal(await szene(), 'Bauhof', 'Bauleiste');
   await zurKarte();
   // Wache: Haus, Menü und die Zeile vom Tagesboss auf dem Zettel.

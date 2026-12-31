@@ -270,7 +270,7 @@ try {
   // ---------- Bahnhof ----------
   // Nur die erste Lieferung: Schon in der zweiten Stunde liegt mit der Thermobox anderes im Laden, und der Wagen bringt anderes.
   r = await stufen('e_thermo', lieferung, { sek: 4 });
-  pruef('e_thermo', gleicheWare(r) && [1, 2].every((n) => mehr(r, n).every((d) => d === n)), 'Alles Gelieferte hält 1 und 2 Stunden länger', r.map((x) => x.map((y) => y.id + y.haelt).join(' ')));
+  pruef('e_thermo', r.length === 2 && gleicheWare(r) && mehr(r, 1).every((d) => d === 1), 'Alles Gelieferte hält 1 Stunde länger', r.map((x) => x.map((y) => y.id + y.haelt).join(' ')));
   r = await stufen('e_thermo', () => { const st = s.stations[0]; window.leere(st.product); st.vonHand = true; s.cookDone(st); return s.stockOf(st.product).items[0].life; }, { up: { m_siebtraeger: 1 } });
   pruef('e_thermo', r.every((x) => x === HOMEMADE_LIFE), 'Hausgemachtes nicht', r);
 
@@ -293,7 +293,7 @@ try {
     s.waveOver({ who: 'zug0', pay: 100, box: { x: 200, y: 200 } }, true);
     return s.stats.trainBonus;
   });
-  pruef('e_stempel', gleich(r, W.e_stempel.map((x) => Math.round(800 * x))), 'Alle erwischt: die Hälfte, dann das Ganze obendrauf', r);
+  pruef('e_stempel', gleich(r, W.e_stempel.map((x) => Math.round(800 * x))), 'Alle erwischt: die Hälfte, dann drei Viertel obendrauf', r);
 
   // ---------- Drehen ----------
   const dreh = await p.evaluate(() => {

@@ -66,6 +66,9 @@ const seed = async (s) => { await laden(p, KEY, { lastAt: Date.now(), ...s }, { 
 // ---------- 1. Der Abend des 20. Sterns ----------
 const START = 688;
 const stand = JSON.parse(readFileSync(new URL('./staende/hof17.json', import.meta.url), 'utf8'));
+// Die Post von heute ist schon da. Sonst fragt Jacki an jedem Tag nach der Aufnahme dieses Stands auf der Karte danach, und das Schild wartet dahinter.
+const datum = new Date();
+stand.post.tag = Math.round(Date.UTC(datum.getFullYear(), datum.getMonth(), datum.getDate()) / 86400000);
 await seed({ ...stand, lang: L, stadt: START });
 await p.evaluate(() => { const g = window.__game; g.scene.getScenes(true).find((s) => s.scene.key !== 'Cursor').scene.start('Game'); });
 await waitFor(() => p.evaluate(() => window.__game.scene.isActive('Game') && !!window.__game.scene.getScene('Game').startOpen), 10000);

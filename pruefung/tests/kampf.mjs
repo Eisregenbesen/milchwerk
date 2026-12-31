@@ -122,7 +122,8 @@ const pb = await p.evaluate(`${M}.probeBuild()`);
 await p.evaluate(`${M}.setView(${(pb.free.c + 0.5) * 96}, ${(pb.free.r + 0.5) * 96}, 0.9)`); await p.waitForTimeout(300);
 { const q = await p.evaluate(`${M}.toScreen(${(pb.free.c + 0.5) * 96}, ${(pb.free.r + 0.5) * 96})`); await p.mouse.click(q.x, q.y); await p.waitForTimeout(500); }
 await p.evaluate(`${M}.exitBuild()`); await p.waitForTimeout(700);
-const torOf = () => p.evaluate(`(() => { const t = ${M}.tags.find(t => t.kind === 'tor'); if (!t) return null; const out = []; const walk = (o) => { if (o.type === 'Text') out.push(o.text); if (o.list) o.list.forEach(walk); }; walk(t.box); return { id: t.id, texts: out }; })()`);
+// Der Zettel hat seit 0.99.54 zwei Zeilen statt einer langen. Verglichen wird der ganze Satz.
+const torOf = () => p.evaluate(`(() => { const t = ${M}.tags.find(t => t.kind === 'tor'); if (!t) return null; const out = []; const walk = (o) => { if (o.type === 'Text') out.push(o.text); if (o.list) o.list.forEach(walk); }; walk(t.box); return { id: t.id, texts: [...out, out.filter((x) => x !== out[0]).join(' · ')] }; })()`);
 let tor = await torOf();
 check(!!tor && tor.id === 'wachhaus' && tor.texts.includes(T.haus) && tor.texts.some(t => t.includes('67 · ') && t.includes(T.dailyNote)), 'Das aufgestellte Wachhaus trägt ein Schild mit Kampfkraft, und es sagt, dass der Tagesboss wartet', JSON.stringify(tor));
 await p.evaluate(`${M}.openHouse(window.__town.layout.placed.find(p => p.id === 'wachhaus'))`); await p.waitForTimeout(700);

@@ -64,7 +64,7 @@ const T = {
   off: { de: 'Aus', en: 'Off', es: 'Apagado', ru: 'Выкл.' }[L],
   chronik: (n) => ({ de: `Chronik: ${n} %`, en: `Chronicle: ${n}%`, es: `Crónica: ${n} %`, ru: `Летопись: ${n} %` }[L]),
   album: { de: 'Stadtchronik', en: 'Town chronicle', es: 'Crónica de la ciudad', ru: 'Летопись города' }[L],
-  entries: (a, z, n) => ({ de: `${a} von ${z} Einträgen · ${n} %`, en: `${a} of ${z} entries · ${n}%`, es: `${a} de ${z} entradas · ${n} %`, ru: `${a} из ${z} записей · ${n} %` }[L]),
+  entries: (a, z, n) => ({ de: `${a} von ${z} Einträgen · ${n} %`, en: `${a} of ${z} entries · ${n}%`, es: `${a} de ${z} entradas · ${n} %`, ru: `${a} из ${z} записей · ${n} %` }[L].replace(' %', '\u00a0%')),
   pageOf: (a, z) => ({ de: `Seite ${a} von ${z}`, en: `Page ${a} of ${z}`, es: `Página ${a} de ${z}`, ru: `Страница ${a} из ${z}` }[L]),
   got: { de: 'Dabei', en: 'Collected', es: 'Conseguido', ru: 'Есть' }[L],
   open: { de: 'Fehlt noch', en: 'Still missing', es: 'Falta aún', ru: 'Пока нет' }[L],
@@ -214,7 +214,8 @@ await tick();
 await p.evaluate(`${M}.openTown(false)`);
 await p.waitForTimeout(300);
 await hubTap('chronik');
-const per = fmt === 'port' ? 16 : 12;
+// Bis 0.99.53 waren es sechzehn und zwölf: Mit lesbarer Schrift und zwei Zeilen für den Namen passen weniger.
+const per = fmt === 'port' ? 12 : 6;
 let all = await C(`return c.albumEntries(city);`);
 let al = await C(`return c.albumCount(city);`);
 const pages = Math.ceil(all.length / per);

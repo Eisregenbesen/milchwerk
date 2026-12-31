@@ -320,7 +320,7 @@ await run('pleite', async () => {
   const s = await live();
   check(s.taler < 0 && await p.evaluate(() => window.__game.scene.getScene('Shop').stats.bankrupt), 'Pleite nach Mitternacht', s.taler);
   await shot('pleite');
-  const knopf = await p.evaluate((n) => window.__game.scene.getScene('Shop').children.list.filter((o) => o.type === 'Container' && o.input && (o.list ?? []).some((c) => c.text?.includes(`${n}`))).map((o) => ({ x: o.x, y: o.y }))[0] ?? null, -s.taler);
+  const knopf = await p.evaluate((n) => window.__game.scene.getScene('Shop').children.list.filter((o) => o.type === 'Container' && o.input && (o.list ?? []).some((c) => c.text?.replace(/\D/g, '').endsWith(`${n}`))).map((o) => ({ x: o.x, y: o.y }))[0] ?? null, -s.taler);
   await Z.tap(knopf, 300);
   await bis('window.__save().taler === 0');
   const t = await live();

@@ -1,5 +1,7 @@
 // Echte Schichten mit festem Zeitschritt, echten Verkäufen, Verderb, Ruf, Kontrolle und Feierabendbon.
 // URL=http://127.0.0.1:5182/ AUSGABE=/tmp/laden N=2 GRENZE=28 node tests/schichtbilanz.mjs
+// Reisen und Folgen (REISE, FOLGE) kaufen je Tag höchstens einen eigenen Ausbau, flinke und normale Spieler nehmen dazu jeden angebotenen
+// Großandrang (seit 0.99.54), alle anderen nie. EIGEN=0 oder ANDRANG=0 lässt das weg, zum Vergleich.
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync, mkdirSync, appendFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -51,7 +53,7 @@ try {
   if(process.env.PRUEFEN) assert.equal(version,VERSION);
   console.log('Menü',version??'ohne Versionsanzeige');
   const ort=process.env.ZUSATZ ? await (await import('./dauerstadt.mjs')).vollausbau() : null;
-  await page.evaluate(({ort,zug,reise,alltag,stau}) => {
+  await page.evaluate(({ort,zug,reise,alltag,stau,eigen,andrang}) => {
     const g = window.__game, sv = window.__save(), s = g.scene.getScene('Game');
     g.loop.stop();
     let t = performance.now(), jetzt = Date.now();
@@ -113,6 +115,17 @@ try {
       return earn.call(this,n,...args);
     };
     window.schritt=schritt;
+    // Der erste offene eigene Ausbau im Regal, höchstens einer am Tag. Er darf nie mehr als sechs Zehntel der Kasse kosten: Miete und Ware gehen vor.
+    window.eigenerKauf=tafel=>{
+      if(!eigen)return [];
+      tafel.sortiment();
+      const a=Object.values(tafel.angebote).flat().find(o=>o.key.startsWith('u:e_')&&o.offen&&!o.fertig&&o.preis<=sv.taler*.6);
+      const vor=sv.taler;
+      if(!a||!a.kaufen())return [];
+      if(vor-sv.taler!==a.preis)throw Error('Kaufpreis '+a.key);
+      return [[a.key,a.preis]];
+    };
+    const nimmtAndrang=profil=>andrang&&['flink','normal'].includes(profil.art??profil.id);
     window.stunden = h => { jetzt += h * 3600000; };
     window.tag = (profil,seed,d=0) => {
       if(d===0 || d===1) {
@@ -174,12 +187,13 @@ try {
         if (!knopf) break;
         if (d<0 && alltag && s.tisch && sv.eventDay!==sv.day) {
           const angebote=s.tisch.karten;
-          const aktiv=angebote.filter(k=>k.sicht.id);
-          // Nur angebotene Karten. Die Lernroute spielt häufiger einen ruhigen Tag.
+          // Nur angebotene Karten, ohne den Großandrang (nächster Schritt). Die Lernroute spielt häufiger einen ruhigen Tag.
+          const aktiv=angebote.filter(k=>k.sicht.id && k.sicht.id!=='grossandrang');
           const reiz=profil.art==='risiko' ? 85 : 35;
           const wahl=aktiv.length && seed%100<reiz ? aktiv[seed%aktiv.length] : angebote.find(k=>!k.sicht.id);
           wahl?.box.emit('pointerdown',g.input.activePointer);
         }
+        if (d && nimmtAndrang(profil)) s.tisch?.karten.find(k=>k.sicht.id==='grossandrang')?.box.emit('pointerdown',g.input.activePointer);
         knopf.emit('pointerdown',g.input.activePointer);
       }
       if (!s.running) throw Error(profil.id+' nicht gestartet '+s.startOpen+' '+s.talkNow);
@@ -197,6 +211,8 @@ try {
       if(a.marktNetto && (sv.mode!=='markt' || a.stadt!==Math.max(0,Math.round((sv.taler-vor)/10)))) {
         throw Error('Stadtanteil stimmt nicht mit der Änderung der Ladenkasse überein');
       }
+      // Den Großandrang spielt nur, wer ihn nehmen soll. Sonst steckt er im Vergleich ohne ihn trotzdem drin.
+      if(a.karte==='grossandrang' && !(d && nimmtAndrang(profil))) throw Error('Großandrang gespielt, der nicht vorgesehen war: '+(profil.art??profil.id));
       if(profil.bauplan){
         const teile=sv.city.progress.bauernhaus?.reduce((a,b)=>a+b,0);
         if(teile!==1||a.wachhilfe?.plan!=='bauernhaus') throw Error('Viertelhilfe fehlt oder doppelt: '+profil.id+' '+JSON.stringify(a.wachhilfe));
@@ -204,13 +220,13 @@ try {
       if(a.served!==verkauf.length)throw Error('Unvollständige Verkaufsliste');
       if(profil.stil && s.betrieb && s.betrieb.wahl!==profil.stil)throw Error('Falscher Teamstil');
       if (window.__feier.nettoVon(a) !== sv.taler-vor) throw Error('Bon stimmt nicht mit Kassenstand überein');
-      const extra = a.bonus + a.goalBonus + Math.max(0,a.seal) + Math.max(0,a.contract||0) + Math.max(0,a.ripePrize||0);
-      const abzug = (a.ausfall??0) + a.lost + a.rent + a.penalty + a.untidy + a.inspectCut;
+      const extra = a.bonus + a.goalBonus + Math.max(0,a.seal) + Math.max(0,a.contract||0) + Math.max(0,a.ripePrize||0) + Math.max(0,a.andrangLohn||0);
+      const abzug = (a.ausfall??0) + a.lost + a.rent + a.penalty + a.untidy + a.inspectCut + Math.max(0,-(a.andrangLohn||0));
       return {id:profil.id, seed, sek:Math.min(dauer,Math.round((dauer-s.timeLeft)*100)/100), netto:sv.taler-vor, stadtDelta:sv.stadt-stadt,
         extra,abzug,posten,verkauf,verpasst,...(stau?{stapel}:{}),einwohner:window.__city.cityBonus(sv.city).residents,
         cafes:s.cafes?.map(c=>[c.id,c.state]),aktionen:window.__botStats.acts,schutzRest:sv.city.kampf.schutz,stats:a};
     };
-  },{ort,stau:!!process.env.STAU42,zug:!!process.env.ZUG,reise:!!process.env.REISE,alltag:!!process.env.ALLTAG});
+  },{ort,stau:!!process.env.STAU42,zug:!!process.env.ZUG,reise:!!process.env.REISE,alltag:!!process.env.ALLTAG,eigen:process.env.EIGEN!=='0',andrang:process.env.ANDRANG!=='0'});
   if(process.env.BON42){
     const profil=profile.find(t=>t.id==='markt-klasse-hand');
     assert(profil,'MATRIX=1 SUPERMARKT=1 SCHULPROBE=1 angeben');

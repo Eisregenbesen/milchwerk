@@ -62,6 +62,8 @@ const T = {
   of: (a, z) => ({ de: `${a} von ${z}`, en: `${a} of ${z}`, es: `${a} de ${z}`, ru: `${a} из ${z}` }[L]),
   none: { de: 'Gerade wünscht sich niemand etwas.', en: 'Nobody is wishing for anything right now.', es: 'Ahora mismo nadie desea nada.', ru: 'Сейчас никто ничего не хочет.' }[L],
   locked: { de: 'Erst erschließen:', en: 'Open up first:', es: 'Primero urbaniza:', ru: 'Сначала освой:' }[L],
+  // Passt der Name des Viertels nicht in eine Zeile, steht seit 0.99.54 der kurze Name da statt kleinerer Schrift.
+  stationKurz: { de: 'Bahn', en: 'Station', es: 'Tren', ru: 'Вокзал' }[L],
   station: { de: 'Bahnhofsviertel', en: 'Station quarter', es: 'Barrio de la estación', ru: 'Привокзальный квартал' }[L],
   miss: { de: 'Im Stadtlager fehlt: ', en: 'Missing in the town warehouse: ', es: 'Falta en el almacén de la ciudad: ', ru: 'На городском складе не хватает: ' }[L],
   fest: { de: 'Stadtfest', en: 'Town festival', es: 'Fiesta de la ciudad', ru: 'Городской праздник' }[L],
@@ -103,7 +105,7 @@ let ct = await cardTexts();
 check((await cardId()) === 'brett' && hb.filter((x) => x.kind === 'tab').map((x) => x.id).join() === 'auftraege,liefern,wuensche,helfer,projekte' && T.tabs.every((x) => ct.includes(x)), 'Das Auftragsbrett hat fünf Reiter, der mittlere heißt „Wünsche“', JSON.stringify(hb.filter((x) => x.kind === 'tab').map((x) => x.id)));
 check(!ct.includes(T.daily), 'Die Tagesaufgabe steht nicht mehr am Brett', JSON.stringify(ct.slice(0, 16)));
 check(has(ct, T.none) && !hb.some((x) => x.kind === 'wunsch'), 'Noch wünscht sich niemand etwas');
-check(ct.includes(T.fest) && ct.includes(T.locked) && ct.includes(T.station) && !(await btn('fest', '')) && has(ct, num(100000)), 'Das Stadtfest gibt es erst mit dem Bahnhofsviertel, sein Preis steht schon da', JSON.stringify(ct.filter((x) => x.includes(T.fest) || x === T.station)));
+check(ct.includes(T.fest) && ct.includes(T.locked) && (ct.includes(T.station) || ct.includes(T.stationKurz)) && !(await btn('fest', '')) && has(ct, num(100000)), 'Das Stadtfest gibt es erst mit dem Bahnhofsviertel, sein Preis steht schon da', JSON.stringify(ct.filter((x) => x.includes(T.fest) || x === T.station)));
 await shot('2wuensche');
 await closeCard();
 let ze = await Z.auf();

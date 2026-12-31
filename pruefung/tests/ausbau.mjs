@@ -63,7 +63,8 @@ const tapField = async (f) => { await tap(await cellAt(f.c, f.r)); await p.waitF
 const look = async (f, z = 0.8) => { await p.evaluate(`${M}.setView(${(f.c + 0.5) * 96}, ${(f.r + 0.5) * 96}, ${z})`); await p.waitForTimeout(300); };
 const grund = () => p.evaluate(`${M}.probe().tags.filter(t => t.kind === 'grund').map(t => ({ id: t.id, x: t.x, y: t.y, alpha: t.alpha }))`);
 const pick = () => p.evaluate(`${M}.probeBuild().pick`);
-const shopAt = (id) => p.evaluate(`${M}.shopAt.find(x => x.id === '${id}') || null`);
+// Die Bilder in der Leiste sind seit 0.99.54 größer: Was nicht im Bild ist, wird herangeschoben.
+const shopAt = (id) => p.evaluate(`(() => { const m = ${M}, da = () => m.shopAt.find((x) => x.id === '${id}'); for (let k = 0; m.building && !da() && k < 40; k++) { m.barScroll = -60 * k; m.drawBarNow(); } return da() || null; })()`);
 const C = (body) => p.evaluate(`(() => { const c = window.__city; const s = window.__save(); const city = s.city; ${body} })()`);
 const cityBase = {
   goals: goals(2), shipped: ['hof', 'dorf', 'markt'], rankMin: 0, feste: [], made: { kuhweide: 10 }, stock: {}, ruf: { level: 2, xp: 0 }, firstOrders: 3, orders: [],

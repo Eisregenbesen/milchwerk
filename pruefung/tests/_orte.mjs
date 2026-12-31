@@ -630,9 +630,9 @@ const besuch = (markt, vorher, danach) => async (h) => {
   await h.bis(() => __mess.szene().scene.key === 'Shop' && !!__mess.szene().kasseAt, null, 'der Laden steht');
   if (danach) await h.g(danach);
 };
-async function szene(h, key, daten = {}, vorher) {
+async function szene(h, key, daten = {}, vorher, arg) {
   await h.zurueck();
-  if (vorher) await h.g(vorher);
+  if (vorher) await h.g(vorher, arg);
   await h.g(([key, daten]) => __mess.nach(key, daten), [key, daten]);
   await h.bis((key) => __mess.szene()?.scene.key === key, key, 'die Szene ' + key);
 }
@@ -643,6 +643,14 @@ const karte = async (h, blick) => {
   await h.g((blick) => { const s = __mess.szene(); s.setView(s.view.x, s.view.y, { weit: s.zMin, mittel: s.quarterZoom(), nah: 1.1 }[blick]); s.apply(); }, blick);
 };
 const blatt = (blick, fn, arg) => async (h) => { await karte(h, blick); await h.g(fn, arg); };
+/** Ein Blatt der Karte, für das der Stand vorher etwas anderes braucht (`vorher`). */
+const blattMit = (vorher, fn, arg) => async (h) => {
+  await szene(h, 'Map', { quiet: true }, vorher, arg);
+  await h.bis(() => __mess.szene().tags?.length > 0 && !__mess.szene().leer, null, 'die Karte steht');
+  await h.g(fn, arg);
+};
+/** Das Milchwerk: Der Stadtrang reicht, `werkBau` Etappen stehen. */
+const werkBau = { eins: () => { const c = __save().city; c.rankMin = 9; c.werkBau = 0; }, probe: () => { const c = __save().city; c.rankMin = 9; c.werkBau = 2; c.progress.milchwerk = __city.building('milchwerk').parts.map((q) => q.n); __save().stadt = 9e6; }, fertig: () => { const c = __save().city; c.rankMin = 9; c.built.milchwerk = 1; c.fest = true; __save().stadt = 9e6; } };
 const bauhof = (fn, arg, vorher) => async (h) => { await szene(h, 'Bauhof', { quiet: true }, vorher); if (fn) await h.g(fn, arg); };
 /** Der Bauplan `id` liegt mit allen Teilen und genug Geld aus und wird gebaut. */
 const baue = (id) => async (h) => {
@@ -857,6 +865,33 @@ export const ORTE = [
   { id: 'karte/marktblatt', da: DA.blatt, stand: 'feinkost', auf: blatt('mittel', () => __mess.szene().openCard('feinkost', false)) },
   { id: 'karte/viertelziel', da: DA.blatt, stand: 'feinkost', auf: blatt('mittel', () => __mess.szene().openGoal(6, false)) },
   { id: 'karte/stadt', da: DA.blatt, stand: 'feinkost', auf: blatt('mittel', () => __mess.szene().openTown(false)) },
+  // Seit 0.99.54 auch die übrigen Blätter der Karte und die Feier eines neuen Markts.
+  { id: 'karte/haus', da: DA.blatt, stand: 'feinkost', auf: blatt('mittel', () => __mess.szene().openHouse(__town.layout.placed.find((p) => p.id === 'kaeserei'))) },
+  { id: 'karte/wohnhaus', da: DA.blatt, stand: 'feinkost', auf: blatt('mittel', () => __mess.szene().openHouse(__town.layout.placed.find((p) => p.id === 'bauernhaus'))) },
+  { id: 'karte/grundstueck', da: DA.blatt, stand: 'feinkost', auf: blatt('mittel', () => __mess.szene().zumWunsch('grund:4')) },
+  { id: 'karte/baustelle', da: DA.blatt, stand: 'feinkost', auf: blattMit(() => { delete __save().shops.bahnhof; __save().city.goals[5] = true; }, () => __mess.szene().openCard('bahnhof', false)) },
+  // Alles, was es gibt, liegt in der Bauleiste: Quer muss jeder Name auf sein Kärtchen passen.
+  { id: 'karte/bauen-voll', da: DA.bau, weiter: WEITER.schieben, stand: 'feinkost', auf: blattMit(() => { const c = __save().city; for (const b of __city.BUILDINGS) if (!/^markt_|milchwerk|bauhof/.test(b.id)) c.built[b.id] = Math.max(1, c.built[b.id] ?? 0); }, () => __mess.szene().enterBuild()) },
+  { id: 'karte/gemerkt', stand: 'feinkost', auf: blattMit(() => { __save().extra.wunschStadt = 'plan:bahnhofskueche'; }, () => __mess.szene().freude?.wunsch?.zeige(__save().stadt)) },
+  { id: 'karte/gesperrt', da: DA.blatt, stand: 'feinkost', auf: blattMit(() => { delete __save().shops.bahnhof; __save().city.goals[5] = false; __save().city.tally.made.kaese = 4; }, () => __mess.szene().openCard('bahnhof', false)) },
+  { id: 'karte/milchwerk', da: DA.blatt, stand: 'feinkost', auf: blatt('mittel', () => __mess.szene().openCard('werk', false)) },
+  { id: 'karte/milchwerk-bau', da: DA.blatt, stand: 'feinkost', auf: blattMit(werkBau.eins, () => __mess.szene().openCard('werk', false)) },
+  { id: 'karte/milchwerk-probe', da: DA.blatt, stand: 'feinkost', auf: blattMit(werkBau.probe, () => __mess.szene().openCard('werk', false)) },
+  { id: 'karte/milchwerk-fertig', da: DA.blatt, stand: 'feinkost', auf: blattMit(werkBau.fertig, () => __mess.szene().openCard('werk', false)) },
+  // Zu wenig Geld: Neben jedem Kaufknopf steht „Merken“. Dazu die Erleichterungen am Brett.
+  ...[['haus-knapp', () => __mess.szene().openHouse(__town.layout.placed.find((p) => p.id === 'bauernhaus'))], ['grundstueck-knapp', () => __mess.szene().zumWunsch('grund:4')],
+    ['markt-knapp', () => __mess.szene().openCard('bahnhof', false)], ['milchwerk-knapp', () => __mess.szene().openCard('werk', false)],
+    ['brett-tauschfrei', () => __mess.szene().openHub('auftraege', false)], ['brett-koerbe', () => __mess.szene().openHub('liefern', false)], ['brett-helfer-knapp', () => __mess.szene().openHub('helfer', false)], ['brett-projekte-knapp', () => __mess.szene().openHub('projekte', false)],
+  ].map(([n, fn]) => ({ id: 'karte/' + n, da: DA.blatt, stand: 'feinkost', auf: blattMit((n) => {
+    const s = __save(), c = s.city;
+    if (n === 'milchwerk-knapp') { c.rankMin = 9; c.built.milchwerk = 1; c.fest = true; }
+    if (n === 'markt-knapp') { delete s.shops.bahnhof; c.goals[5] = true; c.plans = ['markt_bahnhof']; c.progress.markt_bahnhof = __city.building('markt_bahnhof').parts.map((q) => q.n); }
+    s.perks.tausch = s.perks.koerbe = 1;
+    s.stadt = 10;
+  }, fn, n) })),
+  { id: 'karte/chronik', da: DA.blatt, stand: 'feinkost', auf: blatt('mittel', () => __mess.szene().openAlbum(0)) },
+  { id: 'karte/menue', da: DA.blatt, stand: 'feinkost', auf: blatt('mittel', () => __mess.szene().openMenu(false)) },
+  { id: 'karte/eroeffnung', mindest: 3, da: () => !!__mess.szene().festBox, stand: 'feinkost', auf: async (h) => { await szene(h, 'Map', { quiet: true, focus: 'bahnhof', opened: true }); await h.bis(() => !!__mess.szene().festBox, null, 'die Feier'); } },
   // Seit 0.99.54: der Zettel „Heute“ mit allem darauf, die Bitten der Kundschaft und was mit ihnen zusammengelegt ist.
   { id: 'tafeln/heute', da: DA.decke, stand: 'feinkost', auf: tafel(() => __heute.open(__mess.szene(), { picknick: () => {}, aufgabe: () => {} })) },
   { id: 'tafeln/bitten', da: DA.decke, weiter: WEITER.bitten, stand: 'feinkost', auf: tafel(() => __bitten.open(__mess.szene())) },
@@ -871,3 +906,35 @@ export const ORTE = [
   { id: 'einstellungen/sehen', da: DA.decke, stand: 'feinkost', auf: blatt('mittel', () => __sehen.open(__mess.szene(), true)) },
   { id: 'einstellungen/pause', da: DA.decke, stand: 'bahnhof', auf: async (h) => { await schicht(h, 'bahnhof', { weiter: true }); await h.g(() => __mess.szene().pause()); } },
 ];
+
+// Seit 0.99.54: die Werkschicht im Laden. Die Starttafel vor der ersten Lieferung und die mit Kaution, die Schicht mit Fahrplan und
+// Jackis Hinweis, ein Zug am Gleis mit Ladezettel. `bis` ist die Sekunde der Schicht, bei -1 kurz nach der Ankunft des ersten Zugs.
+const werkOrt = (stadt, stufe, n, bis) => async (h) => {
+  await h.zurueck();
+  await h.g(([stadt, stufe, n]) => {
+    __werk.schalteWerk(true);
+    const sv = __save();
+    sv.city.built.milchwerk ||= 1;
+    Object.assign(sv.werk, __werk.freshWerk(), { gesehen: true, n, lauf: n });
+    for (const st of __werk.STAEDTE) sv.werk.siegel[st.id] = 5;
+    sv.werk.siegel[stadt] = (stufe - 1) * 5;
+    sv.stadt = 500000;
+    __mess.nach('Werk', {});
+    __mess.szene().liefern(stadt);
+  }, [stadt, stufe, n]);
+  await h.bis(() => { const s = __mess.szene(); return s.scene.key === 'Game' && s.startOpen > 0; }, null, 'die Starttafel der Werkschicht steht');
+  if (bis === null) return;
+  await h.g((bis) => {
+    const s = __mess.szene(), b = s.children.getByName('schicht-starten');
+    b.emit('pointerdown'); b.emit('pointerup');
+    __mess.schritt(Math.round((bis < 0 ? s.trains[0].at + 0.5 : bis) * 20));
+    s.running = false;
+  }, bis);
+};
+ORTE.push(
+  { id: 'laden/werk-start', stand: 'bahnhof', auf: werkOrt('wiesenau', 1, 0, null) },
+  { id: 'laden/werk-kaution', stand: 'bahnhof', auf: werkOrt('hafenbrueck', 4, 12, null) },
+  { id: 'laden/werk-hinweis', stand: 'bahnhof', auf: werkOrt('wiesenau', 1, 0, 2) },
+  { id: 'laden/werk-fahrplan', stand: 'bahnhof', auf: werkOrt('sonnental', 3, 12, 4) },
+  { id: 'laden/werk-zug', stand: 'bahnhof', auf: werkOrt('bergried', 5, 12, -1) },
+);

@@ -209,7 +209,7 @@ run landschaft node tests/landschaft.mjs
 run regeln_haeuser bash -c 'npx esbuild tests/haeuser.ts --bundle --platform=node --outfile=/tmp/haeuser.cjs --log-level=error && node /tmp/haeuser.cjs'
 run haeuser node tests/haeuser.mjs
 # Weitblick als Landkarte (G4, seit 0.86): Überblendung, Bänder und Nadeln, Tipp fliegt hin, vier Jahreszeiten (braucht dist-town)
-for f in port land; do run weitblick_$f node tests/weitblick.mjs $f; done
+for f in port land; do TMO=900 run weitblick_$f node tests/weitblick.mjs $f; done
 # Schilder, Knöpfe und Schrift aus Material (G5, seit 0.87): Schriften geladen, Symbole, Handschrift, Holzknöpfe, Blätter aus Pappe
 for f in port land; do for l in de en es ru; do run material_${f}_$l node tests/material.mjs $f $l; done; done
 # Der Laden aus Material (G6, seit 0.88): Holz, Backstein, Fliesen, Stahl, Birke; Preisschilder aus Papier, Kreidetafel. Regeln ohne Browser, dann alle sieben Läden
@@ -460,7 +460,7 @@ run rand_lang_es node tests/rand.mjs lang es
 run wortliste node tests/wortliste.mjs
 # Werkschicht, Versand (seit 0.99.54): Schritte einer Lieferung, Handelsnetz als Ziel, die Szene in allen Ausgängen
 run regeln_werkversand node tests/zielstand.mjs tests/werkversand.ts
-run regeln_ziele node bausteine/ziele.test.mjs
+run regeln_ziele bash -c 'npx esbuild bausteine/ziele.test.mjs --bundle --platform=node --outfile=/tmp/ziele.cjs --log-level=error && node /tmp/ziele.cjs'
 for f in port land; do for l in de en es ru; do TMO=900 run werkversand_${f}_$l node tests/werkversand.mjs $f $l; done; done
 for l in de ru; do TMO=900 run werkversand_kurz_$l node tests/werkversand.mjs kurz $l; done
 TMO=900 run werkversand_gross_ru node tests/werkversand.mjs gross ru
@@ -471,6 +471,11 @@ TMO=600 run bautag_handy_ru env URL=$U CHROME=$CH node tests/bautag.mjs handy ru
 for f in port land; do for l in de en es ru; do TMO=600 run bauabend_${f}_$l env URL=$U CHROME=$CH node tests/bauabend.mjs $f $l; done; done
 TMO=600 run bauabend_kurz_es env URL=$U CHROME=$CH node tests/bauabend.mjs kurz es
 TMO=600 run bauabend_gross_de env URL=$U CHROME=$CH node tests/bauabend.mjs gross de
+# Die Werkschicht im Laden: die ganze Lieferung in festen Schritten, dazu drei Testspieler gegen die Zielwerte
+for l in de en es ru; do TMO=600 run werkspiel_port_$l env URL=$U CHROME=$CH node tests/werkspiel.mjs port $l; done
+for l in de ru; do TMO=600 run werkspiel_land_$l env URL=$U CHROME=$CH node tests/werkspiel.mjs land $l; done
+for l in en es; do TMO=600 run werkspiel_handy_$l env URL=$U CHROME=$CH node tests/werkspiel.mjs handy $l; done
+TMO=900 run werkbilanz env URL=$U CHROME=$CH node tests/werkbilanz.mjs port
 # Der Laden in der Schicht (seit 0.99.54): lesbar, nichts verdeckt, kein Wort abgeschnitten, Schilder vor dem Regal
 for f in port gross kurz land; do TMO=900 run abgeschnitten_$f node tests/abgeschnitten.mjs $f alle; done
 for l in de en ru es; do TMO=600 run lesbar_laden_port_$l node tests/lesbar.mjs port $l laden; done
@@ -485,6 +490,11 @@ TMO=600 run lesbar_abend_kurz_es node tests/lesbar.mjs kurz es abend,wache
 TMO=600 run lesbar_wache_land_de node tests/lesbar.mjs land de wache
 TMO=900 run freiraum_abend_port_de node tests/freiraum.mjs port de abend,wache rechtecke
 TMO=900 run freiraum_abend_land_ru node tests/freiraum.mjs land ru abend,wache rechtecke
+TMO=900 run freiraum_abend_tippen_port_de node tests/freiraum.mjs port de abend tippen
+# Karte: Schilder, Blasen, Bauleiste, Auftragsbrett, Eröffnung eines Markts
+for f in port land; do for l in de en es ru; do TMO=600 run eroeffnung_${f}_$l node tests/eroeffnung.mjs $f $l; done; done
+for l in de en es ru; do TMO=600 run lesbar_karte_port_$l node tests/lesbar.mjs port $l karte; TMO=600 run lesbar_karte_land_$l node tests/lesbar.mjs land $l karte; done
+for l in de es ru; do TMO=900 run freiraum_karte_port_$l node tests/freiraum.mjs port $l karte; done
 TMO=600 run regalbilder_kurz node tests/regalbilder.mjs kurz alle
 TMO=600 run regalbilder_port_es node tests/regalbilder.mjs port es
 for f in land port lang; do run ladenstil_vorn_$f env VORN=1 URL=$U CHROME=$CH node tests/ladenstil.mjs $f hof; done

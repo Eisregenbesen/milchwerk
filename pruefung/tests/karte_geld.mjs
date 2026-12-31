@@ -98,7 +98,7 @@ await karte({ stadt: 500, city: { plans: ['rathaus', 'windmuehle', 'reihenhaus']
 await ruhe(40000);
 await lies(`m.openHub('auftraege', false)`);
 await p.waitForTimeout(300);
-let t = await lies(`return { btn: m.hubBtns.filter((x) => x.kind === 'tausch').length, gratis: !!m.card.parts.flatMap((o) => o.list ?? [o]).flatMap((o) => o.list ?? [o]).find((o) => o.name === 'gratis') }`);
+let t = await lies(`return { btn: m.hubBtns.filter((x) => x.kind === 'tausch').length, gratis: m.card.parts.flatMap((o) => o.list ?? [o]).flatMap((o) => o.list ?? [o]).some((o) => o.text?.endsWith('\\n${T.frei}')) }`);
 check(t.btn === 3 && !t.gratis, 'Ohne Erleichterung kostet das Tauschen und niemand sagt „kostenlos“', t);
 await lies(`m.openHub('liefern', false)`);
 check(!(await lies(`return m.hubBtns.some((x) => x.kind === 'koerbe')`)), 'Ohne Erleichterung gibt es keinen Knopf „Alle Körbe“');
@@ -110,7 +110,9 @@ await ruhe(40000);
 await lies(`m.openHub('auftraege', false)`);
 await p.waitForTimeout(300);
 let v = await eng('Map', 'blatt');
-check(v.texte.filter((x) => x === T.frei).length === 3, 'An allen drei Aufträgen steht „kostenlos“', v.texte.filter((x) => x === T.frei).length);
+// Seit 0.99.54 steht das Wort groß im Knopf statt auf einem kleinen Schildchen darüber.
+const frei = v.texte.filter((x) => x.split(/\s*\n\s*/).at(-1) === T.frei).length;
+check(frei === 3, 'An allen drei Aufträgen steht „kostenlos“', frei);
 await shot('1b_tauschen');
 const vorher = await lies(`return { taler: m.src.stadtkasse(), o: JSON.stringify(s.city.orders[0]) }`);
 await tap(await lies(`return m.hubBtns.find((x) => x.kind === 'tausch')`), 500);

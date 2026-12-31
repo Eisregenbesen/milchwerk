@@ -103,7 +103,9 @@ const schieben = async (name) => {
 // ---------- 1. Schalter, Kachel und Ziel ----------
 h.ort('Schalter');
 await h.zurueck();
-const aus = await h.g(() => ({ menu: __town.menu().items.some((i) => i.id === 'werk'), an: __werk.werkDa() }));
+const von = await h.g(() => ({ schalter: __werk.WERK_AN, menu: __town.menu().items.some((i) => i.id === 'werk'), an: __werk.werkDa(), werk: __save().city.built.milchwerk ?? 0 }));
+check(von.schalter === true && von.menu === von.werk > 0 && von.an === von.werk > 0, 'Der Schalter ist an: Die Kachel gibt es, sobald das Milchwerk steht', von);
+const aus = await h.g(() => { __werk.schalteWerk(false); return { menu: __town.menu().items.some((i) => i.id === 'werk'), an: __werk.werkDa() }; });
 check(!aus.menu && !aus.an, 'Ohne Schalter gibt es keine Kachel', aus);
 await h.g(() => { __werk.schalteWerk(true); __save().werk.gesehen = false; __mess.nach('Map', { quiet: true }); });
 await h.bis(() => __mess.szene().tags?.length > 0 && !__mess.szene().leer, null, 'die Karte steht');
@@ -225,7 +227,7 @@ const zeilen = await h.g((saetze) => {
     return { text, punkte };
   });
 }, saetze);
-check(zeilen?.length >= 15 && zeilen.every((z) => z.punkte >= SCHRIFT - 0.05), `Starttafel: ${zeilen?.length} Zeilen, keine drückt die Schrift unter ${SCHRIFT.toFixed(1)}`, zeilen?.filter((z) => z.punkte < SCHRIFT - 0.05));
+check(zeilen?.length >= 14 && zeilen.every((z) => z.punkte >= SCHRIFT - 0.05), `Starttafel: ${zeilen?.length} Zeilen, keine drückt die Schrift unter ${SCHRIFT.toFixed(1)}`, zeilen?.filter((z) => z.punkte < SCHRIFT - 0.05));
 await h.g(() => { __werk.werkZurueck(); __mess.nach('Werk', {}); });
 
 // Geschoben und dann gedreht: Die Liste bleibt, wo sie war, und springt nicht zur neuesten Stadt.

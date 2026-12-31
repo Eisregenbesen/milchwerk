@@ -293,6 +293,19 @@ const enge = breit.some((k, i) => breit.some((q, j) => j > i && q.y === k.y && M
 check(two.filter(x => x.kind === 'tor').length === 2 && breit.length === 9 && !enge && breit.every(k => k.t >= 0.55), 'zwei Eingänge passen mit allen Kacheln auf das Blatt', JSON.stringify(breit));
 await shot('10b_zwei_eingaenge');
 await p.evaluate(`(() => { delete window.__town.doors.baeckerei; ${M}.closeCard(false); })()`);
+// Die Werkschicht (seit 0.99.54): Der Schalter ist an. Ohne Milchwerk gibt es die Kachel nicht, mit fertigem Werk kommt sie dazu.
+const felder = `${M}.card.parts[1].list.filter(o => o.type === 'Container' && o.input && o.height > 100).map(o => ({ x: o.x, y: Math.round(o.y), w: o.width, t: o.list.find(c => c.type === 'Text').scaleX }))`;
+await tap(at); await p.waitForTimeout(500);
+const ohneWerk = { btns: await p.evaluate(`${M}.hubBtns`), felder: await p.evaluate(felder) };
+check(await p.evaluate(() => window.__werk.WERK_AN === true) && !ohneWerk.btns.some(x => x.id === 'werk'), 'ohne Milchwerk gibt es keine Kachel „Werkschicht“', ohneWerk.btns.map(x => x.id).join(','));
+await p.evaluate(`(() => { const s = window.__save(); s.city.built.milchwerk = 1; s.werk.gesehen = false; ${M}.closeCard(false); })()`);
+await tap(at); await p.waitForTimeout(500);
+const mitWerk = { btns: await p.evaluate(`${M}.hubBtns`), felder: await p.evaluate(felder) };
+const engeWerk = mitWerk.felder.some((k, i) => mitWerk.felder.some((q, j) => j > i && q.y === k.y && Math.abs(q.x - k.x) < (q.w + k.w) / 2));
+check(mitWerk.btns.some(x => x.kind === 'menu' && x.id === 'werk') && mitWerk.felder.length === ohneWerk.felder.length + 1 && !engeWerk && mitWerk.felder.every(k => k.t >= 0.55),
+  'mit fertigem Milchwerk steht eine Kachel mehr da, die Werkschicht, und keine liegt über einer anderen', JSON.stringify(mitWerk.felder));
+await shot('10c_werkschicht');
+await p.evaluate(`(() => { const s = window.__save(); delete s.city.built.milchwerk; s.werk.gesehen = false; ${M}.closeCard(false); })()`);
 await p.evaluate(`(() => { delete window.__town.doors.schreinerei; ${M}.buildTags(); ${M}.apply(); })()`);
 check((await p.evaluate(`${M}.tags.some(t => t.kind === 'tor')`)) === false, 'ohne Eingang gibt es kein Schild');
 // Im Bau-Modus beendet "Menü" erst das Bauen.

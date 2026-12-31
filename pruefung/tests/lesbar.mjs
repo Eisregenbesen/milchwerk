@@ -45,7 +45,7 @@ for (const lang of sprachen) {
         }
         if (o.da && !(await h.g(o.da))) kaputt.push(`${o.id} ${lang}: die Tafel ist nicht da`);
         for (const t of new Set(texte.map((x) => x.text.replace(/\d+/g, '0')).filter((x) => /[^\s…]…/.test(x)))) kaputt.push(`${o.id} ${lang}: abgeschnitten „${t}“`);
-        if (texte.length < 4) kaputt.push(`${o.id} ${lang}: nur ${texte.length} Schriften`);
+        if (texte.length < (o.mindest ?? 4)) kaputt.push(`${o.id} ${lang}: nur ${texte.length} Schriften`);
         messung.set(o.id, texte);
       } catch (e) {
         kaputt.push(`${o.id} ${lang}: ${e.message.split('\n')[0]}`);
