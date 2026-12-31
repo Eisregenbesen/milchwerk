@@ -391,6 +391,21 @@ if (await teil(4)) {
   await los('Menu');
   await esc(200); await da('Map');
   check((await aktiv()) === 'Map', 'Titelbild mit Karte: Escape führt zur Karte', await aktiv());
+
+  // Vor dem geschafften Hofladen ist das Titelbild das Hauptmenü. Ab 10 Sternen führt es zur Karte: Die Taste macht überall dasselbe wie der
+  // Knopf unten oder oben links, also Laden, Karte, Titelbild, und dort ist nichts mehr offen.
+  await load(v3({ hubSeen: true, day: 6, stars: 14, seen: 14 }));
+  await da('Menu');
+  check((await haken()) === false && (await aktiv()) === 'Menu', 'Vor dem Hofladen-Ziel: Im Titelbild ist nichts offen (false)', await aktiv());
+  await los('Map'); await warte(900);
+  await los('Shop', { visit: true }); await ruhe();
+  const knopf = await p.evaluate(() => { const g = []; const lauf = (o) => { if (o.text) g.push(o.text); o.list?.forEach(lauf); }; window.__game.scene.getScene('Shop').children.list.forEach(lauf); return g.some((t) => /^(Zur Karte|To the map|Al mapa|На карту)$/.test(t)); });
+  const l1 = await haken(); await da('Map'); await ruhe(); await warte(900);
+  check(knopf && l1 === true && (await aktiv()) === 'Map', 'Vor dem Hofladen-Ziel: Aus dem Laden geht es zur Karte wie mit dem Knopf', { knopf, l1, aktiv: await aktiv() });
+  await p.evaluate(() => { const m = window.__game.scene.getScene('Map'); if (m.card) m.closeCard(false); });
+  const l2 = await haken(); await da('Menu');
+  check(l2 === true && (await aktiv()) === 'Menu', 'Vor dem Hofladen-Ziel: Auf der Karte führt die Taste ins Titelbild wie „Zurück“', { l2, aktiv: await aktiv() });
+  await load(STADT); await da('Map');
 }
 
 // ================= 5. Spieltag =================
@@ -596,6 +611,8 @@ if (await teil(7)) {
   const BAHN = JSON.parse(JSON.stringify(STADT));
   BAHN.city.extra = { anbau: 0, glanz: [0, 0, 0, 0, 0, 0, 0], seil: [2, 2, 2, 1, 0, 0, 0] };
   BAHN.city.goals = [true, true, true, true, false, false, false]; BAHN.won = true; BAHN.city.fest = true;
+  // Alle Urkunden sind gelesen: Sonst legt sich eine auf die ruhige Karte, sobald die Mitfahrt vorbei ist.
+  BAHN.extra = { ...BAHN.extra, urkunde: 99 };
   await load(BAHN); await da('Map'); await warte(1500);
   // Was die Karte von selbst zeigt, erst weg.
   for (let i = 0; i < 12; i++) { await warte(500); await p.evaluate(() => { const m = window.__game.scene.getScene('Map'); if (m.festBox) m.endFest(); if (m.card) m.closeCard(false); }); }

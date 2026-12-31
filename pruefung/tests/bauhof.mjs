@@ -55,6 +55,11 @@ for (let i = 1; i < 3; i++) {
 }
 let st = await state(); bd = await board();
 ok('Rampe liefert zwei Bretter', bd.filter(x => x === 'h1').length === 2, `ramp ${r0} -> ${st.ramp.holz}`);
+// Ab 100 Kisten steht die ganze Zahl da: Bis 0.99.54 wurde aus 111 kurz „1…“, beim Aufbau und beim Weiterzählen.
+const zahlen = await p.evaluate(`(() => { const s = ${S}, r = s.src.city.ramp, alt = { ...r }; const lies = () => s.rampZahlen.map(({ c, t }) => [String(r[c.id]), t.text, Math.round(t.displayWidth)]);
+  const setze = (n) => { for (const { c } of s.rampZahlen) r[c.id] = n; s.refreshRamps(); return lies(); };
+  const weiter = [setze(111), setze(1234)]; s.rampSig = ''; const neu = setze(208); for (const k of Object.keys(r)) if (!(k in alt)) delete r[k]; Object.assign(r, alt); s.rampSig = ''; s.refreshRamps(); return [...weiter, neu].flat(); })()`);
+ok('Rampe: Auch große Kistenzahlen stehen ganz im Kreis', zahlen.length >= 3 && zahlen.every(([soll, ist, w]) => soll === ist && w <= 33), JSON.stringify(zahlen));
 await p.mouse.click(P(ramps[3]).x, P(ramps[3]).y); await p.waitForTimeout(200);
 await p.mouse.click(P(ramps[4]).x, P(ramps[4]).y); await p.waitForTimeout(200); await shot('3ramp');
 // 5. Bauplan Bauernhaus: Fachwerk und Balken anliefern, bauen

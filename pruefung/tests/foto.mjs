@@ -102,15 +102,18 @@ check((await p.evaluate(`${M}.view.z`)) > z0 + 0.05 || z0 > 1.7, 'Mit „+“ zo
 
 // ---------- 3. Auslöser und Postkarte ----------
 const shutter = await p.evaluate(() => { const m = window.__game.scene.getScene('Map'); const s = m.photo.ui.find((o) => o.name === 'ausloeser'); return { x: s.x, y: s.y }; });
+// Die echte Fläche ist auf dem Handy feiner als die Spielpunkte, die Phaser unter `canvas.width` sieht. Auf einem langsamen Rechner stellt das
+// Spiel sie gröber, auch mitten im Foto: Hier bleibt sie fest, wie auf einem Handy, das mitkommt.
+if (HANDY) { await p.evaluate(() => window.__hidpi.set(1.5)); await p.waitForTimeout(400); }
+const flaeche = () => p.evaluate(() => ['width', 'height'].map((k) => Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, k).get.call(window.__game.canvas)));
+const cv = await flaeche();
 await tap(shutter, 100);
 await p.waitForFunction(() => window.__foto.isOpen(), null, { timeout: 10000 }).catch(() => 0);
 check(await p.evaluate(() => window.__foto.isOpen()), 'Nach dem Auslösen zeigt die Tafel die Postkarte');
 await p.waitForTimeout(500);
 const last = await p.evaluate(() => ({ ...window.__foto.last }));
-// Die echte Fläche ist auf dem Handy feiner als die Spielpunkte, die Phaser unter `canvas.width` sieht.
-const cv = await p.evaluate(() => ['width', 'height'].map((k) => Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, k).get.call(window.__game.canvas)));
-check(!HANDY || cv[0] > GW * 1.2, 'In Handy-Schärfe ist die Zeichenfläche feiner als die Spielpunkte', { cv, GW });
 const rand = Math.round(Math.min(cv[0], cv[1]) * 0.045) * 2;
+check(!HANDY || cv[0] > GW * 1.2, 'In Handy-Schärfe ist die Zeichenfläche feiner als die Spielpunkte', { cv, GW });
 check(last.w === cv[0] + rand && last.h > cv[1] && last.h - cv[1] > rand, 'Die Karte ist das ganze Bild mit Rand und Leiste unten', { last, cv });
 await p.waitForFunction(() => window.__foto.last.bytes > 0, null, { timeout: 5000 }).catch(() => 0);
 last.bytes = await p.evaluate(() => window.__foto.last.bytes);

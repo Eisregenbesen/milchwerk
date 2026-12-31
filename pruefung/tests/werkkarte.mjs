@@ -298,7 +298,7 @@ for (const lang of sprachen) {
     });
     check(beide.da.length === 2 && !beide.rest.length, 'Ein neuer Erfolg verdrängt kein wartendes Stück für den Schmuck', beide);
 
-    // Der gelbe Streifen „… wartet auf einen Bauplatz“ bleibt liegen, bis jemand baut: Ein Schild wartet nicht auf ihn, und nichts liegt aufeinander.
+    // Der gelbe Streifen „… wartet auf einen Bauplatz“ bleibt liegen, bis jemand baut: Ein Schild wartet nicht auf ihn, es hängt darunter.
     await karte({ gesehen: true, zahl: { werkPost: 9 } }, { quiet: true });
     const streifen = await h.g(() => {
       const s = __mess.szene();
@@ -306,18 +306,19 @@ for (const lang of sprachen) {
       __mess.schritt(30);
       const stand = s.banner?.visible;
       __feier.melde(s, { name: 'probe', head: 'Probe', text: 'Kommt, ohne auf den Streifen zu warten.' });
-      let da = 0, beide = 0, trifft = false;
+      let da = 0, beide = 0, weg = 0;
       for (let i = 1; i <= 120; i++) {
         __mess.schritt(1);
         const o = s.children.getByName('probe');
+        if (!s.banner?.visible) weg++;
         if (!o) continue;
         da ||= i * 50;
         const a = __mess.mass(o), b = s.banner.getBounds();
-        if (a && a.x < b.right && a.x + a.w > b.left && a.y < b.bottom && a.y + a.h > b.top) { trifft = true; if (s.banner.visible) beide++; }
+        if (a && a.x < b.right && a.x + a.w > b.left && a.y < b.bottom && a.y + a.h > b.top) beide++;
       }
-      return { stand, da, beide, trifft, danach: s.banner?.visible };
+      return { stand, da, beide, weg };
     });
-    check(streifen.stand && streifen.da > 0 && streifen.da <= 1500 && !streifen.beide && streifen.danach, 'Ein Schild wartet nicht auf den Streifen „… wartet auf einen Bauplatz“, der macht ihm so lange Platz', streifen);
+    check(streifen.stand && streifen.da > 0 && streifen.da <= 1500 && !streifen.beide && !streifen.weg, 'Ein Schild wartet nicht auf den Streifen „… wartet auf einen Bauplatz“, es hängt darunter', streifen);
 
     // Ein Erfolg, sein Helfer und ein Stück für den Schmuck: Verdeckt ein Blatt das Schild, bevor es zu lesen war, kommt alles in der nächsten Szene.
     const schilder = () => h.g(() => __mess.szene().children.list.filter((o) => ['meldung', 'belohnung'].includes(o.name) && o.alpha > 0.3).map((o) => o.list.filter((t) => t.type === 'Text').map((t) => t.text).join(' / ')).join());
