@@ -189,9 +189,10 @@ const einbauen = () => p.evaluate(({ KEY, zahl }) => {
 }, { KEY, zahl: (+start0 * 7919 + ++runde * 104729) >>> 0 });
 
 /** Das Wichtigste aus dem Spielstand: Neuladen darf daran nichts ändern. */
+// Mit einem Bauleiter zählen die Teile am Bauplan nicht: Er trägt auch beim Neuladen welche hin, das Brett steht aus demselben Grund nicht dabei.
 const KERN = (k) => {
   const s = JSON.parse(localStorage.getItem(k) || '{}'), c = s.city ?? {};
-  return { mode: s.mode, taler: s.taler, stadt: s.stadt, stars: s.stars, day: s.day, xp: s.xp, sahne: s.sahne, upgrades: s.upgrades, shops: s.shops, miles: s.miles, stock: s.stock, built: c.built, placed: c.town?.placed, gear: c.kampf?.gear, chests: c.kampf?.chests, plans: c.plans, progress: c.progress, plots: c.plots, ruf: c.ruf };
+  return { mode: s.mode, taler: s.taler, stadt: s.stadt, stars: s.stars, day: s.day, xp: s.xp, sahne: s.sahne, upgrades: s.upgrades, shops: s.shops, miles: s.miles, stock: s.stock, built: c.built, placed: c.town?.placed, gear: c.kampf?.gear, chests: c.kampf?.chests, plans: c.plans, progress: c.yard?.bauleiter ? undefined : c.progress, plots: c.plots, ruf: c.ruf };
 };
 
 await p.goto(URL0);

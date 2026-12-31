@@ -30,14 +30,15 @@ await messe(process.env.URL||new URL('../dist-single/index.html',import.meta.url
     step(2,false);
     // Ändert sich etwas, das auf der Leiste steht, wird sie im dritten Bild neu gebaut. Über den Häusern
     // steht dabei noch dasselbe, darum genügen dort die Warenzeichen (seit 0.99.51).
-    const alt=m.barParts[0],schutz=c.kampf.schutz;
-    c.kampf.schutz=schutz?0:3;
+    // (Die Plakette der Milchwache steht dort seit 0.99.54 nicht mehr, der Hinweis am Zettel „Heute“ schon.)
+    const alt=m.barParts[0],gesehen=__save().heuteSeen;
+    __save().heuteSeen=!gesehen;
     phasen.push([]);
     m.goodsSig='';
     m.goodsTick();
     for(let i=0;i<3;i++){phasen.push([]);step(1,false);}
     const neu=!!alt&&!alt.scene&&!!m.barParts[0]?.scene;
-    c.kampf.schutz=schutz;
+    __save().heuteSeen=gesehen;
     __takt.zeitspur.wert=undefined;
     m.time.paused=false;
     return {phasen,steht,neu,gleich:bestand===m.goodsState(),vorher,zwischen,nachher};
