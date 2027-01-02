@@ -148,6 +148,8 @@ for f in port land; do for l in de en es ru; do run smiley_${f}_$l node tests/sm
 run regeln_smiley bash -c 'npx esbuild tests/smiley.ts --bundle --platform=node --outfile=/tmp/smiley.cjs --log-level=error && node /tmp/smiley.cjs'
 # Version 0.65: Rückmeldung für die Testrunde
 for f in port land; do for l in de en es ru; do run rueckmeldung_${f}_$l node tests/rueckmeldung.mjs $f $l; done; done
+# Abschicken (seit 0.99.56): die Zwischenstelle zu Discord, mit nachgebautem Discord
+run rueckmeldungsdienst node tests/rueckmeldungsdienst.mjs
 # Version 0.66: Hilfe zur Stadt im Notizbuch
 for f in port land; do for l in de en es ru; do run stadthilfe_${f}_$l node tests/stadthilfe.mjs $f $l; done; done
 # Handy-Erinnerungen (seit 0.67): nur in der App, hier mit nachgebautem Gerät. Die Regeln laufen in Berliner Zeit.

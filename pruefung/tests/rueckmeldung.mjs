@@ -6,6 +6,9 @@
 // 4. Teilen (nachgebautes Teilen-Menü des Browsers): bekommt denselben Text.
 // 5. Escape schließt, die Einstellungen sind noch da, kein Tipp geht ins Spiel darunter.
 // 6. Mitten im Spieltag (Pause): drei Knöpfe nebeneinander (Vollbild, Notizbuch, Rückmeldung), Ort „Laden (Tag läuft)“.
+// 7. Abschicken (0.99.56) mit nachgebauter Zwischenstelle: Ohne Ziel gibt es den Knopf nicht, ein Testlauf schickt nie etwas los. Mit Ziel
+//    passt alles ohne Rollen, leer geht nichts raus, sonst kommen Art, Text, Angaben und Spielstand an, und zwar einmal. Ohne Netz, bei
+//    Andrang und bei einem Fehler bleibt der Text stehen, und die Tafel sagt es. Schließen bricht ab.
 // Keine fehlenden Übersetzungen, keine Fehler.
 //   node tests/rueckmeldung.mjs <port|land> <de|en|es|ru>     Bilder nach /tmp/t (Rm<p|l>_<sprache>_*.png). Endet mit „ALLES OK“.
 import fs from 'node:fs';
@@ -118,6 +121,7 @@ check(preview.includes('★ 14/20'), 'Stand: Hofladen ★ 14/20');
 check(preview.includes(`${await tr('Gerät')}: Browser`), 'Gerät: Browser');
 check(new RegExp(`${esc(await tr('Bildrate'))}: [^\\n]*\\d+`).test(preview), 'Bildrate mit Zahl');
 check((await domLayout()).length === 0, 'Tafel: alles drin, nichts zu breit', await domLayout());
+check(await domBtn(await tr('Abschicken')).count() === 0 && await p.evaluate(() => window.__rueckmeldung.sendeZiel()) === '', 'ohne Ziel kein „Abschicken“, ein Testlauf schickt nie etwas los');
 await shot('2_tafel');
 
 // ---------- 3. Kopieren ----------
@@ -167,6 +171,116 @@ await shot('4_geteilt');
 await domBtn(await tr('Fertig')).click();
 await p.waitForTimeout(300);
 check(!(await panelOpen()), '„Fertig“ schließt');
+
+// ---------- 7. Abschicken ----------
+const ZIEL = 'https://zwischenstelle.example/';
+const an = [];
+/** Was die nachgebaute Zwischenstelle antwortet: Status, 'weg' (kein Netz) oder 'haengt' (antwortet nicht). */
+let antwort = 200;
+await p.route(`${ZIEL}**`, async (r) => {
+  an.push(r.request().postDataJSON());
+  if (antwort === 'weg') return r.abort('internetdisconnected');
+  if (antwort === 'haengt') return undefined;
+  return r.fulfill({ status: antwort, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify({ ok: antwort === 200 }) });
+});
+await p.evaluate((z) => window.__rueckmeldung.setzeZiel(z), ZIEL);
+await tap(await btn('Menu', `^${esc(fbT)}$`), 600);
+const abBtn = domBtn(new RegExp(`^${esc(await tr('Abschicken'))}$`));
+check(await abBtn.count() === 1 && await domBtn(await tr('Teilen')).count() === 1 && await domBtn(await tr('Kopieren')).count() === 1, '„Abschicken“ steht neben Teilen und Kopieren');
+check((await panelText()).includes(await tr('„Abschicken“ geht direkt an die Entwicklung (über Discord). Für eine Antwort schreib dazu, wie man dich erreicht.')), 'es steht dabei, wohin es geht');
+await waitFor(async () => /MW1|\d{3}/.test((await p.locator('.mw-rueckmeldung pre').innerText()).split('\n').pop()), 5000);
+check((await domLayout()).length === 0, 'Tafel mit „Abschicken“: alles drin', await domLayout());
+await shot('7_abschicken');
+await abBtn.click();
+check((await panelText()).includes(await tr('Schreib erst ein paar Worte oder wähl oben eine Art.')) && an.length === 0, 'leer geht nichts raus', an.length);
+check((await domLayout()).length === 0, 'auch mit Hinweis alles drin', await domLayout());
+await p.locator('.mw-rueckmeldung button[data-kind="Idee"]').click();
+await p.locator('.mw-rueckmeldung textarea').first().fill('  Mehr Hüte für die Kuh!  ');
+for (const [wie, satz] of [['weg', 'Es kam keine Antwort. Prüf dein Internet und versuch es noch einmal.'], [429, 'Gerade kommt zu viel auf einmal an. Versuch es in einer Minute noch einmal.'],
+  [502, 'Das hat nicht geklappt. Versuch es später noch einmal oder nimm „Kopieren“.']]) {
+  antwort = wie;
+  await abBtn.click();
+  const t = await tr(satz);
+  check(!!(await waitFor(async () => (await panelText()).includes(t))), `Antwort ${wie}: die Tafel sagt es`);
+  check(await p.locator('.mw-rueckmeldung textarea').first().inputValue() === '  Mehr Hüte für die Kuh!  ' && await abBtn.isEnabled(), `Antwort ${wie}: Text bleibt, neuer Versuch geht`);
+  check((await domLayout()).length === 0, `Antwort ${wie}: alles drin`, await domLayout());
+}
+await shot('7_fehler');
+antwort = 200;
+an.length = 0;
+// Doppeltipp: kommt trotzdem nur einmal an.
+await abBtn.evaluate((b) => { b.click(); b.click(); });
+const danke = await tr('Danke! Deine Rückmeldung ist angekommen.');
+check(!!(await waitFor(async () => (await panelText()).includes(danke))), 'Dank nach dem Abschicken');
+await p.waitForTimeout(300);
+const m = an[0] ?? {};
+check(an.length === 1, 'auch beim Doppeltipp nur einmal', an.length);
+check(m.v === 1 && m.art === 'Idee' && m.text === 'Mehr Hüte für die Kuh!' && /^0\.\d/.test(m.version), 'Art (auf Deutsch), Text und Version kommen an', { ...m, code: '', angaben: '' });
+check(/^MW1-[A-Za-z0-9_-]{40,}$/.test(m.code ?? ''), 'Spielstand kommt an');
+check((m.angaben ?? '').split('\n').length >= 6 && m.angaben.startsWith(`${await tr('Wo')}: ${await tr('Titelbild')}`) && !m.angaben.includes('MW1-'), 'Angaben kommen an', m.angaben);
+check((await p.evaluate(() => window.__rueckmeldung.last.how)) === 'abgeschickt' && !(await abBtn.isEnabled()), 'dieselbe Meldung geht nicht noch einmal');
+check((await domLayout()).length === 0, 'mit Dank alles drin', await domLayout());
+await shot('7_abgeschickt');
+await p.locator('.mw-rueckmeldung input[type=checkbox]').uncheck();
+await p.locator('.mw-rueckmeldung textarea').first().fill('Noch etwas.');
+check(await abBtn.isEnabled(), 'nach einer Änderung geht es wieder');
+check(!(await panelText()).includes(danke) && await domBtn(await tr('Abbrechen')).count() === 1, 'der Dank von vorher gilt dann nicht mehr');
+await abBtn.click();
+await waitFor(() => an.length === 2);
+check(an[1]?.text === 'Noch etwas.' && an[1]?.code === '', 'ohne Häkchen ohne Spielstand', { ...an[1], angaben: '' });
+await waitFor(async () => (await panelText()).includes(danke));
+check(!(await abBtn.isEnabled()), 'danach ist es wieder einmal genug');
+await p.locator('.mw-rueckmeldung input[type=checkbox]').check();
+check(await abBtn.isEnabled(), 'auch wer nur den Spielstand anhängt, kann noch einmal abschicken');
+// Lange Angaben (viele Orte im Tempo) auf einem niedrigen Handy: Die Karte rollt, die Meldung ist trotzdem zu sehen.
+await p.setViewportSize(fmt === 'port' ? { width: 360, height: 560 } : { width: 640, height: 320 });
+await p.waitForTimeout(500);
+await p.evaluate(() => { document.querySelector('.mw-rueckmeldung pre').textContent += '\nTempo'.repeat(30); });
+antwort = 502;
+await abBtn.click();
+const nichtGeklappt = await tr('Das hat nicht geklappt. Versuch es später noch einmal oder nimm „Kopieren“.');
+await waitFor(async () => (await panelText()).includes(nichtGeklappt));
+const sicht = await p.evaluate((t) => {
+  const karte = document.querySelector('.mw-rueckmeldung').firstElementChild;
+  const m = [...karte.children].find((e) => e.textContent === t).getBoundingClientRect(), c = karte.getBoundingClientRect();
+  return { rollt: karte.scrollHeight > karte.clientHeight + 2, oben: Math.round(m.top - c.top), unten: Math.round(c.bottom - m.bottom) };
+}, nichtGeklappt);
+check(sicht.rollt && sicht.oben >= 0 && sicht.unten >= 0, 'rollt die Karte, ist die Meldung trotzdem ganz zu sehen', sicht);
+await p.setViewportSize(VP);
+await p.waitForTimeout(500);
+an.length = 2;
+// Solange es unterwegs ist, lässt sich nichts ändern: Der Dank gilt genau für das, was mitging.
+antwort = 'haengt';
+await abBtn.click();
+await waitFor(() => an.length === 3);
+await p.locator('.mw-rueckmeldung button[data-kind="Fehler"]').click();
+check(await p.locator('.mw-rueckmeldung textarea').first().evaluate((e) => e.readOnly) && (await p.locator('.mw-rueckmeldung button[data-kind="Fehler"]').getAttribute('aria-pressed')) === 'false', 'unterwegs bleibt alles, wie es ist');
+await p.keyboard.press('Escape');
+await p.waitForTimeout(200);
+// Wer gleich wieder schließt, noch bevor die Angaben gesammelt sind, hat nichts abgeschickt.
+antwort = 200;
+await p.evaluate(() => {
+  window.__rueckmeldung.open(window.__game.scene.getScene('Menu'));
+  const t = document.querySelector('.mw-rueckmeldung');
+  t.querySelector('button[data-kind="Idee"]').click();
+  [...t.querySelectorAll('button')].find((b) => b.textContent === window.__sichern.tr('Abschicken')).click();
+  [...t.querySelectorAll('button')].pop().click();
+});
+await p.waitForTimeout(1200);
+check(an.length === 3 && !(await panelOpen()), 'sofort wieder geschlossen: nichts geht raus', an.length);
+await tap(await btn('Menu', `^${esc(fbT)}$`), 600);
+an.length = 2;
+// Schließen, während es noch unterwegs ist: bricht ab, nichts bleibt hängen.
+antwort = 'haengt';
+await p.locator('.mw-rueckmeldung textarea').first().fill('Abbrechen.');
+const weg = p.waitForEvent('requestfailed', { predicate: (r) => r.url().startsWith(ZIEL), timeout: 5000 }).then(() => true, () => false);
+await abBtn.click();
+await waitFor(() => an.length === 3);
+await p.keyboard.press('Escape');
+check(await weg && !(await panelOpen()), 'Schließen bricht ab, was noch unterwegs ist');
+await p.evaluate(() => window.__rueckmeldung.setzeZiel(null));
+// Die absichtlich gescheiterten Versuche stehen in der Konsole des Browsers.
+for (let i = errs.length - 1; i >= 0; i--) if (/Failed to load resource/.test(errs[i])) errs.splice(i, 1);
 
 // ---------- 6. Mitten im Spieltag ----------
 await p.goto(URLT);
