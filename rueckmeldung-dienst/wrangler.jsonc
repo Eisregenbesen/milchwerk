@@ -1,0 +1,13 @@
+{
+  // Cloudflare Worker im kostenlosen Tarif. Das Geheimnis DISCORD_WEBHOOK wird beim Einrichten abgefragt und steht nie in dieser Datei.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "milchwerk-rueckmeldung",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  // Bremse gegen Spam: je Absender 5 in der Minute, alle zusammen 20 (Discord nimmt je Kanal etwa 30).
+  "ratelimits": [
+    { "name": "BREMSE_EINZELN", "namespace_id": "4101", "simple": { "limit": 5, "period": 60 } },
+    { "name": "BREMSE_ALLE", "namespace_id": "4102", "simple": { "limit": 20, "period": 60 } }
+  ]
+}

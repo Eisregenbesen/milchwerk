@@ -1,0 +1,14 @@
+{
+  "name": "milchwerk-rueckmeldung",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Schickt Rückmeldungen aus dem Spiel Milchwerk in einen Discord-Kanal",
+  "scripts": { "deploy": "wrangler deploy", "dev": "wrangler dev" },
+  "devDependencies": { "wrangler": "^4.177.0" },
+  "cloudflare": {
+    "bindings": {
+      "DISCORD_WEBHOOK": { "description": "Hier die **Webhook-URL** aus Discord einfügen. Sie beginnt mit `https://discord.com/api/webhooks/`." }
+    }
+  }
+}
