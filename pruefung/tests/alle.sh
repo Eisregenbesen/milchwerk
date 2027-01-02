@@ -158,6 +158,7 @@ for f in port land; do for l in de en es ru; do run einrichtung_${f}_$l node tes
 for f in port land; do for l in de en es ru; do run regal_${f}_$l node tests/regal.mjs $f $l; done; done
 run regal_lang_de node tests/regal.mjs lang de
 for f in port land lang; do run greifen_$f node tests/greifen.mjs $f; done
+for f in port land; do TMO=900 run einraeumen_$f node tests/einraeumen.mjs $f; done
 run regeln_einrichtung bash -c 'npx esbuild tests/einrichtung.ts --bundle --platform=node --outfile=/tmp/einrichtung.cjs --log-level=error && node /tmp/einrichtung.cjs'
 # Version 0.69: Meisterprüfungen und Tages-Challenge (Ideen 10 und 11)
 for f in port land; do for l in de en es ru; do run meister_${f}_$l node tests/meister.mjs $f $l; done; done
