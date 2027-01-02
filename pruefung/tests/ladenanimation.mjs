@@ -200,8 +200,9 @@ try {
     assert.deepEqual(reihe.stufen,[voll,voll,halb,halb,karg,karg,voll]);
     assert.equal(reihe.sortierer,3);
     assert.equal(reihe.maschinen,3);
-    assert.deepEqual(reihe.korrekt,['sine','triangle','sine']);
-    assert.deepEqual(reihe.falsch,['sine']);
+    // Seit 0.99.55 wieder der alte helle Ton, auch unordentlich (dann die tiefste Stufe). Die Tonhöhen prüft einraeumen.mjs.
+    assert.deepEqual(reihe.korrekt,['triangle']);
+    assert.deepEqual(reihe.falsch,['triangle']);
     assert.deepEqual(reihe.stumm,[]);
     assert.deepEqual(reihe.auto,[]);
     const zeiten=await p.evaluate(()=>{

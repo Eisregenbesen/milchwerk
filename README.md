@@ -30,6 +30,5 @@ Nur das fertige Spiel, nicht der Bauplan dahinter.
 |---|---|
 | `docs/` | das Spiel für den Browser (GitHub Pages), mit Offline-Speicher und App-Symbol |
 | `app/` | die Android-App: GitHub baut daraus bei jeder neuen Fassung `milchwerk.apk` (`.github/workflows/android.yml`) |
-| `rueckmeldung-dienst/` | die Zwischenstelle, die Rückmeldungen aus dem Spiel nach Discord bringt |
 
 Alles in diesem Repository erzeugt `tools/github.mjs` im App-Ordner des Projekts.
